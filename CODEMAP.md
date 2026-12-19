@@ -402,9 +402,88 @@ Test modules and macro bodies are skipped.
 
 ### `src/lib.rs` — `artha-engine` — the kernel: wiring of the pipeline stages, scheduling by virtual time, run and backtest drivers.
 
-## artha-eval (`crates/artha-eval`, 0 items)
+## artha-eval (`crates/artha-eval`, 61 items)
+
+### `src/aggregate.rs` — Multi-seed backtest aggregation (docs/11 §4.3–4.4, §8).
+- struct `SeedRun` — Everything one seed's run contributes to a backtest report.
+- struct `BacktestMeta` — Identity and trial count of a backtest, supplied by the caller (engine or store).
+- fn `aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport` — Aggregates per-seed runs into a `BacktestReport`; the result does not depend on the order of `seeds`.
+
+### `src/bootstrap.rs` — Stationary bootstrap over sessions for the expectancy interval (docs/11 §4.1).
+- const `MEAN_BLOCK: f64` — Mean block length of the stationary bootstrap, sessions.
+- const `BOOTSTRAP_REPS: u32` — Replications of the stationary bootstrap.
+- const `MIN_SESSIONS: usize` — Fewest sessions for which an interval is reported.
+- fn `stationary_bootstrap_ci(per_session: &[Vec<f64>], mean_block: f64, reps: u32, seed: u64) -> Option<…` — 90% interval (5th and 95th percentile) of the mean of per-session values by a stationary bootstrap.
+
+### `src/calibration.rs` — Calibration of stated `P(target)` against shadow resolutions (docs/07 §7.3, docs/11 §3).
+- const `RELIABILITY_BINS: usize` — Number of equal-width bins of the reliability table.
+- fn `calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationReport` — Calibration report of the stated `p_target.p` of every entered plan against its shadow outcome
+
+### `src/input.rs` — Inputs of `summarize` and `groups` that are not in `artha-core`: run counters and grouping keys.
+- struct `ShadowTally` — Shadow-resolution tally of entered plans, for "target accuracy" (docs/11 §3).
+- fn `ShadowTally::from_resolutions(resolutions: &[(TradePlan, PlanResolution)]) -> Self` — Tallies the entered resolutions of `(plan, resolution)` pairs.
+- fn `ShadowTally::add(&mut self, plan: &TradePlan, res: &PlanResolution)` — Adds one plan and its resolution (ignored when it never entered).
+- struct `RunCounts` — Run counters the engine keeps alongside the trades and equity series (input of `summarize`).
+- fn `RunCounts::new(as_of: Ts, start_equity: Money) -> Self` — Counters with nothing recorded yet.
+- fn `RunCounts::record_abstention(&mut self, code: AbstainCode)` — Counts one abstention.
+- fn `RunCounts::record_rejection(&mut self, code: RiskCode)` — Counts one risk rejection.
+- enum `GroupBy` — Key by which `groups` splits trades (docs/11 §3).
+- const `GroupBy::ALL: [GroupBy` — Every key, in the order reports list them.
+- fn `GroupBy::as_str(self) -> &'static str` — Wire name of the key, as used in `GroupSet::by`.
+- fn `GroupBy::key_of(self, trade: &Trade, session: artha_core::time::TradingDay) -> String` — The group value of one trade under this key.
 
 ### `src/lib.rs` — `artha-eval` — trade and run metrics, attribution, calibration and truth reports.
+- mod `aggregate`
+- mod `bootstrap`
+- mod `calibration`
+- mod `input`
+- mod `metrics`
+- mod `record`
+- mod `sharpe`
+- mod `truth`
+
+### `src/metrics.rs` — Trade statistics, run summary and grouping (docs/11 §3).
+- const `MIN_TRADES: u32` — Fewest trades for which a ratio (win rate, expectancy, payoff, profit factor, …) is reported.
+- const `TAIL_SHARE: f64` — Share of the worst results averaged by the tail loss.
+- fn `session_of(trade: &Trade) -> TradingDay` — The session a trade is attributed to: the America/New_York date of its exit.
+- fn `max_drawdown(path: impl IntoIterator<Item = Money>) -> f64` — Maximum drawdown `max_d (1 − E_d / max_{s≤d} E_s)` of an equity path (0 for an empty path).
+- fn `daily_returns(start: Money, closes: &[(TradingDay, Money)]) -> Vec<f64>` — Daily returns `E_d / E_{d−1} − 1` of `start` followed by the session closes (skips non-positive bases).
+- fn `summarize(trades: &[Trade], equity_daily: &[(TradingDay, Money)], equity_intraday: &[(Ts, Money)],…` — The run summary of docs/11 §3 from the closed trades, the session-close equity `E_1..E_D`, the
+- fn `groups(trades: &[Trade], by: GroupBy, sessions: &[TradingDay], seed: u64) -> Vec<GroupStats>` — Statistics of each group of trades under `by`, ordered by group value.
+
+### `src/record.rs` — `InferenceRecord`: what inference said each session, collected by the engine for the truth report.
+- enum `Checkpoint` — ET clock time at which the day-type posterior is scored (docs/11 §5).
+- const `Checkpoint::ALL: [Checkpoint` — The four checkpoints in clock order.
+- fn `Checkpoint::label(self) -> &'static str` — Label used in `TimedScore::at`, e.g. `"10:00"`.
+- fn `Checkpoint::hour_minute(self) -> (u32, u32)` — ET wall-clock `(hour, minute)` of the checkpoint.
+- fn `Checkpoint::index(self) -> usize` — Position in `ALL`.
+- struct `DayTypeSnapshot` — Day-type probabilities at one checkpoint, in `PatternKind::INTRADAY` order.
+- fn `DayTypeSnapshot::from_posterior(at: Checkpoint, posterior: &DayTypePosterior) -> Self` — Snapshot of the calibrated probabilities (`Prob::p`) of a posterior.
+- fn `episode_probs(hypotheses: &[PatternHypothesis]) -> [f64` — Episode probabilities in `PatternKind::MULTIDAY` order from a list of hypotheses (missing kinds are 0).
+- struct `SymbolInference` — What inference said about one symbol on one session.
+- fn `SymbolInference::new(symbol: SymbolId) -> Self` — A symbol with nothing recorded yet.
+- struct `SessionInference` — What inference said on one session.
+- struct `PlanOutcome` — A proposed plan's shadow result, attributed to its session and symbol.
+- fn `PlanOutcome::new(plan: &TradePlan, res: &PlanResolution, day: TradingDay) -> Self` — From a plan, its shadow resolution and the session it was proposed on.
+- struct `InferenceRecord` — Everything inference said during a run, per session, plus the plans' shadow results.
+
+### `src/sharpe.rs` — Sharpe, Sortino, probabilistic and deflated Sharpe ratios of daily returns (docs/11 §3, §4.2–4.3).
+- const `SESSIONS_PER_YEAR: f64` — Trading sessions per year used to annualise.
+- const `MIN_RETURNS: usize` — Fewest daily returns for which a Sharpe-type ratio is reported.
+- fn `sharpe_daily(returns: &[f64]) -> Option<f64>` — Non-annualised Sharpe of daily returns: `mean / sample std`; `None` below `MIN_RETURNS` or at zero spread.
+- fn `sharpe(returns: &[f64]) -> Option<f64>` — Annualised Sharpe: `sharpe_daily × √252` (risk-free rate 0).
+- fn `sortino(returns: &[f64]) -> Option<f64>` — Annualised Sortino: `mean(ρ) / √mean(min(ρ, 0)²) × √252`; `None` below `MIN_RETURNS` or with no losing day.
+- fn `psr(returns: &[f64], sr_star: f64) -> Option<f64>` — Probabilistic Sharpe ratio: probability that the true daily Sharpe exceeds `sr_star` (non-annualised).
+- fn `expected_max_sharpe(n: usize, v: f64) -> f64` — Expected maximum Sharpe of `n` trials under the null with Sharpe variance `v` (non-annualised).
+- fn `deflated_sharpe(returns: &[f64], trial_sharpes: &[f64]) -> Option<f64>` — Deflated Sharpe ratio: `PSR(SR₀)` with `SR₀` the expected maximum Sharpe of the trials.
+
+### `src/stats.rs` — Small numeric helpers shared by the metric modules: means, moments, percentiles, Wilson intervals.
+
+### `src/truth.rs` — Truth report: inference scored against the synthetic market's hidden labels (docs/11 §5).
+- struct `CheckpointCount` — Number of sessions whose day type first exceeded 0.5 at one checkpoint.
+- struct `FirstConfident` — Distribution of the earliest checkpoint at which the true day type's probability exceeded 0.5.
+- fn `truth_report(truth: &[TruthSession], record: &InferenceRecord) -> TruthReport` — Scores the inference record of a finished run against the generator's truth (synthetic runs only).
+- fn `day_type_first_confident(truth: &[TruthSession], record: &InferenceRecord) -> FirstConfident` — The earliest checkpoint at which the true day type's probability exceeded 0.5, as a distribution
 
 ## artha-exec (`crates/artha-exec`, 0 items)
 
