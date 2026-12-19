@@ -22,6 +22,7 @@ export function EquityChart({
   const chart = useRef<IChartApi | null>(null);
   const { theme } = useTheme();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: theme is a trigger to redraw with the new token colours
   useEffect(() => {
     if (!host.current) return;
     const c = chartColours();
@@ -45,7 +46,11 @@ export function EquityChart({
     const seen = new Set<number>();
     const pts = points
       .map((p) => ({ p, t: chartTime(p.ts) as UTCTimestamp }))
-      .filter(({ t }) => (seen.has(t) ? false : (seen.add(t), true)))
+      .filter(({ t }) => {
+        if (seen.has(t)) return false;
+        seen.add(t);
+        return true;
+      })
       .sort((a, b) => a.t - b.t);
     eq.setData(pts.map(({ p, t }) => ({ time: t, value: p.equity })));
     dd.setData(pts.map(({ p, t }) => ({ time: t, value: -Math.abs(p.drawdown), color: withAlpha(c.danger, 0.5) })));

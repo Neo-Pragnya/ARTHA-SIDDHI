@@ -1,0 +1,606 @@
+/**
+ * The fixture's paper account: scripted plans moving through their statuses with allocations, risk decisions,
+ * orders, fills, a cash ledger, positions and closed trades — all consistent with the fixture market's prices.
+ * Deterministic: what happens to a plan depends only on its id and the market path.
+ */
+import { toTs } from '../src/lib/time.ts';
+import type {
+  Abstention,
+  AllocationDecision,
+  BucketId,
+  BucketState,
+  CashState,
+  Fill,
+  KillState,
+  LedgerEntry,
+  LedgerKind,
+  Order,
+  OrderKind,
+  OrderRole,
+  PlanStatus,
+  PortfolioSnapshot,
+  Position,
+  RiskDecision,
+  Trade,
+  TradePlan,
+} from '../src/lib/types.ts';
+import { BUCKETS, evidence, PLAYBOOKS, POLICY_DEFAULTS, prob, riskChecks } from './builders.ts';
+import type { Market } from './market.ts';
+
+const cents = (x: number) => Math.round(x * 100) / 100;
+
+export interface Changes {
+  plans: Set<number>;
+  orders: Set<number>;
+  decisions: Set<number>;
+  trades: Set<number>;
+  fills: boolean;
+}
+export const noChanges = (): Changes => ({
+  plans: new Set(),
+  orders: new Set(),
+  decisions: new Set(),
+  trades: new Set(),
+  fills: false,
+});
+
+export class Account {
+  plans: TradePlan[] = [];
+  allocations = new Map<number, AllocationDecision>();
+  decisions: RiskDecision[] = [];
+  orders: Order[] = [];
+  fills: Fill[] = [];
+  trades: Trade[] = [];
+  ledger: LedgerEntry[] = [];
+  abstentions: Abstention[] = [];
+  positions = new Map<number, Position>();
+  cash: CashState = { settled: 0, unsettled: 0, reserved: 0 };
+  kill: KillState = { type: 'armed' };
+  equityAtOpen = 100_000;
+  peak = 100_000;
+  realizedDay = 0;
+  changes: Changes = noChanges();
+  private planBorn = new Map<number, number>();
+  private ids = { plan: 0, decision: 0, intent: 0, order: 0, fill: 0, trade: 0, oco: 0 };
+
+  constructor(
+    private readonly m: Market,
+    readonly runId: string,
+  ) {
+    this.post('deposit', null, { settled: 100_000 });
+  }
+
+  private post(
+    kind: LedgerKind,
+    symbol: number | null,
+    d: Partial<Record<'settled' | 'unsettled' | 'reserved', number>>,
+    refs: { fill?: number; order?: number; settles?: string } = {},
+  ): void {
+    const ds = cents(d.settled ?? 0);
+    const du = cents(d.unsettled ?? 0);
+    const dr = cents(d.reserved ?? 0);
+    this.cash = {
+      settled: cents(this.cash.settled + ds),
+      unsettled: cents(this.cash.unsettled + du),
+      reserved: cents(this.cash.reserved + dr),
+    };
+    this.ledger.push({
+      seq: this.ledger.length + 1,
+      ts: toTs(this.m.now),
+      kind,
+      symbol,
+      fill: refs.fill ?? null,
+      order: refs.order ?? null,
+      d_settled: ds,
+      d_unsettled: du,
+      d_reserved: dr,
+      after: { ...this.cash },
+      settles_on: refs.settles ?? null,
+    });
+  }
+
+  private last(symbol: number): number {
+    return this.m.bySymbolId(symbol)?.last ?? 0;
+  }
+
+  private setStatus(p: TradePlan, s: PlanStatus): void {
+    p.status = s;
+    this.changes.plans.add(p.id);
+  }
+
+  // ─────────────────────────── scan → plans ───────────────────────────
+
+  /** Called on each scan: proposes plans for the top eligible candidates and records one abstention. */
+  onScan(
+    snapshot: { candidates: { symbol: number; eligible: boolean; score: number }[] },
+    bucket: BucketId | null,
+  ): void {
+    if (!bucket || this.kill.type === 'engaged') return;
+    const win = BUCKETS.find((b) => b.id === bucket);
+    const playbooks = PLAYBOOKS[bucket];
+    if (!win?.enabled || !win.entries || playbooks.length === 0) return;
+    const active = this.plans.filter((p) => ['proposed', 'sized', 'approved', 'working', 'open'].includes(p.status));
+    const busy = new Set(active.map((p) => p.symbol));
+    const picks = snapshot.candidates.filter((c) => c.eligible && !busy.has(c.symbol)).slice(0, 3);
+    picks.forEach((c, i) => {
+      const strategy = { id: playbooks[(c.symbol + i) % playbooks.length]!, version: 1 };
+      if (i === 2 || active.length + i >= 6) {
+        this.abstentions.push({
+          symbol: c.symbol,
+          as_of: toTs(this.m.now),
+          strategy,
+          code: c.symbol % 2 ? 'no_setup' : 'negative_edge',
+          detail: [evidence('outcome.exp_r_net_lo', -0.04, 0.2, 1)],
+        });
+        return;
+      }
+      this.propose(c.symbol, bucket, strategy);
+    });
+  }
+
+  private propose(symbol: number, bucket: BucketId, strategy: { id: string; version: number }): void {
+    const s = this.m.bySymbolId(symbol);
+    const f = this.m.features(symbol);
+    if (!s || !f) return;
+    const id = ++this.ids.plan;
+    const ref = s.last;
+    const tick = s.spec.info.tick;
+    const atr = f.intraday.atr_5m ?? ref * 0.004;
+    const entryPx = cents(ref + tick);
+    const stop = cents(entryPx - Math.max(3 * tick, 1.2 * atr));
+    const r = cents(entryPx - stop);
+    const target = cents(entryPx + 2 * r);
+    const status = (['uncalibrated', 'shrunk', 'calibrated'] as const)[id % 3]!;
+    const pT = 0.38 + (id % 5) * 0.04;
+    const plan: TradePlan = {
+      id,
+      symbol,
+      created: toTs(this.m.now),
+      strategy,
+      bucket,
+      side: 'long',
+      thesis:
+        strategy.id === 'plunge_reclaim_long'
+          ? 'plunge_recover'
+          : strategy.id.startsWith('range')
+            ? 'range'
+            : 'trend_up',
+      entry:
+        strategy.id === 'orb_long'
+          ? { type: 'stop_limit', trigger: entryPx, limit: cents(entryPx + 0.1 * atr) }
+          : { type: 'limit', px: entryPx },
+      ref_px: ref,
+      stop_px: stop,
+      targets: [{ px: target, frac: 1 }],
+      expiry: toTs(this.m.now + 20 * 60_000),
+      time_stop: toTs(this.m.now + 120 * 60_000),
+      r_per_share: r,
+      est_cost_per_share: cents(ref * (s.spec.spread_bps / 1e4)),
+      outcome: {
+        horizon_min: 120,
+        p_target: prob(pT, status, status === 'calibrated' ? 212 : status === 'shrunk' ? 64 : 9),
+        p_stop: 1 - pT - 0.15,
+        p_timeout: 0.15,
+        exp_r_gross: pT * 2 - (1 - pT - 0.15),
+        exp_r_net: pT * 2 - (1 - pT - 0.15) - 0.05,
+        exp_r_net_lo: pT * 2 - (1 - pT - 0.15) - 0.15,
+        r_quantiles: [-1, -1, 0.2, 2, 2],
+        mae_r_q50: 0.45,
+        mae_r_q95: 1,
+        method: 'monte_carlo',
+        n_paths: 4096,
+        drift_used: 0.1,
+        sigma_used: this.m.sigmaDay(s),
+      },
+      invalidation: ['close_below_vwap_2bars'],
+      evidence: [
+        evidence('intraday.rvol_tod', f.intraday.rvol_tod, Math.min(1, (f.intraday.rvol_tod ?? 0) / 4), 0.3),
+        evidence(
+          'intraday.vwap_dist_atr',
+          f.intraday.vwap_dist_atr,
+          f.intraday.vwap_dist_atr !== null ? Math.tanh(f.intraday.vwap_dist_atr) : null,
+          0.2,
+        ),
+        evidence('daytype.p_trend_up', pT, pT, 0.4),
+        evidence('intraday.adx_5m', null, null, 0.1, 'not computed in fixtures'),
+      ],
+      status: 'proposed',
+    };
+    this.plans.push(plan);
+    this.planBorn.set(id, this.m.now);
+    this.changes.plans.add(id);
+  }
+
+  // ─────────────────────────── minute processing ───────────────────────────
+
+  /** Advances every live plan by one minute (call after the market step). */
+  onMinute(): void {
+    const minute = this.m.minuteOfSession;
+    for (const p of this.plans) {
+      const age = Math.round((this.m.now - (this.planBorn.get(p.id) ?? this.m.now)) / 60_000);
+      if (p.status === 'proposed' && age >= 1) this.size(p);
+      else if (p.status === 'approved') this.work(p);
+      else if (p.status === 'working') this.maybeFill(p, age);
+      else if (p.status === 'open') this.manage(p, age);
+    }
+    if (minute >= 380 || this.kill.type === 'engaged') {
+      for (const p of this.plans)
+        if (p.status === 'open') this.exit(p, minute >= 380 ? 'session_end' : 'kill', this.last(p.symbol));
+      for (const p of this.plans) if (p.status === 'working') this.expire(p);
+    }
+    for (const pos of this.positions.values()) {
+      const last = this.last(pos.symbol);
+      pos.last_px = last;
+      pos.unrealized = cents((last - pos.avg_px) * pos.qty);
+      pos.mfe_px = Math.max(pos.mfe_px, last);
+      pos.mae_px = Math.min(pos.mae_px, last);
+    }
+    const eq = this.equity();
+    if (eq > this.peak) this.peak = eq;
+  }
+
+  private size(p: TradePlan): void {
+    const eq = this.equity();
+    const s = this.m.bySymbolId(p.symbol)!;
+    const entry = p.entry.type === 'limit' ? p.entry.px : p.entry.type === 'stop_limit' ? p.entry.trigger : s.last;
+    const perShare = p.r_per_share + p.est_cost_per_share;
+    const byRisk = Math.floor((eq * POLICY_DEFAULTS.risk_per_trade) / perShare);
+    const byCash = Math.floor((this.cash.settled - this.cash.reserved) / (entry * 1.005));
+    const byCap = Math.floor((eq * POLICY_DEFAULTS.max_position_frac) / entry);
+    const byLiq = Math.floor(s.spec.adv * POLICY_DEFAULTS.max_adv_frac);
+    const bucket = BUCKETS.find((b) => b.id === p.bucket)!;
+    const byBucket = Math.floor(
+      (this.equityAtOpen * (bucket.weight_num / bucket.weight_den) - this.bucketUsed(p.bucket)) / entry,
+    );
+    const all: [AllocationDecision['binding'], number][] = [
+      ['risk', byRisk],
+      ['cash', byCash],
+      ['position_cap', byCap],
+      ['liquidity', byLiq],
+      ['bucket', byBucket],
+    ];
+    const [binding, q] = all.reduce((a, b) => (b[1] < a[1] ? b : a));
+    const qty = Math.max(0, q);
+    const alloc: AllocationDecision = {
+      plan: p.id,
+      as_of: toTs(this.m.now),
+      rank: 1,
+      utility: p.outcome.exp_r_net_lo,
+      qty,
+      notional: cents(qty * entry),
+      risk: cents(qty * perShare),
+      binding: qty === 0 ? 'zero' : binding,
+      qty_by_risk: byRisk,
+      qty_by_cash: byCash,
+      qty_by_position_cap: byCap,
+      qty_by_liquidity: byLiq,
+      qty_by_bucket: byBucket,
+      kelly_scale: 0.25,
+    };
+    this.allocations.set(p.id, alloc);
+    this.setStatus(p, 'sized');
+    const fail: Parameters<typeof riskChecks>[1] =
+      qty === 0 ? ['zero_quantity'] : p.id % 5 === 3 ? [p.id % 2 ? 'spread_wide' : 'max_open_positions'] : [];
+    const decision: RiskDecision = {
+      id: ++this.ids.decision,
+      subject: { type: 'plan', plan: p.id },
+      as_of: toTs(this.m.now),
+      approved: fail.length === 0,
+      checks: riskChecks(
+        {
+          daily_loss_limit: Math.max(0, -(eq - this.equityAtOpen) / this.equityAtOpen),
+          drawdown_limit: (this.peak - eq) / this.peak,
+          stale_data: 12,
+          price_below_min: entry,
+          pump_risk: 10,
+          zero_quantity: qty,
+          invalid_stop: p.r_per_share,
+          insufficient_cash: cents(qty * entry * 1.005),
+          bucket_envelope: cents(this.bucketUsed(p.bucket) + qty * entry),
+          position_cap: (qty * entry) / eq,
+          symbol_concentration: (qty * entry) / eq,
+          sector_cap: (qty * entry) / eq,
+          gross_exposure: (this.gross() + qty * entry) / eq,
+          max_open_positions: p.id % 5 === 3 && p.id % 2 === 0 ? 8 : this.positions.size,
+          open_risk: (this.openRisk() + qty * perShare) / eq,
+          liquidity_cap: qty / s.spec.adv,
+          spread_wide: p.id % 5 === 3 && p.id % 2 ? 31.5 : s.spec.spread_bps,
+          order_rate: 1,
+        },
+        fail,
+      ),
+      policy_version: 1,
+    };
+    this.decisions.push(decision);
+    this.changes.decisions.add(decision.id);
+    this.setStatus(p, decision.approved ? 'approved' : 'rejected');
+  }
+
+  private newOrder(
+    p: TradePlan | null,
+    symbol: number,
+    side: 'buy' | 'sell',
+    qty: number,
+    kind: OrderKind,
+    role: OrderRole,
+    parent: number | null,
+    oco: number | null,
+  ): Order {
+    const id = ++this.ids.order;
+    const intent = ++this.ids.intent;
+    const o: Order = {
+      id,
+      intent: {
+        id: intent,
+        key: `${this.runId}:${p ? p.id : 'm'}:${role}:1`,
+        plan: p?.id ?? null,
+        decision: this.ids.decision,
+        symbol,
+        side,
+        qty,
+        kind,
+        tif: 'day',
+        role,
+        parent,
+        oco,
+        env: 'paper',
+        created: toTs(this.m.now),
+      },
+      status: 'new',
+      filled_qty: 0,
+      avg_px: 0,
+      created: toTs(this.m.now),
+      updated: toTs(this.m.now),
+      reason: null,
+    };
+    this.orders.push(o);
+    this.changes.orders.add(id);
+    return o;
+  }
+
+  private setOrder(o: Order, status: Order['status'], reason: string | null = null): void {
+    o.status = status;
+    o.updated = toTs(this.m.now);
+    o.reason = reason;
+    this.changes.orders.add(o.id);
+  }
+
+  private planOrders(p: TradePlan) {
+    return this.orders.filter((o) => o.intent.plan === p.id);
+  }
+
+  private work(p: TradePlan): void {
+    const a = this.allocations.get(p.id)!;
+    const kind: OrderKind =
+      p.entry.type === 'stop_limit'
+        ? { type: 'stop_limit', stop: p.entry.trigger, limit: p.entry.limit }
+        : p.entry.type === 'limit'
+          ? { type: 'limit', px: p.entry.px }
+          : { type: 'market' };
+    const o = this.newOrder(p, p.symbol, 'buy', a.qty, kind, 'entry', null, null);
+    this.post('reserve', p.symbol, { reserved: a.notional }, { order: o.id });
+    this.setStatus(p, 'working');
+  }
+
+  private expire(p: TradePlan): void {
+    const entry = this.planOrders(p).find((o) => o.intent.role === 'entry');
+    if (entry && entry.status === 'new') {
+      this.setOrder(entry, 'expired', 'entry not filled before expiry');
+      this.post('release', p.symbol, { reserved: -(this.allocations.get(p.id)?.notional ?? 0) }, { order: entry.id });
+    }
+    this.setStatus(p, 'expired');
+  }
+
+  private maybeFill(p: TradePlan, age: number): void {
+    if (p.id % 7 === 6) {
+      if (age >= 12) this.expire(p);
+      return;
+    }
+    if (age < 3 + (p.id % 3)) return;
+    const entry = this.planOrders(p).find((o) => o.intent.role === 'entry')!;
+    const s = this.m.bySymbolId(p.symbol)!;
+    const a = this.allocations.get(p.id)!;
+    const refPx = s.last;
+    const px = cents(refPx * (1 + s.spec.spread_bps / 2e4));
+    const fill = this.fill(entry, px, refPx);
+    this.post('release', p.symbol, { reserved: -a.notional }, { order: entry.id });
+    this.post('buy', p.symbol, { settled: -cents(px * entry.intent.qty) }, { fill: fill.id, order: entry.id });
+    this.positions.set(p.symbol, {
+      symbol: p.symbol,
+      qty: entry.intent.qty,
+      avg_px: px,
+      cost: cents(px * entry.intent.qty),
+      opened: toTs(this.m.now),
+      plan: p.id,
+      bucket: p.bucket,
+      stop_px: p.stop_px,
+      last_px: s.last,
+      unrealized: 0,
+      realized: 0,
+      mfe_px: px,
+      mae_px: px,
+    });
+    const oco = ++this.ids.oco;
+    this.newOrder(
+      p,
+      p.symbol,
+      'sell',
+      entry.intent.qty,
+      { type: 'stop', px: p.stop_px },
+      'stop_loss',
+      entry.intent.id,
+      oco,
+    );
+    this.newOrder(
+      p,
+      p.symbol,
+      'sell',
+      entry.intent.qty,
+      { type: 'limit', px: p.targets[0]!.px },
+      'take_profit',
+      entry.intent.id,
+      oco,
+    );
+    this.setStatus(p, 'open');
+  }
+
+  private fill(o: Order, px: number, refPx: number): Fill {
+    const qty = o.intent.qty;
+    const notional = px * qty;
+    const fees = o.intent.side === 'sell' ? cents(notional * 27.8e-6 + Math.min(8.3, qty * 0.000166)) : 0;
+    const f: Fill = {
+      id: ++this.ids.fill,
+      order: o.id,
+      symbol: o.intent.symbol,
+      side: o.intent.side,
+      qty,
+      px,
+      fees,
+      ts: toTs(this.m.now),
+      ref_px: refPx,
+      slippage_bps: Math.round(((o.intent.side === 'buy' ? px - refPx : refPx - px) / refPx) * 1e5) / 10,
+    };
+    this.fills.push(f);
+    this.changes.fills = true;
+    o.filled_qty = qty;
+    o.avg_px = px;
+    this.setOrder(o, 'filled');
+    return f;
+  }
+
+  private manage(p: TradePlan, age: number): void {
+    const last = this.last(p.symbol);
+    if (last <= p.stop_px) this.exit(p, 'stop', p.stop_px);
+    else if (last >= p.targets[0]!.px) this.exit(p, 'target', p.targets[0]!.px);
+    else if (age >= 45 + (p.id % 4) * 10) this.exit(p, 'time_stop', last);
+  }
+
+  exit(p: TradePlan, reason: Trade['exit_reason'], refPx: number): void {
+    const pos = this.positions.get(p.symbol);
+    if (!pos) return;
+    const s = this.m.bySymbolId(p.symbol)!;
+    const children = this.planOrders(p).filter((o) => o.status === 'new');
+    const role: OrderRole = reason === 'stop' ? 'stop_loss' : reason === 'target' ? 'take_profit' : 'exit';
+    let exitOrder = children.find((o) => o.intent.role === role);
+    if (!exitOrder) exitOrder = this.newOrder(p, p.symbol, 'sell', pos.qty, { type: 'market' }, 'exit', null, null);
+    for (const o of children) if (o !== exitOrder) this.setOrder(o, 'cancelled', 'one-cancels-other');
+    const px = cents(refPx * (1 - (reason === 'stop' ? 5e-4 : s.spec.spread_bps / 2e4)));
+    const f = this.fill(exitOrder, px, refPx);
+    const proceeds = cents(px * pos.qty);
+    this.post('sell', p.symbol, { unsettled: proceeds }, { fill: f.id, order: exitOrder.id, settles: this.m.day });
+    if (f.fees > 0) this.post('fee', p.symbol, { settled: -f.fees }, { fill: f.id });
+    const gross = cents((px - pos.avg_px) * pos.qty);
+    const net = cents(gross - f.fees);
+    const risk = pos.qty * (p.r_per_share + p.est_cost_per_share);
+    const entryFill = this.fills.find((x) => x.order === this.planOrders(p).find((o) => o.intent.role === 'entry')?.id);
+    const trade: Trade = {
+      id: ++this.ids.trade,
+      plan: p.id,
+      symbol: p.symbol,
+      strategy: p.strategy,
+      bucket: p.bucket,
+      thesis: p.thesis,
+      regime: this.m.regime().state,
+      entry_ts: pos.opened,
+      exit_ts: toTs(this.m.now),
+      qty: pos.qty,
+      entry_px: pos.avg_px,
+      exit_px: px,
+      gross,
+      fees: f.fees,
+      net,
+      r: risk > 0 ? Math.round((net / risk) * 100) / 100 : 0,
+      mae_r: risk > 0 ? Math.round((((pos.avg_px - pos.mae_px) * pos.qty) / risk) * 100) / 100 : 0,
+      mfe_r: risk > 0 ? Math.round((((pos.mfe_px - pos.avg_px) * pos.qty) / risk) * 100) / 100 : 0,
+      slip_entry_bps: entryFill?.slippage_bps ?? 0,
+      slip_exit_bps: f.slippage_bps,
+      exit_reason: reason,
+      p_target: p.outcome.p_target.p,
+      hit_target: reason === 'target',
+      hold_min: Math.round((this.m.now - Date.parse(pos.opened)) / 60_000),
+    };
+    this.trades.push(trade);
+    this.changes.trades.add(trade.id);
+    this.realizedDay = cents(this.realizedDay + net);
+    this.positions.delete(p.symbol);
+    this.setStatus(p, 'closed');
+  }
+
+  /** Session roll: unsettled proceeds settle, daily figures reset. */
+  onNewDay(): void {
+    if (this.cash.unsettled !== 0)
+      this.post('settle', null, { settled: this.cash.unsettled, unsettled: -this.cash.unsettled });
+    this.equityAtOpen = this.equity();
+    this.realizedDay = 0;
+  }
+
+  // ─────────────────────────── reads ───────────────────────────
+
+  gross(): number {
+    let g = 0;
+    for (const p of this.positions.values()) g += p.qty * this.last(p.symbol);
+    return cents(g);
+  }
+  openRisk(): number {
+    let r = 0;
+    for (const p of this.positions.values()) r += p.qty * Math.max(0, p.avg_px - (p.stop_px ?? p.avg_px));
+    return cents(r);
+  }
+  equity(): number {
+    return cents(this.cash.settled + this.cash.unsettled + this.gross());
+  }
+  bucketUsed(b: BucketId): number {
+    let u = 0;
+    for (const p of this.positions.values()) if (p.bucket === b) u += p.cost;
+    return cents(u);
+  }
+
+  snapshot(): PortfolioSnapshot {
+    const equity = this.equity();
+    const buckets: BucketState[] = BUCKETS.map((b) => {
+      const reserved = this.plans
+        .filter((p) => p.bucket === b.id && p.status === 'working')
+        .reduce((a, p) => a + (this.allocations.get(p.id)?.notional ?? 0), 0);
+      let openRisk = 0;
+      for (const pos of this.positions.values())
+        if (pos.bucket === b.id) openRisk += pos.qty * Math.max(0, pos.avg_px - (pos.stop_px ?? pos.avg_px));
+      return {
+        id: b.id,
+        enabled: b.enabled,
+        weight: b.weight_num / b.weight_den,
+        envelope: cents(b.enabled ? (this.equityAtOpen * b.weight_num) / b.weight_den : 0),
+        used: this.bucketUsed(b.id),
+        reserved: cents(reserved),
+        open_risk: cents(openRisk),
+        realized_day: cents(this.trades.filter((t) => t.bucket === b.id).reduce((a, t) => a + t.net, 0)),
+      };
+    });
+    let unreal = 0;
+    for (const p of this.positions.values()) unreal += p.unrealized;
+    return {
+      as_of: toTs(this.m.now),
+      cash: { ...this.cash },
+      equity,
+      gross_exposure: this.gross(),
+      day_pnl: cents(equity - this.equityAtOpen),
+      realized_day: this.realizedDay,
+      unrealized: cents(unreal),
+      peak_equity: this.peak,
+      drawdown: this.peak > 0 ? Math.max(0, (this.peak - equity) / this.peak) : 0,
+      open_positions: this.positions.size,
+      open_risk: this.openRisk(),
+      buckets,
+      kill: this.kill,
+    };
+  }
+
+  setKill(engage: boolean, reason: string): void {
+    this.kill = engage ? { type: 'engaged', reason, at: toTs(this.m.now) } : { type: 'armed' };
+  }
+
+  drainChanges(): Changes {
+    const c = this.changes;
+    this.changes = noChanges();
+    return c;
+  }
+}

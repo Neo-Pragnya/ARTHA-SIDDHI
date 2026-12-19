@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>ARTHA SIDDHI · synthetic paper console</title>
+    <script>
+      // Theme and density before first paint (lib/theme.ts keeps them in step afterwards).
+      (() => {
+        const d = document.documentElement;
+        let c = null;
+        let light = false;
+        try {
+          c = localStorage.getItem('as.theme');
+          light = window.matchMedia('(prefers-color-scheme: light)').matches;
+          if (localStorage.getItem('as.density') === 'comfortable') d.setAttribute('data-density', 'comfortable');
+        } catch {
+          c = null;
+        }
+        const chosen = c === 'dark' || c === 'light';
+        d.setAttribute('data-theme', chosen ? c : light ? 'light' : 'dark');
+        d.setAttribute('data-theme-choice', chosen ? c : 'system');
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

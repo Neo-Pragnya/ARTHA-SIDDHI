@@ -207,6 +207,7 @@ export function PriceChart(p: PriceChartProps) {
 
   // Overlays.
   const overlaySeries = useRef(new Map<string, ISeriesApi<'Line'>>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: theme is a trigger to recolour from the tokens
   useEffect(() => {
     const ch = chart.current;
     const c = colours.current;
@@ -240,6 +241,7 @@ export function PriceChart(p: PriceChartProps) {
 
   // Price lines.
   const lines = useRef<IPriceLine[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: theme is a trigger to recolour from the tokens
   useEffect(() => {
     const s = series.current;
     const c = colours.current;
@@ -258,6 +260,7 @@ export function PriceChart(p: PriceChartProps) {
   }, [p.priceLines, theme]);
 
   // Markers and guides.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: theme is a trigger to recolour from the tokens
   useEffect(() => {
     const s = series.current;
     const c = colours.current;

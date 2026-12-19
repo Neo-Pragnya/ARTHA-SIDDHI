@@ -223,7 +223,7 @@ export function DataTable<R>(p: DataTableProps<R>) {
               {p.loading && noRows
                 ? Array.from({ length: 8 }, (_, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows
-                    <tr key={i} aria-hidden="true">
+                    <tr key={i}>
                       {columns.map((c) => (
                         <td key={c.id}>
                           <div className="as-skeleton h-3" />
