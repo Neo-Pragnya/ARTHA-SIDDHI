@@ -33,14 +33,7 @@ export type Money = number;
 export type Session = 'pre' | 'regular' | 'post' | 'closed';
 export type Timeframe = '1m' | '5m' | '15m' | '1d';
 export type BucketId =
-  | 'premarket'
-  | 'open'
-  | 'late_morning'
-  | 'midday'
-  | 'observation'
-  | 'afternoon'
-  | 'power_hour'
-  | 'overnight';
+  'premarket' | 'open' | 'late_morning' | 'midday' | 'observation' | 'afternoon' | 'power_hour' | 'overnight';
 export type Environment = 'backtest' | 'paper' | 'live';
 
 // ─────────────────────────── §3 market data ───────────────────────────
@@ -106,14 +99,7 @@ export interface Halt {
 }
 
 export type CatalystKind =
-  | 'earnings'
-  | 'guidance'
-  | 'regulatory'
-  | 'contract'
-  | 'offering'
-  | 'promotion'
-  | 'analyst'
-  | 'other';
+  'earnings' | 'guidance' | 'regulatory' | 'contract' | 'offering' | 'promotion' | 'analyst' | 'other';
 export interface CatalystItem {
   id: number;
   symbol: SymbolId;
@@ -244,15 +230,7 @@ export interface Evidence {
 }
 
 export type Tag =
-  | 'gap_up'
-  | 'gap_down'
-  | 'high_rvol'
-  | 'squeeze'
-  | 'trend_day'
-  | 'near_high'
-  | 'catalyst'
-  | 'illiquid'
-  | 'pump_risk';
+  'gap_up' | 'gap_down' | 'high_rvol' | 'squeeze' | 'trend_day' | 'near_high' | 'catalyst' | 'illiquid' | 'pump_risk';
 
 export type RejectCode =
   | 'price_below_min'
@@ -402,9 +380,7 @@ export interface StrategyRef {
 }
 
 export type EntrySpec =
-  | { type: 'market' }
-  | { type: 'limit'; px: number }
-  | { type: 'stop_limit'; trigger: number; limit: number };
+  { type: 'market' } | { type: 'limit'; px: number } | { type: 'stop_limit'; trigger: number; limit: number };
 
 export interface Target {
   px: number;
@@ -412,15 +388,7 @@ export interface Target {
 }
 
 export type PlanStatus =
-  | 'proposed'
-  | 'sized'
-  | 'approved'
-  | 'rejected'
-  | 'working'
-  | 'open'
-  | 'closed'
-  | 'expired'
-  | 'cancelled';
+  'proposed' | 'sized' | 'approved' | 'rejected' | 'working' | 'open' | 'closed' | 'expired' | 'cancelled';
 
 export interface TradePlan {
   id: PlanId;
@@ -508,9 +476,7 @@ export interface RiskCheck {
 }
 
 export type RiskSubject =
-  | { type: 'plan'; plan: PlanId }
-  | { type: 'manual'; symbol: SymbolId }
-  | { type: 'exit'; symbol: SymbolId };
+  { type: 'plan'; plan: PlanId } | { type: 'manual'; symbol: SymbolId } | { type: 'exit'; symbol: SymbolId };
 
 export interface RiskDecision {
   id: DecisionId;
@@ -643,14 +609,7 @@ export interface PortfolioSnapshot {
 }
 
 export type ExitReason =
-  | 'target'
-  | 'stop'
-  | 'time_stop'
-  | 'bucket_end'
-  | 'session_end'
-  | 'invalidated'
-  | 'manual'
-  | 'kill';
+  'target' | 'stop' | 'time_stop' | 'bucket_end' | 'session_end' | 'invalidated' | 'manual' | 'kill';
 
 export interface Trade {
   id: TradeId;
@@ -996,13 +955,12 @@ export type EvaluationGroupBy = 'strategy' | 'bucket' | 'regime' | 'thesis' | 'e
 export type IdsChannel = 'plans' | 'orders' | 'decisions' | 'trades';
 export type BarsChannel = `bars.${Timeframe}:${string}`;
 export type SymbolChannel = `symbol:${string}`;
-export type DataChannel = 'clock' | 'portfolio' | 'quotes' | 'screener' | 'regime' | 'alerts' | BarsChannel | SymbolChannel;
+export type DataChannel =
+  'clock' | 'portfolio' | 'quotes' | 'screener' | 'regime' | 'alerts' | BarsChannel | SymbolChannel;
 export type Channel = DataChannel | IdsChannel;
 
 export type ClientFrame =
-  | { op: 'subscribe'; channels: Channel[] }
-  | { op: 'unsubscribe'; channels: Channel[] }
-  | { op: 'ping' };
+  { op: 'subscribe'; channels: Channel[] } | { op: 'unsubscribe'; channels: Channel[] } | { op: 'ping' };
 
 /** One compact quote row: `[ticker, last, change_pct, rvol]`. */
 export type QuoteRow = [string, number, number | null, number | null];

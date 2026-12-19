@@ -31,7 +31,7 @@ function luminance(hex: string): number {
     .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-export function contrast(a: string, b: string): number {
+function contrast(a: string, b: string): number {
   const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
@@ -62,7 +62,9 @@ describe('design tokens', () => {
       expect(names).toContain(n);
     for (const n of ['up', 'down', 'flat', 'p-0', 'p-1', 'p-2', 'p-3', 'p-4']) expect(names).toContain(n);
     for (let i = 1; i <= 8; i++) expect(names).toContain(`bucket-${i}`);
-    expect(Object.keys(json.scale)).toEqual(expect.arrayContaining(['row-h', 'control-h', 'touch-coarse', 'dur', 'ease']));
+    expect(Object.keys(json.scale)).toEqual(
+      expect.arrayContaining(['row-h', 'control-h', 'touch-coarse', 'dur', 'ease']),
+    );
     expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*--as-dur: 0ms/);
     expect(css).toMatch(/:focus-visible\s*{[^}]*outline:/);
   });
