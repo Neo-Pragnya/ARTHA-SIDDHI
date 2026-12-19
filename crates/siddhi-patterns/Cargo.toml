@@ -1,0 +1,16 @@
+[package]
+name = "siddhi-patterns"
+description = "Intraday and multi-day pattern hypotheses and the pump-pattern flag."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+artha-core.workspace = true
+siddhi-features.workspace = true
+siddhi-models.workspace = true
+
+[lints]
+workspace = true

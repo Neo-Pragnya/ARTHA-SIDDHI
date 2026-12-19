@@ -1,0 +1,119 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/artha-core",
+    "crates/siddhi-features",
+    "crates/siddhi-models",
+    "crates/siddhi-patterns",
+    "crates/artha-market",
+    "crates/artha-screener",
+    "crates/artha-strategy",
+    "crates/artha-portfolio",
+    "crates/artha-risk",
+    "crates/artha-exec",
+    "crates/artha-eval",
+    "crates/artha-engine",
+    "crates/artha-store",
+    "crates/artha-api",
+    "bins/artha",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+# internal crates
+artha-core = { path = "crates/artha-core" }
+siddhi-features = { path = "crates/siddhi-features" }
+siddhi-models = { path = "crates/siddhi-models" }
+siddhi-patterns = { path = "crates/siddhi-patterns" }
+artha-market = { path = "crates/artha-market" }
+artha-screener = { path = "crates/artha-screener" }
+artha-strategy = { path = "crates/artha-strategy" }
+artha-portfolio = { path = "crates/artha-portfolio" }
+artha-risk = { path = "crates/artha-risk" }
+artha-exec = { path = "crates/artha-exec" }
+artha-eval = { path = "crates/artha-eval" }
+artha-engine = { path = "crates/artha-engine" }
+artha-store = { path = "crates/artha-store" }
+artha-api = { path = "crates/artha-api" }
+
+# serialisation and errors
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+anyhow = "1.0.105"
+toml = "1.2.3"
+# time
+chrono = { version = "0.4.46", default-features = false, features = ["std", "clock", "serde"] }
+chrono-tz = "0.10.4"
+# numerics and randomness
+rand = "0.10.5"
+rand_chacha = "0.10.0"
+rand_distr = "0.6.0"
+statrs = "0.19.1"
+ordered-float = "5.5.1"
+smallvec = "1.15"
+# hashing
+sha2 = "0.11.3"
+hex = "0.4.3"
+# shell
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+tokio = { version = "1.54.2", features = ["full"] }
+axum = { version = "0.8.9", features = ["ws"] }
+tower = "0.5.3"
+tower-http = { version = "0.7.1", features = ["trace", "cors", "compression-gzip"] }
+utoipa = { version = "6.0.0", features = ["chrono", "axum_extras"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+clap = { version = "4.6.10", features = ["derive"] }
+figment = { version = "0.10.19", features = ["toml", "env"] }
+rust-embed = "8.14.0"
+mime_guess = "2.0.5"
+arc-swap = "1.9.5"
+parking_lot = "0.13.0"
+futures = "0.3.34"
+# testing
+proptest = "1.12.0"
+insta = { version = "1.49.0", features = ["json"] }
+criterion = "0.8.2"
+approx = "0.7.0"
+tempfile = "3.27.0"
+
+[workspace.lints.cargo]
+# Dependencies are declared up front so later work packages need not touch this manifest.
+unused_workspace_dependencies = "allow"
+# Stub crates declare the dependencies the dependency rule allows before they use them.
+# The integrator may switch this back to "warn" once every crate is implemented.
+unused_dependencies = "allow"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
+struct_excessive_bools = "allow"
+struct_field_names = "allow"
+doc_markdown = "allow"
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+debug = 1
