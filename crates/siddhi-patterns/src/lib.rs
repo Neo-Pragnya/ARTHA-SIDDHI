@@ -9,12 +9,18 @@
 //! - [`pump_risk`]: the Phase 1 pump-pattern risk score (docs/06 §6.4).
 #![cfg_attr(test, allow(clippy::float_cmp))]
 
+pub mod episodes;
 pub mod filter;
 pub mod hypotheses;
+pub mod labeller;
+pub mod pump;
 pub mod ramp;
 pub mod templates;
 
+pub use episodes::episode_scores;
 pub use filter::{DayTypeFilter, log_sum_exp, prob_of};
 pub use hypotheses::{day_type_hypotheses, day_type_prior};
+pub use labeller::{SessionShape, label_day};
+pub use pump::pump_risk;
 pub use ramp::ramp;
 pub use templates::{BANK, STEPS, Template, TemplateBank};
