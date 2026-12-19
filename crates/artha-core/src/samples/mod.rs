@@ -1,5 +1,5 @@
 //! Small builders of every core type, for tests here and in other crates (feature `samples`).
-#![allow(clippy::missing_panics_doc)]
+#![allow(clippy::missing_panics_doc, clippy::expect_used)]
 
 use crate::config::{ArthaConfig, FutureSplice, Script};
 use crate::config::{BucketWindow, MarketConfig, Policy, SiddhiConfig, StrategiesConfig};
