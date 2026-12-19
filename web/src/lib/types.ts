@@ -868,8 +868,8 @@ export interface TruthSession {
 }
 
 // ─────────────────────────── evaluation (docs/11 §6) ───────────────────────────
-// Rust tuples in docs/11 §6 become small named structs on the wire; the field names of those structs below are
-// provisional and each carries TODO(contract).
+// Rust tuples in docs/11 §6 become small named structs on the wire; their names and fields are the ones
+// named by WP-00 in docs/plan/contract-changes.md (2026-12-19).
 
 export interface Interval {
   lo: number;
@@ -899,13 +899,13 @@ export interface GroupStats {
   mean_p_target: number | null;
 }
 
-// TODO(contract): docs/11 §6 — tuple `(AbstainCode, u32)` as a named struct.
-export interface AbstentionCount {
+/** docs/plan/contract-changes.md 2026-12-19: tuple `(AbstainCode, u32)` as a named struct. */
+export interface AbstainCount {
   code: AbstainCode;
   count: number;
 }
-// TODO(contract): docs/11 §6 — tuple `(RiskCode, u32)` as a named struct.
-export interface RejectionCount {
+/** contract-changes 2026-12-19: tuple `(RiskCode, u32)`. */
+export interface RiskCodeCount {
   code: RiskCode;
   count: number;
 }
@@ -931,8 +931,8 @@ export interface EvalSummary {
   plans_proposed: number;
   plans_funded: number;
   plans_entered: number;
-  abstentions: AbstentionCount[];
-  rejections: RejectionCount[];
+  abstentions: AbstainCount[];
+  rejections: RiskCodeCount[];
 }
 
 export interface ReliabilityBin {
@@ -944,14 +944,14 @@ export interface ReliabilityBin {
   ci: Interval;
 }
 
-// TODO(contract): docs/11 §6 — tuple `(String, u32, f64, f64)` as a named struct.
-export interface StrategyCalibration {
+/** contract-changes 2026-12-19: tuple `(String, u32, f64, f64)`. */
+export interface StrategyBrier {
   id: string;
   n: number;
   brier: number;
   brier_baseline: number;
 }
-// TODO(contract): docs/11 §6 — tuple `(CalibrationStatus, u32)` as a named struct.
+/** contract-changes 2026-12-19: tuple `(CalibrationStatus, u32)`. */
 export interface StatusCount {
   status: CalibrationStatus;
   count: number;
@@ -967,7 +967,7 @@ export interface CalibrationReport {
   log_loss_baseline: number;
   ece: number;
   bins: ReliabilityBin[];
-  by_strategy: StrategyCalibration[];
+  by_strategy: StrategyBrier[];
   status_counts: StatusCount[];
 }
 
@@ -986,8 +986,8 @@ export interface TimedScore {
   top1: number;
 }
 
-// TODO(contract): docs/11 §6 — tuple `(String, PatternKind, u32, u32, Option<f64>, Option<f64>)` as a named struct.
-export interface PlansByTrueDayType {
+/** contract-changes 2026-12-19: tuple `(String, PatternKind, u32, u32, Option<f64>, Option<f64>)`. */
+export interface PlansByDayType {
   strategy: string;
   true_type: PatternKind;
   plans: number;
@@ -1012,7 +1012,7 @@ export interface TruthReport {
   vol_corr: number;
   vol_ratio: number;
   vol_mape: number;
-  plans_by_true_day_type: PlansByTrueDayType[];
+  plans_by_true_day_type: PlansByDayType[];
 }
 
 export interface SeedResult {
@@ -1028,10 +1028,10 @@ export interface Spread {
   p95: number;
 }
 
-// TODO(contract): docs/11 §6 — tuple `(String, Vec<GroupStats>)` as a named struct.
+/** contract-changes 2026-12-19: tuple `(String, Vec<GroupStats>)`. */
 export interface GroupSet {
   by: string;
-  groups: GroupStats[];
+  stats: GroupStats[];
 }
 
 export type BacktestStatus = 'running' | 'completed' | 'failed';

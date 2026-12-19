@@ -211,7 +211,7 @@ export function backtestReport(s: FixtureSession): BacktestReport {
     max_drawdown: { median: 0.011, p05: 0.004, p95: 0.024 },
     positive_share: 0.65,
     pooled: summary,
-    groups: [{ by: 'strategy', groups: groupStats(s, 'strategy') }],
+    groups: [{ by: 'strategy', stats: groupStats(s, 'strategy') }],
     calibration: calibrationReport(s),
     truth: truthReport(s),
     trials: 4,
