@@ -1,0 +1,165 @@
+/*
+ * ARTHA SIDDHI console design tokens (docs/12 §3.1). Every colour, size, layer and duration a component uses comes
+ * from here; components never hold a raw colour or pixel value (test/tokens-hygiene.test.ts). tokens.json mirrors
+ * these values and test/tokens.test.ts keeps the two equal and checks WCAG contrast for every documented pair.
+ *
+ * Blocks: scale tokens (theme-independent) · dark colours (default) · light colours · density · coarse pointers ·
+ * reduced motion · focus ring.
+ */
+
+:root {
+  --as-space-0: 2px;
+  --as-space-1: 4px;
+  --as-space-2: 8px;
+  --as-space-3: 12px;
+  --as-space-4: 16px;
+  --as-space-5: 24px;
+  --as-space-6: 32px;
+  --as-space-7: 48px;
+
+  --as-font-ui: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --as-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --as-text-title: 22px;
+  --as-lh-title: 28px;
+  --as-text-section: 16px;
+  --as-lh-section: 22px;
+  --as-text-body: 14px;
+  --as-lh-body: 20px;
+  --as-text-row: 13px;
+  --as-lh-row: 18px;
+  --as-text-meta: 12px;
+  --as-lh-meta: 16px;
+
+  --as-row-h: 28px;
+  --as-row-h-compact: 28px;
+  --as-row-h-comfortable: 36px;
+  --as-control-h: 28px;
+  --as-touch: 28px;
+  --as-touch-coarse: 44px;
+  --as-rail-w: 64px;
+  --as-bar-h: 44px;
+  --as-footer-h: 28px;
+  --as-inspector-w: 380px;
+  --as-icon: 16px;
+  --as-icon-rail: 20px;
+
+  --as-radius-1: 4px;
+  --as-radius-2: 8px;
+  --as-radius-3: 12px;
+
+  --as-layer-sticky: 40;
+  --as-layer-popover: 50;
+  --as-layer-modal: 60;
+  --as-layer-toast: 80;
+
+  --as-dur-fast: 120ms;
+  --as-dur: 180ms;
+  --as-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --as-focus-w: 2px;
+  --as-focus-offset: 2px;
+  --as-hairline: 1px;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --as-bg: #0d1117;
+  --as-surface: #131922;
+  --as-surface-2: #1a2230;
+  --as-inset: #090d12;
+  --as-border: #232c3a;
+  --as-control-border: #657285;
+  --as-text: #e5e9f0;
+  --as-muted: #a1abb9;
+  --as-faint: #8592a3;
+  --as-accent: #8c9bff;
+  --as-accent-bg: #1e2448;
+  --as-on-accent: #0b0e1c;
+  --as-focus: #aab4ff;
+  --as-ok: #4cc38a;
+  --as-ok-bg: #10281d;
+  --as-warn: #e3b341;
+  --as-warn-bg: #2b2210;
+  --as-danger: #ff7b72;
+  --as-danger-bg: #3a1618;
+  --as-on-danger: #1a0606;
+  --as-up: #4aa3ff;
+  --as-down: #ff8f57;
+  --as-flat: #9aa4b1;
+  --as-p-0: #6878a6;
+  --as-p-1: #8a8fae;
+  --as-p-2: #ad9f8a;
+  --as-p-3: #d2b465;
+  --as-p-4: #f4cf4f;
+  --as-bucket-1: #7aa2f7;
+  --as-bucket-2: #9ece6a;
+  --as-bucket-3: #e0af68;
+  --as-bucket-4: #f7768e;
+  --as-bucket-5: #bb9af7;
+  --as-bucket-6: #56c8e8;
+  --as-bucket-7: #ff9e64;
+  --as-bucket-8: #c8cfe8;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --as-bg: #f4f1eb;
+  --as-surface: #fbf9f5;
+  --as-surface-2: #efebe3;
+  --as-inset: #e9e4da;
+  --as-border: #dbd4c8;
+  --as-control-border: #857c6d;
+  --as-text: #1c2027;
+  --as-muted: #4b535f;
+  --as-faint: #5f6774;
+  --as-accent: #3b4cc9;
+  --as-accent-bg: #e2e5fa;
+  --as-on-accent: #ffffff;
+  --as-focus: #3b4cc9;
+  --as-ok: #1c6e45;
+  --as-ok-bg: #dff0e6;
+  --as-warn: #7d5200;
+  --as-warn-bg: #f7ead0;
+  --as-danger: #b02a20;
+  --as-danger-bg: #f8dfdc;
+  --as-on-danger: #ffffff;
+  --as-up: #1559b0;
+  --as-down: #b8460f;
+  --as-flat: #5c636d;
+  --as-p-0: #6c7aa4;
+  --as-p-1: #6a6f92;
+  --as-p-2: #7e6c4c;
+  --as-p-3: #855f12;
+  --as-p-4: #5e4100;
+  --as-bucket-1: #2f5fc4;
+  --as-bucket-2: #4c7a1c;
+  --as-bucket-3: #946010;
+  --as-bucket-4: #b8344f;
+  --as-bucket-5: #7348c2;
+  --as-bucket-6: #0e7490;
+  --as-bucket-7: #b4521a;
+  --as-bucket-8: #59607a;
+}
+
+:root[data-density="comfortable"] {
+  --as-row-h: var(--as-row-h-comfortable);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --as-touch: var(--as-touch-coarse);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --as-dur-fast: 0ms;
+    --as-dur: 0ms;
+  }
+}
+
+:focus-visible {
+  outline: var(--as-focus-w) solid var(--as-focus);
+  outline-offset: var(--as-focus-offset);
+}
