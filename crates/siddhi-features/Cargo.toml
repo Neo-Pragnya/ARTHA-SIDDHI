@@ -9,6 +9,16 @@ publish.workspace = true
 
 [dependencies]
 artha-core.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+artha-core = { workspace = true, features = ["samples"] }
+proptest.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "minute_close"
+harness = false
 
 [lints]
 workspace = true
