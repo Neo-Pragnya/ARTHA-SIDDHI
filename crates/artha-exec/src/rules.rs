@@ -38,7 +38,13 @@ impl BarView {
     /// The view of `bar` with half-spread `half` (negative or non-finite becomes 0).
     pub fn new(bar: &Bar, half: f64) -> Self {
         let half = if half.is_finite() { half.max(0.0) } else { 0.0 };
-        Self { o: bar.o, h: bar.h, l: bar.l, c: bar.c, half }
+        Self {
+            o: bar.o,
+            h: bar.h,
+            l: bar.l,
+            c: bar.c,
+            half,
+        }
     }
 
     /// `px` kept inside what the bar allows: a buy within `[l, h]`, a sell not above `h`.
@@ -124,7 +130,11 @@ pub fn stop_limit_buy(trigger: f64, limit: f64, b: &BarView, imp: f64) -> StopLi
         }
     } else if ge(b.h, trigger) {
         let px = limit.min(trigger + b.half + imp);
-        if le(px, b.h) { StopLimitResult::Fill(px) } else { StopLimitResult::Rest }
+        if le(px, b.h) {
+            StopLimitResult::Fill(px)
+        } else {
+            StopLimitResult::Rest
+        }
     } else {
         StopLimitResult::NoFill
     }
@@ -135,7 +145,13 @@ mod tests {
     use super::*;
 
     fn view(o: f64, h: f64, l: f64, c: f64) -> BarView {
-        BarView { o, h, l, c, half: 0.01 }
+        BarView {
+            o,
+            h,
+            l,
+            c,
+            half: 0.01,
+        }
     }
 
     #[test]
@@ -157,7 +173,13 @@ mod tests {
 
     #[test]
     fn view_sanitises_half() {
-        let bar = artha_core::market::Bar { o: 1.0, h: 1.0, l: 1.0, c: 1.0, ..sample_bar() };
+        let bar = artha_core::market::Bar {
+            o: 1.0,
+            h: 1.0,
+            l: 1.0,
+            c: 1.0,
+            ..sample_bar()
+        };
         assert_eq!(BarView::new(&bar, f64::NAN).half, 0.0);
         assert_eq!(BarView::new(&bar, -1.0).half, 0.0);
     }

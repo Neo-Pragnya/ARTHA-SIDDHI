@@ -57,13 +57,23 @@ mod tests {
         let t0 = Ts::from_millis(10 * MINUTE_MS);
         let mut book = HaltBook::default();
         let start = t0.plus_ms(30_000);
-        book.record(&Halt { symbol: SymbolId(1), start, end: None, code: HaltCode::Volatility });
+        book.record(&Halt {
+            symbol: SymbolId(1),
+            start,
+            end: None,
+            code: HaltCode::Volatility,
+        });
         assert!(!book.is_halted(SymbolId(1), t0));
         assert!(book.is_halted(SymbolId(1), t0.plus_minutes(1)));
         assert!(book.is_halted(SymbolId(1), t0.plus_minutes(5)));
         assert!(!book.is_halted(SymbolId(2), t0.plus_minutes(1)));
         let end = start.plus_minutes(5);
-        book.record(&Halt { symbol: SymbolId(1), start, end: Some(end), code: HaltCode::Volatility });
+        book.record(&Halt {
+            symbol: SymbolId(1),
+            start,
+            end: Some(end),
+            code: HaltCode::Volatility,
+        });
         // The bar that contains the end still overlaps; the next one does not.
         assert!(book.is_halted(SymbolId(1), t0.plus_minutes(6)));
         assert!(!book.is_halted(SymbolId(1), t0.plus_minutes(7)));

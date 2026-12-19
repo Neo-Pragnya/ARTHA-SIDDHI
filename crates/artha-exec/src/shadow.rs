@@ -19,7 +19,13 @@ enum State {
     /// Entry not filled; `resting` once a stop-limit has triggered without filling.
     Waiting { resting: bool },
     /// Entered at `px` at `at`; `hi`/`lo` seen since (entry bar included), last close `c`.
-    Entered { px: f64, at: Ts, hi: f64, lo: f64, c: f64 },
+    Entered {
+        px: f64,
+        at: Ts,
+        hi: f64,
+        lo: f64,
+        c: f64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,17 +54,26 @@ pub struct ShadowTracker {
 impl ShadowTracker {
     /// An empty tracker; only `stop_slippage_bps` and `same_bar_stop` of `cfg` matter here.
     pub fn new(cfg: ExecConfig) -> Self {
-        Self { cfg, plans: Vec::new(), quotes: BTreeMap::new(), halts: HaltBook::default() }
+        Self {
+            cfg,
+            plans: Vec::new(),
+            quotes: BTreeMap::new(),
+            halts: HaltBook::default(),
+        }
     }
 
     /// Starts following `plan`, proposed at `now`; it can enter from the next minute close.
     /// Returns false (and ignores it) for a short plan, a plan without targets or a plan already tracked.
     pub fn track(&mut self, plan: &TradePlan, now: Ts) -> bool {
-        let Some(first) = plan.targets.first() else { return false };
+        let Some(first) = plan.targets.first() else {
+            return false;
+        };
         if plan.side != Side::Long {
             return false;
         }
-        let Err(at) = self.plans.binary_search_by_key(&plan.id, |p| p.plan) else { return false };
+        let Err(at) = self.plans.binary_search_by_key(&plan.id, |p| p.plan) else {
+            return false;
+        };
         self.plans.insert(
             at,
             Tracked {
@@ -88,13 +103,29 @@ impl ShadowTracker {
     }
 
     /// Advances by one minute close and appends the plans resolved at `ts`.
-    pub fn on_minute(&mut self, ts: Ts, bars: &[(SymbolId, Bar)], quotes: &[(SymbolId, Quote)], out: &mut Vec<PlanResolution>) {
+    pub fn on_minute(
+        &mut self,
+        ts: Ts,
+        bars: &[(SymbolId, Bar)],
+        quotes: &[(SymbolId, Quote)],
+        out: &mut Vec<PlanResolution>,
+    ) {
         self.halts.prune(ts);
-        let bars: BTreeMap<SymbolId, Bar> = bars.iter().filter(|(_, b)| b.n > 0 && b.is_valid()).copied().collect();
-        let fresh: BTreeMap<SymbolId, Quote> = quotes.iter().filter(|(_, q)| half_spread(q).is_some()).copied().collect();
+        let bars: BTreeMap<SymbolId, Bar> = bars
+            .iter()
+            .filter(|(_, b)| b.n > 0 && b.is_valid())
+            .copied()
+            .collect();
+        let fresh: BTreeMap<SymbolId, Quote> = quotes
+            .iter()
+            .filter(|(_, q)| half_spread(q).is_some())
+            .copied()
+            .collect();
         let mut kept = Vec::with_capacity(self.plans.len());
         for mut p in std::mem::take(&mut self.plans) {
-            let bar = bars.get(&p.symbol).filter(|_| !self.halts.is_halted(p.symbol, ts) && p.created < ts);
+            let bar = bars
+                .get(&p.symbol)
+                .filter(|_| !self.halts.is_halted(p.symbol, ts) && p.created < ts);
             let resolved = match bar {
                 Some(bar) => {
                     let q = self.quotes.get(&p.symbol).or_else(|| fresh.get(&p.symbol));
@@ -130,18 +161,28 @@ impl ShadowTracker {
                 let px = match p.entry {
                     EntrySpec::Market => Some(rules::market(OrderSide::Buy, b, 0.0)),
                     EntrySpec::Limit { px } => rules::limit(OrderSide::Buy, px, b, 0.0),
-                    EntrySpec::StopLimit { limit, .. } if resting => rules::limit(OrderSide::Buy, limit, b, 0.0),
-                    EntrySpec::StopLimit { trigger, limit } => match rules::stop_limit_buy(trigger, limit, b, 0.0) {
-                        StopLimitResult::Fill(px) => Some(px),
-                        StopLimitResult::Rest => {
-                            p.state = State::Waiting { resting: true };
-                            None
+                    EntrySpec::StopLimit { limit, .. } if resting => {
+                        rules::limit(OrderSide::Buy, limit, b, 0.0)
+                    }
+                    EntrySpec::StopLimit { trigger, limit } => {
+                        match rules::stop_limit_buy(trigger, limit, b, 0.0) {
+                            StopLimitResult::Fill(px) => Some(px),
+                            StopLimitResult::Rest => {
+                                p.state = State::Waiting { resting: true };
+                                None
+                            }
+                            StopLimitResult::NoFill => None,
                         }
-                        StopLimitResult::NoFill => None,
-                    },
+                    }
                 };
                 let px = b.clamp(OrderSide::Buy, px?);
-                p.state = State::Entered { px, at: ts, hi: b.h, lo: b.l, c: b.c };
+                p.state = State::Entered {
+                    px,
+                    at: ts,
+                    hi: b.h,
+                    lo: b.l,
+                    c: b.c,
+                };
                 // §3.5 rule 2: the entry bar reached the stop, which is taken to be hit afterwards.
                 (self.cfg.same_bar_stop && rules::stop_triggered(p.stop, b)).then(|| {
                     let exit = b.clamp(OrderSide::Sell, rules::stop_sell_inside(p.stop, b, 0.0, slip));
@@ -149,12 +190,24 @@ impl ShadowTracker {
                 })
             }
             State::Entered { px, at, hi, lo, .. } => {
-                p.state = State::Entered { px, at, hi: hi.max(b.h), lo: lo.min(b.l), c: b.c };
+                p.state = State::Entered {
+                    px,
+                    at,
+                    hi: hi.max(b.h),
+                    lo: lo.min(b.l),
+                    c: b.c,
+                };
                 // The stop is checked first: a bar reaching both is a stop (§3.5 rule 1).
                 if let Some(exit) = rules::stop_sell(p.stop, b, 0.0, slip) {
-                    Some(resolve(p, ts, ShadowOutcome::Stop, b.clamp(OrderSide::Sell, exit)))
+                    Some(resolve(
+                        p,
+                        ts,
+                        ShadowOutcome::Stop,
+                        b.clamp(OrderSide::Sell, exit),
+                    ))
                 } else {
-                    rules::limit(OrderSide::Sell, p.target, b, 0.0).map(|exit| resolve(p, ts, ShadowOutcome::Target, exit))
+                    rules::limit(OrderSide::Sell, p.target, b, 0.0)
+                        .map(|exit| resolve(p, ts, ShadowOutcome::Target, exit))
                 }
             }
         }
@@ -170,15 +223,31 @@ impl ShadowTracker {
 }
 
 fn not_entered(p: &Tracked, ts: Ts) -> PlanResolution {
-    PlanResolution { plan: p.plan, resolved: ts, outcome: ShadowOutcome::NotEntered, r: 0.0, mae_r: 0.0, mfe_r: 0.0, entered: None }
+    PlanResolution {
+        plan: p.plan,
+        resolved: ts,
+        outcome: ShadowOutcome::NotEntered,
+        r: 0.0,
+        mae_r: 0.0,
+        mfe_r: 0.0,
+        entered: None,
+    }
 }
 
 /// Result in R of a one-share round trip: `(exit − entry) / r_per_share`, excursions likewise
 /// (docs/11 §2); all zero when `r_per_share` is not positive.
 fn resolve(p: &Tracked, ts: Ts, outcome: ShadowOutcome, exit: f64) -> PlanResolution {
-    let State::Entered { px, at, hi, lo, .. } = p.state else { return not_entered(p, ts) };
+    let State::Entered { px, at, hi, lo, .. } = p.state else {
+        return not_entered(p, ts);
+    };
     let rps = p.r_per_share;
-    let per_r = |x: f64| if rps > 0.0 && rps.is_finite() { x / rps } else { 0.0 };
+    let per_r = |x: f64| {
+        if rps > 0.0 && rps.is_finite() {
+            x / rps
+        } else {
+            0.0
+        }
+    };
     PlanResolution {
         plan: p.plan,
         resolved: ts,

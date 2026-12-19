@@ -27,7 +27,11 @@ struct Minute<'a> {
 /// `floor(max_participation × v)`, shares; 0 for non-finite or negative input.
 pub(crate) fn participation_cap(cfg: &ExecConfig, v: f64) -> i64 {
     let cap = (cfg.max_participation * v).floor();
-    if cap.is_finite() && cap > 0.0 { cap as i64 } else { 0 }
+    if cap.is_finite() && cap > 0.0 {
+        cap as i64
+    } else {
+        0
+    }
 }
 
 /// Half the spread of a usable quote, dollars.
@@ -54,8 +58,16 @@ impl PaperBroker {
         self.halts.prune(ts);
         let mut m = Minute {
             ts,
-            bars: bars.iter().filter(|(_, b)| b.n > 0 && b.is_valid()).copied().collect(),
-            fresh: quotes.iter().filter(|(_, q)| half_spread(q).is_some()).copied().collect(),
+            bars: bars
+                .iter()
+                .filter(|(_, b)| b.n > 0 && b.is_valid())
+                .copied()
+                .collect(),
+            fresh: quotes
+                .iter()
+                .filter(|(_, q)| half_spread(q).is_some())
+                .copied()
+                .collect(),
             liq,
             caps: BTreeMap::new(),
             stopped: BTreeSet::new(),
@@ -94,7 +106,9 @@ impl PaperBroker {
     fn stopped_groups(&self, m: &Minute<'_>) -> BTreeSet<u64> {
         let mut set = BTreeSet::new();
         for (o, meta) in self.live.iter().zip(&self.meta) {
-            let (OrderKind::Stop { px }, Some(g)) = (o.intent.kind, o.intent.oco) else { continue };
+            let (OrderKind::Stop { px }, Some(g)) = (o.intent.kind, o.intent.oco) else {
+                continue;
+            };
             if o.intent.role != OrderRole::StopLoss || !is_working(o.status) || meta.active_since >= m.ts {
                 continue;
             }
@@ -108,56 +122,70 @@ impl PaperBroker {
     }
 
     fn eval(&mut self, i: usize, m: &mut Minute<'_>, ev: &mut Events) {
-        let o = &self.live[i];
-        if !is_working(o.status) {
+        let order = &self.live[i];
+        if !is_working(order.status) {
             return;
         }
         let same_bar = std::mem::take(&mut self.meta[i].same_bar_stop);
         if self.meta[i].active_since >= m.ts && !same_bar {
             return; // created or activated at this step (§3, §3.5 rule 3)
         }
-        let (sym, side, kind, role, oco) = (o.intent.symbol, o.intent.side, o.intent.kind, o.intent.role, o.intent.oco);
-        let remaining = o.intent.qty - o.filled_qty;
+        let (sym, side, kind, role, oco) = (
+            order.intent.symbol,
+            order.intent.side,
+            order.intent.kind,
+            order.intent.role,
+            order.intent.oco,
+        );
+        let remaining = order.intent.qty - order.filled_qty;
         let Some(bar) = self.tradable(sym, m) else { return };
         if remaining <= 0 {
             return;
         }
         let view = self.view(sym, &bar, m);
-        let cap = *m.caps.entry(sym).or_insert_with(|| participation_cap(&self.cfg, bar.v));
-        let q = remaining.min(cap);
-        let imp = if q > 0 {
+        let cap = *m
+            .caps
+            .entry(sym)
+            .or_insert_with(|| participation_cap(&self.cfg, bar.v));
+        let qty = remaining.min(cap);
+        let imp = if qty > 0 {
             let sigma = m.liq.sigma_day(sym).unwrap_or(0.0);
             let adv = m.liq.adv20(sym).unwrap_or(0.0);
-            impact(bar.o, sigma, q as f64, adv, &self.cfg)
+            impact(bar.o, sigma, qty as f64, adv, &self.cfg)
         } else {
             0.0
         };
         let triggered = self.meta[i].triggered;
         let px = match kind {
             OrderKind::Market => Some(rules::market(side, &view, imp)),
+            // The remainder of a triggered stop is a market sell at the following bars' prices (§3.6).
             OrderKind::Stop { .. } if triggered => Some(rules::market(side, &view, imp)),
-            OrderKind::Stop { px: s } => {
-                let slip = rules::stop_slip(s, &self.cfg);
+            OrderKind::Stop { px: stop } => {
+                let slip = rules::stop_slip(stop, &self.cfg);
                 let px = if same_bar {
-                    Some(rules::stop_sell_inside(s, &view, imp, slip))
+                    Some(rules::stop_sell_inside(stop, &view, imp, slip))
                 } else {
-                    rules::stop_sell(s, &view, imp, slip)
+                    rules::stop_sell(stop, &view, imp, slip)
                 };
                 if px.is_some() {
                     self.on_stop_trigger(i, m.ts, ev);
                 }
                 px
             }
-            OrderKind::Limit { px: l } => {
+            OrderKind::Limit { px: lim } => {
                 let stopped = role == OrderRole::TakeProfit && oco.is_some_and(|g| m.stopped.contains(&g));
-                if stopped { None } else { rules::limit(side, l, &view, imp) }
+                if stopped {
+                    None
+                } else {
+                    rules::limit(side, lim, &view, imp)
+                }
             }
-            OrderKind::StopLimit { limit: l, .. } if triggered => rules::limit(side, l, &view, imp),
+            OrderKind::StopLimit { limit: lim, .. } if triggered => rules::limit(side, lim, &view, imp),
             OrderKind::StopLimit { stop, limit } => match rules::stop_limit_buy(stop, limit, &view, imp) {
                 StopLimitResult::NoFill => None,
-                StopLimitResult::Fill(p) => {
+                StopLimitResult::Fill(fill_px) => {
                     self.meta[i].triggered = true;
-                    Some(p)
+                    Some(fill_px)
                 }
                 StopLimitResult::Rest => {
                     self.meta[i].triggered = true;
@@ -166,11 +194,11 @@ impl PaperBroker {
             },
         };
         if let Some(px) = px
-            && q > 0
+            && qty > 0
         {
-            self.apply_fill(i, q, view.clamp(side, px), &bar, m.ts, ev);
+            self.apply_fill(i, qty, view.clamp(side, px), &bar, m.ts, ev);
             if let Some(c) = m.caps.get_mut(&sym) {
-                *c -= q;
+                *c -= qty;
             }
         }
     }
@@ -212,7 +240,11 @@ impl PaperBroker {
                 _ => bar.o,
             }),
         };
-        let slippage_bps = if ref_px > 0.0 { side.sign() as f64 * (px - ref_px) / ref_px * 1e4 } else { 0.0 };
+        let slippage_bps = if ref_px > 0.0 {
+            side.sign() as f64 * (px - ref_px) / ref_px * 1e4
+        } else {
+            0.0
+        };
         let fill = Fill {
             id: fill_id,
             order: o.id,
@@ -228,7 +260,11 @@ impl PaperBroker {
         let filled = o.filled_qty + q;
         o.avg_px = (o.avg_px * o.filled_qty as f64 + px * q as f64) / filled as f64;
         o.filled_qty = filled;
-        o.status = if filled >= o.intent.qty { OrderStatus::Filled } else { OrderStatus::PartiallyFilled };
+        o.status = if filled >= o.intent.qty {
+            OrderStatus::Filled
+        } else {
+            OrderStatus::PartiallyFilled
+        };
         o.updated = ts;
         let (id, role, oco, sym) = (o.id, o.intent.role, o.intent.oco, o.intent.symbol);
         ev.push((id, BrokerEvent::Filled(fill)));
@@ -248,7 +284,16 @@ impl PaperBroker {
 
     /// Children of a filled order become `New` for the filled quantity, then grow with each fill.
     #[allow(clippy::too_many_arguments)]
-    fn grow_children(&mut self, id: OrderId, role: OrderRole, filled: i64, q: i64, bar: &Bar, ts: Ts, ev: &mut Events) {
+    fn grow_children(
+        &mut self,
+        id: OrderId,
+        role: OrderRole,
+        filled: i64,
+        q: i64,
+        bar: &Bar,
+        ts: Ts,
+        ev: &mut Events,
+    ) {
         for j in 0..self.live.len() {
             if self.meta[j].parent != Some(id) || self.live[j].status.is_terminal() {
                 continue;
@@ -282,7 +327,12 @@ impl PaperBroker {
         for j in 0..self.live.len() {
             let c = &self.live[j];
             let related = self.meta[j].parent == Some(id) || Some(c.id) == parent;
-            if j == i || related || c.intent.oco != Some(g) || c.status.is_terminal() || c.status == OrderStatus::Held {
+            if j == i
+                || related
+                || c.intent.oco != Some(g)
+                || c.status.is_terminal()
+                || c.status == OrderStatus::Held
+            {
                 continue;
             }
             let c = &mut self.live[j];

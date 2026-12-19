@@ -105,7 +105,14 @@ impl PaperBroker {
 
     /// Ends live order `i` with `status` (`Cancelled` or `Expired`) and cancels its held children
     /// if it never filled. Events go to `ev`.
-    fn end_order(&mut self, i: usize, status: OrderStatus, reason: &str, ts: Ts, ev: &mut Vec<(OrderId, BrokerEvent)>) {
+    fn end_order(
+        &mut self,
+        i: usize,
+        status: OrderStatus,
+        reason: &str,
+        ts: Ts,
+        ev: &mut Vec<(OrderId, BrokerEvent)>,
+    ) {
         let o = &mut self.live[i];
         if o.status.is_terminal() {
             return;
@@ -158,7 +165,11 @@ impl Broker for PaperBroker {
         }
         let id = OrderId(self.next_order);
         self.next_order += 1;
-        let mut meta = Meta { active_since: now, ref_mid: self.last_mid(intent.symbol), ..Meta::default() };
+        let mut meta = Meta {
+            active_since: now,
+            ref_mid: self.last_mid(intent.symbol),
+            ..Meta::default()
+        };
         let mut order = Order {
             id,
             intent,
@@ -175,7 +186,11 @@ impl Broker for PaperBroker {
                 order.status = OrderStatus::Rejected;
                 order.reason = Some(reason);
             }
-            validate::Admit::Child { parent, filled, terminal } => {
+            validate::Admit::Child {
+                parent,
+                filled,
+                terminal,
+            } => {
                 meta.parent = Some(parent);
                 if filled > 0 {
                     order.intent.qty = filled;
