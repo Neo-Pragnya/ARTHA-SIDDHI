@@ -2,6 +2,7 @@
 //! feature set per playbook.
 
 mod playbooks;
+mod properties;
 mod registry;
 mod rules;
 

@@ -5,7 +5,7 @@ use crate::playbooks;
 use artha_core::prelude::*;
 use std::collections::BTreeMap;
 
-/// A designed playbook that Phase 1 does not build, with the policy switch it would need (docs/08 §4.7).
+/// A designed playbook that Phase 1 does not build, with the policy switch it would need (docs/08 §4.8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unavailable {
     /// Strategy id.
