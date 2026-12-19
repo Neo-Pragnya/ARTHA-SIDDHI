@@ -1,0 +1,13 @@
+/target/
+/data/
+/.workbench/
+/.ananke/
+node_modules/
+dist/
+.astro/
+*.log
+.DS_Store
+.env
+.env.*
+/web/playwright-report/
+/web/test-results/

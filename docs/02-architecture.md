@@ -1,0 +1,221 @@
+# 02 — Architecture
+
+## 1. Shape
+
+One Rust process and one static web bundle. Inside the process, a deterministic kernel does all deciding; an async shell around it feeds it market events, persists what it emits and serves the console.
+
+```mermaid
+flowchart LR
+    subgraph shell[Async shell]
+        P[Market provider<br/>mock · replay · live]
+        C[Clock<br/>virtual · real]
+        ST[(SQLite)]
+        API[REST + WebSocket<br/>static console]
+    end
+    subgraph kernel[Deterministic kernel — no I/O, no async, no wall clock]
+        F[Features] --> S[Screener]
+        S --> I[Inference]
+        I --> G[Strategies → plans]
+        G --> A[Allocator + sizing]
+        A --> R[Risk gate]
+        R --> X[Order manager]
+        X --> B[Broker<br/>paper simulator]
+        B --> L[Ledger + positions]
+        L --> A
+        L --> E[Evaluation]
+    end
+    P -->|bars, quotes, halts, catalysts| kernel
+    C --> kernel
+    kernel -->|output events| ST
+    kernel -->|output events| API
+    API -->|commands| kernel
+```
+
+The paper broker lives inside the kernel because its fills are a pure function of market events. A real broker adapter (Phase 2) lives in the shell and returns fills to the kernel as input events; the kernel does not change.
+
+## 2. Workspace
+
+```
+ARTHA-SIDDHI/
+  Cargo.toml                 workspace, shared dependency versions, lints
+  crates/
+    artha-core/              ids, time, money, domain types, events, errors, policy types, Clock and Calendar traits   (no I/O)
+    siddhi-features/         streaming indicators, bar aggregation, feature assembly                                   (pure)
+    siddhi-models/           volatility forecasts, regime model, barrier probabilities, calibration, resampling        (pure)
+    siddhi-patterns/         intraday and multi-day pattern hypotheses, pump-pattern flag                               (pure)
+    artha-market/            provider trait, synthetic market, scenarios, truth labels, calendar data
+    artha-screener/          eligibility, ranking, candidates                                                           (pure)
+    artha-strategy/          strategy trait, registry, playbooks                                                        (pure)
+    artha-portfolio/         ledger, positions, buckets, sizing, allocator                                              (pure)
+    artha-risk/              risk gate, limits, kill switch                                                             (pure)
+    artha-exec/              broker trait, order state machine, paper broker and fill model                             (pure)
+    artha-eval/              trade and run metrics, attribution, calibration and truth reports                          (pure)
+    artha-engine/            the kernel: wiring, scheduling by virtual time, run and backtest drivers
+    artha-store/             SQLite persistence
+    artha-api/               axum REST, WebSocket, OpenAPI document, embedded console
+  bins/
+    artha/                   command-line entry: serve, backtest, gen, report
+  web/                       the console (doc 12)
+  website/                   the documentation site
+  docs/                      this specification
+  config/                    default policy, strategies and market configuration (TOML)
+```
+
+### Dependency rule
+
+```
+artha-core
+  ← siddhi-features ← siddhi-models ← siddhi-patterns
+  ← artha-market
+  ← artha-screener, artha-strategy, artha-portfolio, artha-risk, artha-exec, artha-eval
+  ← artha-engine ← artha-store ← artha-api ← bins/artha
+```
+
+- Every crate depends on `artha-core`. A pure crate may depend on a pure crate to its left on the same line; it never depends on `artha-engine`, `artha-store` or `artha-api`.
+- `siddhi-*` crates never depend on `artha-*` crates other than `artha-core`. This keeps the intelligence reusable.
+- `artha-market` is used by the engine at run time and by other crates **only as a dev-dependency** (to generate test data).
+- Only `artha-store`, `artha-api` and `bins/artha` may use `tokio`, files, sockets or the wall clock.
+- Cross-crate types live in `artha-core`. If two crates need a type, it moves to core; crates do not re-export each other's types.
+
+## 3. The kernel
+
+```rust
+pub struct Kernel { /* all run state */ }
+
+impl Kernel {
+    pub fn new(cfg: RunConfig, universe: Universe, warmup: WarmupData) -> Result<Self, CoreError>;
+    /// Advance by one input event. Output events are appended to `out` in a fixed order.
+    pub fn step(&mut self, input: &InputEvent, out: &mut Vec<OutputEvent>);
+    /// Read-only view for queries (API snapshots, tests).
+    pub fn view(&self) -> KernelView<'_>;
+}
+```
+
+Rules:
+
+1. `step` is the only way state changes. It reads no clock, no file, no random source other than generators seeded from `RunConfig.seed` and addressed by stable keys.
+2. Input events arrive in non-decreasing time order. Ties are ordered by `(ts, kind rank, symbol_id)`; the rank order is fixed in [03 §8](03-contracts.md).
+3. Within one `step`, stages run in pipeline order (§4). Output order is therefore fixed.
+4. Collections that are iterated to produce output are ordered (`BTreeMap`, sorted `Vec`, index by `SymbolId`). No `HashMap` iteration reaches an output.
+5. Identifiers created inside the kernel are sequence numbers per run, never time- or random-based.
+6. Floating point: no parallel reductions, no fast-math; sums run in a fixed order. Ledger arithmetic is integer.
+7. The kernel never panics on market data. Invalid input becomes a `DataFault` output event and is skipped.
+
+The determinism test ([13 §3](13-testing-and-gates.md)) runs the same configuration twice and compares a hash of the full output stream.
+
+## 4. Pipeline stages and their cadence
+
+A minute bar close for the whole universe is delivered as one `InputEvent::MinuteClose` batch.
+
+| # | Stage | Runs | Input | Output events |
+|---|---|---|---|---|
+| 1 | Broker simulation | every minute close | bars, quotes, halts, working orders | `OrderUpdated`, `Fill` |
+| 2 | Ledger and positions | on each fill; settlement at session open | fills | `LedgerEntry`, `PositionUpdated`, `PortfolioSnapshot` |
+| 3 | Position management | every minute close | open positions, features | exit `OrderIntent` (time stop, bucket end, invalidation) |
+| 4 | Features | every minute close; 5- and 15-minute aggregates on their boundaries; daily at session close | bars | `FeaturesUpdated` (to subscribers only) |
+| 5 | Screener | focused scan every `scan_interval` (default 5 min) and at each bucket start; daily ranking at close | features | `ScreenerUpdated` |
+| 6 | Inference | on scan, for candidates and held symbols; market regime daily and at each scan | features, model state | `InferenceUpdated` |
+| 7 | Strategies | on scan, per candidate and eligible strategy | features, inference, bucket | `PlanProposed` or `Abstained` |
+| 8 | Allocation and sizing | on scan, over all live proposals | plans, portfolio | `AllocationDecided` |
+| 9 | Risk gate | per sized plan and per manual order | allocation, portfolio, limits | `RiskDecided` |
+| 10 | Order manager | per approved decision | decision | `OrderIntent` → broker |
+| 11 | Evaluation | on position close; summary at session close | trades | `TradeClosed`, `EvaluationUpdated` |
+
+Stage 1 runs before stage 7 so that an order created in this step can fill no earlier than the next bar. That is the look-ahead barrier for execution.
+
+## 5. Run modes
+
+| Mode | Provider | Clock | Broker | Use |
+|---|---|---|---|---|
+| `paper` (Phase 1) | synthetic | virtual, paced (pause, step, 1×–600×, max) | simulator | Interactive session in the console |
+| `backtest` (Phase 1) | synthetic | virtual, unpaced | simulator | Headless, many seeds, reports |
+| `replay` (Phase 2) | recorded payloads | virtual | simulator | Reproducing a real day |
+| `paper-broker` (Phase 2) | live data | real | vendor paper account | Reconciliation practice |
+| `live` | — | — | — | Refused by the engine in this code base (`Environment::Live` returns an error) |
+
+The driver for `paper` is a task that owns the kernel, pulls the next batch from the provider when the virtual clock allows it, calls `step`, and hands output events to the store writer and the broadcast hub. The driver for `backtest` is a plain loop on a blocking thread.
+
+## 6. Shell concurrency
+
+```
+task                          owns / does                                      channel
+────────────────────────────  ───────────────────────────────────────────────  ─────────────────────────────
+run driver (1 per active run)  the Kernel; applies commands between steps       commands: mpsc → driver
+store writer (1)               the SQLite write connection                      output events: bounded mpsc (never dropped; back-pressures the driver)
+broadcast hub (1)              per-channel latest snapshot + sequence numbers   output events: broadcast → WebSocket clients (laggards dropped, recover by snapshot)
+API handlers                   read connections; kernel snapshots               read: RwLock'd published snapshots (ArcSwap), never the kernel itself
+backtest workers (N)           one Kernel each, blocking thread pool            results → store writer
+```
+
+- One active paper run at a time in Phase 1; any number of stored runs.
+- API reads never block the driver: after each step the driver publishes an immutable snapshot (`Arc`) of the views the console needs.
+- Commands (clock control, manual order, cancel, kill switch) are queued and applied at the next step boundary, so they have a defined place in the event order and are recorded as input events.
+
+## 7. Time
+
+- All stored and transmitted times are UTC. `Ts` is epoch milliseconds.
+- The trading calendar is America/New_York: regular session 09:30–16:00, pre-market from 07:00 (synthetic), early closes and holidays from a built-in table for 2024–2027.
+- A bar's `ts` is its **open** time. A minute bar with `ts = 09:30:00` becomes available at 09:31:00.
+- `availability time` is carried by every derived value (`as_of`).
+- Virtual time advances only by events. Pausing stops the driver from pulling the next batch.
+
+## 8. Storage
+
+SQLite in write-ahead-log mode, one writer. Tables are listed in [03 §10](03-contracts.md). What is stored: runs and their configuration, output events worth keeping (plans, decisions, orders, fills, ledger entries, trades, evaluation, daily inference and screener snapshots), backtest reports, policies.
+
+What is **not** stored in Phase 1: bars and quotes. A run's market is a pure function of `(market configuration, seed)`; the API regenerates any day on demand and keeps a small cache. This is the reason a 200-symbol, 60-day run leaves a database of a few megabytes.
+
+Run artefacts that are large (full output-event stream for a determinism check, backtest report JSON) go to `data/runs/<run_id>/`.
+
+## 9. Configuration
+
+Layered TOML in `config/` with environment overrides (`ARTHA__SECTION__KEY`):
+
+| File | Holds |
+|---|---|
+| `artha.toml` | server bind address, data directory, logging |
+| `market.toml` | synthetic universe size, archetype mix, start date, warm-up days, scenario mix |
+| `policy.toml` | risk limits, buckets, sizing, costs — the versioned `Policy` ([09](09-portfolio-and-risk.md)) |
+| `strategies.toml` | enabled strategies and their parameters ([08](08-strategies-and-plans.md)) |
+| `siddhi.toml` | model parameters and calibration settings ([07](07-siddhi-inference.md)) |
+
+The full resolved configuration is stored with each run and hashed into `RunConfig.config_hash`. Changing any value yields a new hash; results from different hashes are never merged silently.
+
+## 10. Performance budgets
+
+Measured with `criterion` on the development machine; a regression of more than 20% fails the benchmark check.
+
+| Path | Budget |
+|---|---|
+| One minute close, 200 symbols, features only | ≤ 150 µs |
+| One minute close including a focused scan (screener + inference + strategies for 20 candidates) | ≤ 5 ms |
+| Backtest, 200 symbols × 60 sessions, single thread | ≤ 20 s (≥ 1,000 sessions·symbols per second) |
+| Generate one synthetic session, 200 symbols | ≤ 40 ms |
+| Kernel step → WebSocket frame written | ≤ 10 ms at the 99th percentile |
+| REST snapshot endpoints | ≤ 20 ms |
+| Console: one update → paint | within one animation frame; ≤ 16 ms scripting per frame at 600× |
+| Memory, 200 symbols, 10 days of minute history | ≤ 400 MB |
+
+## 11. Failure behaviour
+
+| Failure | Behaviour |
+|---|---|
+| Missing, duplicate or out-of-order bar | `DataFault` event; the bar is skipped or de-duplicated; features for that symbol are marked stale until `stale_after` clean bars |
+| Stale quote or feature at decision time | Risk gate rejects with `StaleData`; no order |
+| Ledger invariant broken | Kill switch engages, run status becomes `Halted`, reason recorded |
+| Unknown order state (Phase 2 brokers) | No new orders for that symbol until reconciled |
+| Store writer falls behind | The driver waits; events are never dropped |
+| Slow WebSocket client | Dropped from broadcast; reconnects and receives snapshots |
+| Process restart during a paper run | The run is reloaded as `Interrupted`; it can be re-run from its seed to the same point, because it is deterministic |
+
+## 12. Observability
+
+- `tracing` spans per stage with run, symbol and plan identifiers; JSON logs to `data/logs/`.
+- `/api/v1/metrics`: step duration histogram per stage, events per second, queue depths, WebSocket clients, store lag.
+- Every output event carries the versions that produced it: `policy_version`, `strategy_version`, `model_version`, `feature_schema`.
+
+## 13. Security in Phase 1
+
+- Binds to `127.0.0.1` by default. No authentication; the API refuses to bind to another address unless `server.allow_remote = true` and an access token is configured.
+- No secrets exist in Phase 1. Phase 2 secrets come only from the environment and are never logged, stored in a run, or sent to the browser.
+- Catalyst text is untrusted data: rendered as text, never as HTML.
