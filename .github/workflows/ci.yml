@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+    branches: [main, phase-1]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace
+      - name: Code map is current
+        run: python3 tools/codemap.py --check
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect the console
+        id: detect
+        run: |
+          if [ -f web/package.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        if: steps.detect.outputs.present == 'true'
+        working-directory: web
+        run: npm ci
+      - name: Check
+        if: steps.detect.outputs.present == 'true'
+        working-directory: web
+        run: npm run check
+      - name: Build
+        if: steps.detect.outputs.present == 'true'
+        working-directory: web
+        run: npm run build
+      - name: No console yet
+        if: steps.detect.outputs.present != 'true'
+        run: echo "web/package.json not present; skipping the console job."

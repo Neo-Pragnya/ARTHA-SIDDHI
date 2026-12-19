@@ -73,7 +73,7 @@ impl fmt::Display for RunId {
 }
 
 macro_rules! seq_id {
-    ($(#[$doc:meta])* $name:ident) => {
+    ($(#[$doc:meta])* pub struct $name:ident;) => {
         $(#[$doc])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize)]
         #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -96,34 +96,34 @@ macro_rules! seq_id {
     };
 }
 
-seq_id!(
+seq_id! {
     /// Per-run sequence number of a trade plan, starting at 1.
-    PlanId
-);
-seq_id!(
+    pub struct PlanId;
+}
+seq_id! {
     /// Per-run sequence number of a risk decision, starting at 1.
-    DecisionId
-);
-seq_id!(
+    pub struct DecisionId;
+}
+seq_id! {
     /// Per-run sequence number of an order intent, starting at 1.
-    IntentId
-);
-seq_id!(
+    pub struct IntentId;
+}
+seq_id! {
     /// Per-run sequence number of an order, starting at 1.
-    OrderId
-);
-seq_id!(
+    pub struct OrderId;
+}
+seq_id! {
     /// Per-run sequence number of a fill, starting at 1.
-    FillId
-);
-seq_id!(
+    pub struct FillId;
+}
+seq_id! {
     /// Per-run sequence number of a closed trade, starting at 1.
-    TradeId
-);
-seq_id!(
+    pub struct TradeId;
+}
+seq_id! {
     /// Position of an output event in the run's stream, starting at 1.
-    EventSeq
-);
+    pub struct EventSeq;
+}
 
 #[cfg(test)]
 mod tests {
