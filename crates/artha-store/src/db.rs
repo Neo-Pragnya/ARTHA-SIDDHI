@@ -25,7 +25,9 @@ pub(crate) fn open_writer(path: &Path) -> StoreResult<Connection> {
     conn.busy_timeout(BUSY_TIMEOUT)?;
     let mode: String = conn.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
     if !mode.eq_ignore_ascii_case("wal") {
-        return Err(StoreError::Setup(format!("journal mode is `{mode}`, expected WAL")));
+        return Err(StoreError::Setup(format!(
+            "journal mode is `{mode}`, expected WAL"
+        )));
     }
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.set_prepared_statement_cache_capacity(64);
@@ -43,7 +45,10 @@ pub(crate) fn open_reader(path: &Path) -> StoreResult<Connection> {
     conn.set_prepared_statement_cache_capacity(64);
     let v = current_version(&conn)?;
     if v > SCHEMA_VERSION {
-        return Err(StoreError::SchemaTooNew { found: v, supported: SCHEMA_VERSION });
+        return Err(StoreError::SchemaTooNew {
+            found: v,
+            supported: SCHEMA_VERSION,
+        });
     }
     if v < SCHEMA_VERSION {
         return Err(StoreError::NotFound(format!(
@@ -74,7 +79,10 @@ fn current_version(conn: &Connection) -> StoreResult<i64> {
 fn migrate(conn: &Connection) -> StoreResult<()> {
     let found = current_version(conn)?;
     if found > SCHEMA_VERSION {
-        return Err(StoreError::SchemaTooNew { found, supported: SCHEMA_VERSION });
+        return Err(StoreError::SchemaTooNew {
+            found,
+            supported: SCHEMA_VERSION,
+        });
     }
     for (i, sql) in MIGRATIONS.iter().enumerate() {
         let version = i as i64 + 1;
@@ -101,7 +109,9 @@ mod tests {
         drop(open_writer(&path).unwrap());
         let c = open_writer(&path).unwrap();
         assert_eq!(current_version(&c).unwrap(), SCHEMA_VERSION);
-        let rows: i64 = c.query_row("SELECT COUNT(*) FROM schema_version", [], |r| r.get(0)).unwrap();
+        let rows: i64 = c
+            .query_row("SELECT COUNT(*) FROM schema_version", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(rows, 1);
         let mode: String = c.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
         assert_eq!(mode, "wal");
@@ -116,7 +126,10 @@ mod tests {
         let c = open_writer(&path).unwrap();
         c.execute("UPDATE schema_version SET version = 99", []).unwrap();
         drop(c);
-        assert!(matches!(open_writer(&path), Err(StoreError::SchemaTooNew { found: 99, .. })));
+        assert!(matches!(
+            open_writer(&path),
+            Err(StoreError::SchemaTooNew { found: 99, .. })
+        ));
         assert!(matches!(open_reader(&path), Err(StoreError::SchemaTooNew { .. })));
     }
 

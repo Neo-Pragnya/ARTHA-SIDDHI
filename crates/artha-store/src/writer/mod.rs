@@ -47,7 +47,11 @@ impl Writer {
     pub fn open(path: impl AsRef<Path>) -> StoreResult<Self> {
         let path = path.as_ref().to_path_buf();
         let conn = crate::db::open_writer(&path)?;
-        Ok(Self { conn, path, runs: HashMap::new() })
+        Ok(Self {
+            conn,
+            path,
+            runs: HashMap::new(),
+        })
     }
 
     /// The database file.
@@ -100,9 +104,10 @@ impl Writer {
 
     /// Sets a run's label.
     pub fn set_run_label(&mut self, run: &RunId, label: Option<&str>) -> StoreResult<()> {
-        let n = self
-            .conn
-            .execute("UPDATE runs SET label = ?2 WHERE run_id = ?1", params![run.as_str(), label])?;
+        let n = self.conn.execute(
+            "UPDATE runs SET label = ?2 WHERE run_id = ?1",
+            params![run.as_str(), label],
+        )?;
         found(n, run)
     }
 
@@ -141,7 +146,12 @@ impl Writer {
             "INSERT INTO reports (report_id, kind, created_wall, config_hash, json)
              VALUES (?1, 'backtest', ?2, ?3, ?4)
              ON CONFLICT (report_id) DO UPDATE SET config_hash = excluded.config_hash, json = excluded.json",
-            params![report.report_id, created_wall, report.config_hash, to_json(report)?],
+            params![
+                report.report_id,
+                created_wall,
+                report.config_hash,
+                to_json(report)?
+            ],
         )?;
         Ok(())
     }
@@ -150,7 +160,11 @@ impl Writer {
     pub fn delete_report(&mut self, report_id: &str, with_runs: bool) -> StoreResult<()> {
         let json: Option<String> = self
             .conn
-            .query_row("SELECT json FROM reports WHERE report_id = ?1", [report_id], |r| r.get(0))
+            .query_row(
+                "SELECT json FROM reports WHERE report_id = ?1",
+                [report_id],
+                |r| r.get(0),
+            )
             .optional()?;
         let Some(json) = json else {
             return Err(StoreError::NotFound(format!("report {report_id}")));
@@ -164,15 +178,30 @@ impl Writer {
                 }
             }
         }
-        self.conn.execute("DELETE FROM reports WHERE report_id = ?1", [report_id])?;
+        self.conn
+            .execute("DELETE FROM reports WHERE report_id = ?1", [report_id])?;
         Ok(())
     }
 }
 
 /// Every run-scoped table other than `runs`.
 pub(crate) const RUN_TABLES: [&str; 17] = [
-    "plans", "abstentions", "allocations", "decisions", "orders", "fills", "ledger", "positions",
-    "trades", "portfolio", "screener", "inference", "regimes", "faults", "resolutions", "truth",
+    "plans",
+    "abstentions",
+    "allocations",
+    "decisions",
+    "orders",
+    "fills",
+    "ledger",
+    "positions",
+    "trades",
+    "portfolio",
+    "screener",
+    "inference",
+    "regimes",
+    "faults",
+    "resolutions",
+    "truth",
     "summaries",
 ];
 

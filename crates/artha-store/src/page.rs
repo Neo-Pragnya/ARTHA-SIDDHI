@@ -22,12 +22,18 @@ pub struct Page {
 impl Page {
     /// The first page with the given size.
     pub fn first(limit: u32) -> Self {
-        Self { limit: Some(limit), cursor: None }
+        Self {
+            limit: Some(limit),
+            cursor: None,
+        }
     }
 
     /// The page after `cursor` with the given size.
     pub fn after(limit: u32, cursor: impl Into<String>) -> Self {
-        Self { limit: Some(limit), cursor: Some(cursor.into()) }
+        Self {
+            limit: Some(limit),
+            cursor: Some(cursor.into()),
+        }
     }
 
     /// The effective page size.

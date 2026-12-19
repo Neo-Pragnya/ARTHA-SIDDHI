@@ -34,6 +34,8 @@ pub(crate) fn from_json<T: DeserializeOwned>(s: &str) -> StoreResult<T> {
 pub(crate) fn wire_str<T: Serialize + ?Sized>(v: &T) -> StoreResult<String> {
     match serde_json::to_value(v)? {
         serde_json::Value::String(s) => Ok(s),
-        other => Err(StoreError::OutOfRange(format!("expected a string form, got {other}"))),
+        other => Err(StoreError::OutOfRange(format!(
+            "expected a string form, got {other}"
+        ))),
     }
 }

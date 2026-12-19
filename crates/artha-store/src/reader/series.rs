@@ -38,7 +38,11 @@ pub struct DaySummary {
 /// `[run, from, to]` arguments.
 fn ranged(run: &RunId, r: TimeRange) -> [Value; 3] {
     let (lo, hi) = r.bounds();
-    [Value::Text(run.as_str().to_owned()), Value::Integer(lo), Value::Integer(hi)]
+    [
+        Value::Text(run.as_str().to_owned()),
+        Value::Integer(lo),
+        Value::Integer(hi),
+    ]
 }
 
 impl Reader {
@@ -78,16 +82,23 @@ impl Reader {
             )?
             .query_row(rusqlite::params![run.as_str(), hi], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
-        row.map(|(ts, j)| Ok(ScreenerScan { as_of: Ts(ts), candidates: from_json(&j)? }))
-            .transpose()
+        row.map(|(ts, j)| {
+            Ok(ScreenerScan {
+                as_of: Ts(ts),
+                candidates: from_json(&j)?,
+            })
+        })
+        .transpose()
     }
 
     /// Scan times in `range`, oldest first (`/screener/history`).
     pub fn screener_times(&self, run: &RunId, range: TimeRange) -> StoreResult<Vec<Ts>> {
-        let mut st = self
-            .conn
-            .prepare_cached("SELECT ts_ms FROM screener WHERE run_id = ?1 AND ts_ms BETWEEN ?2 AND ?3 ORDER BY ts_ms")?;
-        let rows = st.query_map(rusqlite::params_from_iter(ranged(run, range).iter()), |r| r.get::<_, i64>(0))?;
+        let mut st = self.conn.prepare_cached(
+            "SELECT ts_ms FROM screener WHERE run_id = ?1 AND ts_ms BETWEEN ?2 AND ?3 ORDER BY ts_ms",
+        )?;
+        let rows = st.query_map(rusqlite::params_from_iter(ranged(run, range).iter()), |r| {
+            r.get::<_, i64>(0)
+        })?;
         Ok(rows.map(|t| t.map(Ts)).collect::<Result<_, _>>()?)
     }
 
@@ -116,7 +127,12 @@ impl Reader {
     }
 
     /// Inference results of one symbol in `range`, oldest first.
-    pub fn inference_history(&self, run: &RunId, symbol: SymbolId, range: TimeRange) -> StoreResult<Vec<InferenceResult>> {
+    pub fn inference_history(
+        &self,
+        run: &RunId,
+        symbol: SymbolId,
+        range: TimeRange,
+    ) -> StoreResult<Vec<InferenceResult>> {
         let [r, lo, hi] = ranged(run, range);
         self.json_all(
             "SELECT json FROM inference WHERE run_id = ?1 AND symbol_id = ?2 AND ts_ms BETWEEN ?3 AND ?4 ORDER BY ts_ms",
@@ -134,10 +150,15 @@ impl Reader {
         let mut st = self
             .conn
             .prepare_cached("SELECT day, json FROM summaries WHERE run_id = ?1 ORDER BY day")?;
-        let rows = st.query_map([run.as_str()], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let rows = st.query_map([run.as_str()], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?;
         rows.map(|row| {
             let (day, json) = row?;
-            Ok(DaySummary { day: serde_json::from_value(serde_json::Value::String(day))?, summary: from_json(&json)? })
+            Ok(DaySummary {
+                day: serde_json::from_value(serde_json::Value::String(day))?,
+                summary: from_json(&json)?,
+            })
         })
         .collect()
     }

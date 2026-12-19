@@ -49,9 +49,11 @@ impl Writer {
     fn apply_inner(&mut self, run: &RunId, events: &[OutputEvent]) -> StoreResult<ApplyStats> {
         let tx = self.conn.transaction()?;
         let row: Option<(String, i64)> = tx
-            .query_row("SELECT mode, last_seq FROM runs WHERE run_id = ?1", [run.as_str()], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+            .query_row(
+                "SELECT mode, last_seq FROM runs WHERE run_id = ?1",
+                [run.as_str()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()?;
         let Some((mode, last_seq)) = row else {
             return Err(StoreError::NotFound(format!("run {}", run.as_str())));
@@ -62,7 +64,13 @@ impl Writer {
         } else {
             Retention::Full
         });
-        let mut batch = Batch { tx: &tx, run: run.as_str(), retention, state, stats: ApplyStats::default() };
+        let mut batch = Batch {
+            tx: &tx,
+            run: run.as_str(),
+            retention,
+            state,
+            stats: ApplyStats::default(),
+        };
         let mut max_seq = last_seq;
         let mut clock: Option<i64> = None;
         let mut sessions = 0_i64;
@@ -128,7 +136,10 @@ impl Batch<'_> {
         let run = self.run;
         let ts = ev.ts.0;
         if self.retention == Retention::Summary
-            && !matches!(ev.body, OutputBody::TradeClosed(_) | OutputBody::SessionSummary { .. })
+            && !matches!(
+                ev.body,
+                OutputBody::TradeClosed(_) | OutputBody::SessionSummary { .. }
+            )
         {
             return Ok(());
         }

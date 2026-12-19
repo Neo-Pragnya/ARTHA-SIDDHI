@@ -91,7 +91,10 @@ impl TimeRange {
 
     /// Lower and upper bounds in milliseconds.
     pub(crate) fn bounds(self) -> (i64, i64) {
-        (self.from.map_or(i64::MIN, |t| t.0), self.to.map_or(i64::MAX, |t| t.0))
+        (
+            self.from.map_or(i64::MIN, |t| t.0),
+            self.to.map_or(i64::MAX, |t| t.0),
+        )
     }
 }
 

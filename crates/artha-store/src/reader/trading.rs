@@ -90,7 +90,10 @@ impl Reader {
 
     /// Every plan of a run, oldest first (for evaluation).
     pub fn plans_all(&self, run: &RunId) -> StoreResult<Vec<TradePlan>> {
-        self.json_all("SELECT json FROM plans WHERE run_id = ?1 ORDER BY plan_id", &[Value::Text(run.as_str().into())])
+        self.json_all(
+            "SELECT json FROM plans WHERE run_id = ?1 ORDER BY plan_id",
+            &[Value::Text(run.as_str().into())],
+        )
     }
 
     /// The trail of one plan; `None` if the plan is absent.
@@ -107,7 +110,10 @@ impl Reader {
             "SELECT json FROM decisions WHERE run_id = ?1 AND plan_id = ?2 ORDER BY decision_id DESC LIMIT 1",
             &a,
         )?;
-        let orders = self.json_all("SELECT json FROM orders WHERE run_id = ?1 AND plan_id = ?2 ORDER BY order_id", &a)?;
+        let orders = self.json_all(
+            "SELECT json FROM orders WHERE run_id = ?1 AND plan_id = ?2 ORDER BY order_id",
+            &a,
+        )?;
         let fills = self.json_all(
             "SELECT f.json FROM fills f JOIN orders o ON o.run_id = f.run_id AND o.order_id = f.order_id
              WHERE f.run_id = ?1 AND o.plan_id = ?2 ORDER BY f.fill_id",
@@ -117,12 +123,28 @@ impl Reader {
             "SELECT json FROM trades WHERE run_id = ?1 AND json_extract(json, '$.plan') = ?2 ORDER BY trade_id LIMIT 1",
             &a,
         )?;
-        let resolution = self.json_opt("SELECT json FROM resolutions WHERE run_id = ?1 AND plan_id = ?2", &a)?;
-        Ok(Some(PlanTrail { plan, allocation, decision, orders, fills, trade, resolution }))
+        let resolution = self.json_opt(
+            "SELECT json FROM resolutions WHERE run_id = ?1 AND plan_id = ?2",
+            &a,
+        )?;
+        Ok(Some(PlanTrail {
+            plan,
+            allocation,
+            decision,
+            orders,
+            fills,
+            trade,
+            resolution,
+        }))
     }
 
     /// Abstentions, newest first.
-    pub fn abstentions(&self, run: &RunId, f: &AbstentionFilter, page: &Page) -> StoreResult<Paged<Abstention>> {
+    pub fn abstentions(
+        &self,
+        run: &RunId,
+        f: &AbstentionFilter,
+        page: &Page,
+    ) -> StoreResult<Paged<Abstention>> {
         let mut w = Where::run(run);
         if let Some(s) = &f.strategy {
             w.eq("strategy", Value::Text(s.clone()));
@@ -134,14 +156,19 @@ impl Reader {
     }
 
     /// Risk decisions, newest first; `code` selects decisions in which that check failed.
-    pub fn decisions(&self, run: &RunId, f: &DecisionFilter, page: &Page) -> StoreResult<Paged<RiskDecision>> {
+    pub fn decisions(
+        &self,
+        run: &RunId,
+        f: &DecisionFilter,
+        page: &Page,
+    ) -> StoreResult<Paged<RiskDecision>> {
         let mut w = Where::run(run);
         if let Some(a) = f.approved {
             w.eq("approved", Value::Integer(a.into()));
         }
         if let Some(c) = f.code {
             w.raw(
-                "EXISTS (SELECT 1 FROM json_each(json, '$.checks') WHERE json_extract(value, '$.code') = ?
+                "EXISTS (SELECT 1 FROM json_each(decisions.json, '$.checks') WHERE json_extract(value, '$.code') = ?
                    AND json_extract(value, '$.passed') = 0)",
                 vec![Value::Text(wire_str(&c)?)],
             );
@@ -181,10 +208,14 @@ impl Reader {
     /// One order with its fills; `None` if absent.
     pub fn order(&self, run: &RunId, order: OrderId) -> StoreResult<Option<OrderDetail>> {
         let a = args(run, Value::Integer(int(order.0)?));
-        let Some(o) = self.json_opt("SELECT json FROM orders WHERE run_id = ?1 AND order_id = ?2", &a)? else {
+        let Some(o) = self.json_opt("SELECT json FROM orders WHERE run_id = ?1 AND order_id = ?2", &a)?
+        else {
             return Ok(None);
         };
-        let fills = self.json_all("SELECT json FROM fills WHERE run_id = ?1 AND order_id = ?2 ORDER BY fill_id", &a)?;
+        let fills = self.json_all(
+            "SELECT json FROM fills WHERE run_id = ?1 AND order_id = ?2 ORDER BY fill_id",
+            &a,
+        )?;
         Ok(Some(OrderDetail { order: o, fills }))
     }
 
@@ -203,14 +234,20 @@ impl Reader {
             w.eq("bucket", Value::Text(wire_str(&b)?));
         }
         if let Some(e) = f.exit_reason {
-            w.raw("json_extract(json, '$.exit_reason') = ?", vec![Value::Text(wire_str(&e)?)]);
+            w.raw(
+                "json_extract(json, '$.exit_reason') = ?",
+                vec![Value::Text(wire_str(&e)?)],
+            );
         }
         self.int_page("trades", "trades", "trade_id", w, page)
     }
 
     /// Every closed trade of a run, oldest first (for evaluation).
     pub fn trades_all(&self, run: &RunId) -> StoreResult<Vec<Trade>> {
-        self.json_all("SELECT json FROM trades WHERE run_id = ?1 ORDER BY trade_id", &[Value::Text(run.as_str().into())])
+        self.json_all(
+            "SELECT json FROM trades WHERE run_id = ?1 ORDER BY trade_id",
+            &[Value::Text(run.as_str().into())],
+        )
     }
 
     /// Every shadow resolution of a run, by plan (for calibration).
@@ -231,11 +268,21 @@ impl Reader {
              ) GROUP BY id ORDER BY id",
         )?;
         let rows = st.query_map([run.as_str()], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?))
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
         })?;
         rows.map(|row| {
             let (id, p, a, t) = row?;
-            Ok(StrategyCounts { id, plans: uint(p)?, abstentions: uint(a)?, trades: uint(t)? })
+            Ok(StrategyCounts {
+                id,
+                plans: uint(p)?,
+                abstentions: uint(a)?,
+                trades: uint(t)?,
+            })
         })
         .collect()
     }

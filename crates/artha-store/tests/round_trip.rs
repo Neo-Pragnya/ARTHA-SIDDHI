@@ -1,11 +1,13 @@
 //! Every stored type written and read back unchanged (WP-16 acceptance: round trips).
+#![allow(clippy::unwrap_used, clippy::assert_is_empty, clippy::many_single_char_names)]
 
 mod common;
 
 use artha_core::prelude::*;
 use artha_core::samples;
 use artha_store::{
-    LedgerFilter, OrderFilter, Page, PlanFilter, PortfolioEvery, Reader, RunFilter, StoreError, TimeRange, TradeFilter,
+    AbstentionFilter, DecisionFilter, LedgerFilter, OrderFilter, Page, PlanFilter, PortfolioEvery, Reader,
+    RunFilter, StoreError, TimeRange, TradeFilter,
 };
 use common::{events, paper_run, run_info, temp_writer};
 
@@ -25,31 +27,64 @@ fn every_output_body_round_trips() {
     let mut plan = samples::plan();
     plan.status = PlanStatus::Rejected;
     assert_eq!(r.plan(&run, PlanId(1)).unwrap(), Some(plan.clone()));
-    assert_eq!(r.plans(&run, &PlanFilter::default(), &all).unwrap().items, vec![plan.clone()]);
+    assert_eq!(
+        r.plans(&run, &PlanFilter::default(), &all).unwrap().items,
+        vec![plan.clone()]
+    );
     assert_eq!(r.plans_all(&run).unwrap(), vec![plan.clone()]);
 
-    assert_eq!(r.abstentions(&run, &Default::default(), &all).unwrap().items, vec![samples::abstention()]);
-    assert_eq!(r.decisions(&run, &Default::default(), &all).unwrap().items, vec![samples::risk_decision()]);
-    assert_eq!(r.orders(&run, &OrderFilter::default(), &all).unwrap().items, vec![samples::order()]);
+    assert_eq!(
+        r.abstentions(&run, &AbstentionFilter::default(), &all)
+            .unwrap()
+            .items,
+        vec![samples::abstention()]
+    );
+    assert_eq!(
+        r.decisions(&run, &DecisionFilter::default(), &all).unwrap().items,
+        vec![samples::risk_decision()]
+    );
+    assert_eq!(
+        r.orders(&run, &OrderFilter::default(), &all).unwrap().items,
+        vec![samples::order()]
+    );
     assert_eq!(r.fills(&run, &all).unwrap().items, vec![samples::fill()]);
-    assert_eq!(r.ledger(&run, &LedgerFilter::default(), &all).unwrap().items, vec![samples::ledger_entry()]);
+    assert_eq!(
+        r.ledger(&run, &LedgerFilter::default(), &all).unwrap().items,
+        vec![samples::ledger_entry()]
+    );
     assert_eq!(r.positions(&run).unwrap(), vec![samples::position()]);
-    assert_eq!(r.trades(&run, &TradeFilter::default(), &all).unwrap().items, vec![samples::trade()]);
+    assert_eq!(
+        r.trades(&run, &TradeFilter::default(), &all).unwrap().items,
+        vec![samples::trade()]
+    );
     assert_eq!(r.trades_all(&run).unwrap(), vec![samples::trade()]);
     assert_eq!(r.resolutions_all(&run).unwrap(), vec![samples::resolution()]);
     assert_eq!(r.regime_latest(&run).unwrap(), Some(samples::regime()));
-    assert_eq!(r.regime_history(&run, TimeRange::ALL).unwrap(), vec![samples::regime()]);
+    assert_eq!(
+        r.regime_history(&run, TimeRange::ALL).unwrap(),
+        vec![samples::regime()]
+    );
     let inf = samples::inference();
     assert_eq!(r.inference_latest(&run, inf.symbol).unwrap(), Some(inf.clone()));
-    assert_eq!(r.inference_history(&run, inf.symbol, TimeRange::ALL).unwrap(), vec![inf]);
+    assert_eq!(
+        r.inference_history(&run, inf.symbol, TimeRange::ALL).unwrap(),
+        vec![inf]
+    );
     let scan = r.screener_at(&run, None).unwrap().unwrap();
     assert_eq!(scan.as_of, samples::ts());
     assert_eq!(scan.candidates, vec![samples::candidate()]);
-    assert_eq!(r.screener_times(&run, TimeRange::ALL).unwrap(), vec![samples::ts()]);
+    assert_eq!(
+        r.screener_times(&run, TimeRange::ALL).unwrap(),
+        vec![samples::ts()]
+    );
     assert_eq!(r.faults(&run, &all).unwrap().items, vec![evs[0].clone()]);
     // The session summary is the close: the batch's snapshot is stored as a close row.
     assert_eq!(r.portfolio_latest(&run).unwrap(), Some(samples::portfolio()));
-    assert_eq!(r.portfolio_history(&run, TimeRange::ALL, PortfolioEvery::Session).unwrap(), vec![samples::portfolio()]);
+    assert_eq!(
+        r.portfolio_history(&run, TimeRange::ALL, PortfolioEvery::Session)
+            .unwrap(),
+        vec![samples::portfolio()]
+    );
     let sums = r.summaries(&run).unwrap();
     assert_eq!(sums.len(), 1);
     assert_eq!(sums[0].day, samples::day());
@@ -79,20 +114,31 @@ fn every_output_body_round_trips() {
 
     let counts = r.strategy_counts(&run).unwrap();
     assert_eq!(counts.len(), 1);
-    assert_eq!((counts[0].plans, counts[0].abstentions, counts[0].trades), (1, 1, 1));
+    assert_eq!(
+        (counts[0].plans, counts[0].abstentions, counts[0].trades),
+        (1, 1, 1)
+    );
 }
 
 #[test]
 fn replayed_events_are_skipped_and_closed_positions_removed() {
     let (_dir, mut w) = temp_writer();
     let run = paper_run(&mut w, 2);
-    let evs = events(1, samples::ts(), vec![OutputBody::PositionUpdated(samples::position())]);
+    let evs = events(
+        1,
+        samples::ts(),
+        vec![OutputBody::PositionUpdated(samples::position())],
+    );
     w.apply(&run, &evs).unwrap();
     let again = w.apply(&run, &evs).unwrap();
     assert_eq!((again.applied, again.skipped), (0, 1));
     let mut closed = samples::position();
     closed.qty = 0;
-    w.apply(&run, &events(2, samples::ts(), vec![OutputBody::PositionUpdated(closed)])).unwrap();
+    w.apply(
+        &run,
+        &events(2, samples::ts(), vec![OutputBody::PositionUpdated(closed)]),
+    )
+    .unwrap();
     let r = w.reader().unwrap();
     assert!(r.positions(&run).unwrap().is_empty());
     assert_eq!(r.run(&run).unwrap().unwrap().last_seq, 2);
@@ -101,7 +147,9 @@ fn replayed_events_are_skipped_and_closed_positions_removed() {
 #[test]
 fn applying_to_an_unknown_run_fails_and_writes_nothing() {
     let (_dir, mut w) = temp_writer();
-    let err = w.apply(&RunId::from_u64(77), &samples::output_events()).unwrap_err();
+    let err = w
+        .apply(&RunId::from_u64(77), &samples::output_events())
+        .unwrap_err();
     assert!(matches!(err, StoreError::NotFound(_)));
     let core: CoreError = err.into();
     assert_eq!(core.api_code(), "not_found");
@@ -121,7 +169,10 @@ fn run_crud_round_trips() {
     let got = r.run(&info.config.id).unwrap().unwrap();
     assert_eq!(got.status, RunStatus::Running);
     assert_eq!(got.config.label.as_deref(), Some("renamed"));
-    assert!(matches!(w.set_run_status(&RunId::from_u64(99), RunStatus::Failed), Err(StoreError::NotFound(_))));
+    assert!(matches!(
+        w.set_run_status(&RunId::from_u64(99), RunStatus::Failed),
+        Err(StoreError::NotFound(_))
+    ));
 
     let listed = r.runs(&RunFilter::default(), &Page::default()).unwrap();
     assert_eq!(listed.items.len(), 1);
@@ -137,7 +188,10 @@ fn truth_and_reports_round_trip() {
     let r: Reader = w.reader().unwrap();
     assert_eq!(r.truth(&run, truth.day).unwrap(), Some(truth.clone()));
     assert_eq!(r.truth_days(&run).unwrap(), vec![truth.day]);
-    assert_eq!(r.truth_symbol(&run, truth.day, SymbolId(1)).unwrap(), Some(truth.symbols[0].clone()));
+    assert_eq!(
+        r.truth_symbol(&run, truth.day, SymbolId(1)).unwrap(),
+        Some(truth.symbols[0].clone())
+    );
     assert_eq!(r.truth_symbol(&run, truth.day, SymbolId(42)).unwrap(), None);
     assert_eq!(r.truth(&run, truth.day.succ()).unwrap(), None);
 
@@ -150,5 +204,8 @@ fn truth_and_reports_round_trip() {
     assert_eq!(r.reports(&Page::default()).unwrap().items, vec![updated]);
     w.delete_report(&report.report_id, false).unwrap();
     assert_eq!(r.report(&report.report_id).unwrap(), None);
-    assert!(matches!(w.delete_report("nope", false), Err(StoreError::NotFound(_))));
+    assert!(matches!(
+        w.delete_report("nope", false),
+        Err(StoreError::NotFound(_))
+    ));
 }

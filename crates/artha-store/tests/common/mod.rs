@@ -1,5 +1,5 @@
 //! Shared helpers of the store's integration tests.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::unwrap_used, clippy::many_single_char_names)]
 
 use artha_core::prelude::*;
 use artha_core::samples;
@@ -18,7 +18,11 @@ pub fn run_info(n: u64, mode: RunMode, created_wall: &str) -> RunInfo {
     let mut config = samples::run_config();
     config.id = RunId::from_u64(n);
     config.mode = mode;
-    config.env = if mode == RunMode::Paper { Environment::Paper } else { Environment::Backtest };
+    config.env = if mode == RunMode::Paper {
+        Environment::Paper
+    } else {
+        Environment::Backtest
+    };
     config.seed = n;
     config.label = Some(format!("run {n}"));
     RunInfo {
@@ -43,7 +47,11 @@ pub fn events(first_seq: u64, ts: Ts, bodies: Vec<OutputBody>) -> Vec<OutputEven
     bodies
         .into_iter()
         .enumerate()
-        .map(|(i, body)| OutputEvent { seq: EventSeq(first_seq + i as u64), ts, body })
+        .map(|(i, body)| OutputEvent {
+            seq: EventSeq(first_seq + i as u64),
+            ts,
+            body,
+        })
         .collect()
 }
 
@@ -52,7 +60,7 @@ pub fn plan(id: u64, symbol: u32, strategy: &str, bucket: BucketId, status: Plan
     let mut p = samples::plan();
     p.id = PlanId(id);
     p.symbol = SymbolId(symbol);
-    p.strategy.id = strategy.to_owned();
+    strategy.clone_into(&mut p.strategy.id);
     p.bucket = bucket;
     p.status = status;
     p.created = Ts(samples::ts().0 + id as i64 * 60_000);
@@ -67,7 +75,13 @@ pub fn realistic_bodies(n: usize) -> Vec<OutputBody> {
     while out.len() < n {
         k += 1;
         let sym = (k % 200) as u32;
-        out.push(OutputBody::PlanProposed(plan(k, sym, "orb_breakout", BucketId::Open, PlanStatus::Proposed)));
+        out.push(OutputBody::PlanProposed(plan(
+            k,
+            sym,
+            "orb_breakout",
+            BucketId::Open,
+            PlanStatus::Proposed,
+        )));
         let mut a = samples::allocation();
         a.plan = PlanId(k);
         out.push(OutputBody::AllocationDecided(a));
@@ -97,7 +111,7 @@ pub fn realistic_bodies(n: usize) -> Vec<OutputBody> {
         let mut ab = samples::abstention();
         ab.symbol = SymbolId(sym);
         out.push(OutputBody::Abstained(ab));
-        if k % 5 == 0 {
+        if k.is_multiple_of(5) {
             let mut t = samples::trade();
             t.id = TradeId(k / 5);
             t.plan = Some(PlanId(k));
