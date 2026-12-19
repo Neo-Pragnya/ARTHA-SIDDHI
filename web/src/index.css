@@ -1,0 +1,326 @@
+@import "tailwindcss";
+@import "./tokens/tokens.css";
+
+/*
+ * Tailwind's own palette, type and radius scales are removed; utilities resolve only to the console's tokens
+ * (bg-surface, text-muted, border-control, text-row, rounded-2, z-modal …). Spacing keeps Tailwind's 4 px step and
+ * components use only the documented steps (0.5, 1, 2, 3, 4, 6, 8, 12 → 2…48 px).
+ */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--as-bg);
+  --color-surface: var(--as-surface);
+  --color-surface-2: var(--as-surface-2);
+  --color-inset: var(--as-inset);
+  --color-border: var(--as-border);
+  --color-control: var(--as-control-border);
+  --color-text: var(--as-text);
+  --color-muted: var(--as-muted);
+  --color-faint: var(--as-faint);
+  --color-accent: var(--as-accent);
+  --color-accent-bg: var(--as-accent-bg);
+  --color-on-accent: var(--as-on-accent);
+  --color-focus: var(--as-focus);
+  --color-ok: var(--as-ok);
+  --color-ok-bg: var(--as-ok-bg);
+  --color-warn: var(--as-warn);
+  --color-warn-bg: var(--as-warn-bg);
+  --color-danger: var(--as-danger);
+  --color-danger-bg: var(--as-danger-bg);
+  --color-on-danger: var(--as-on-danger);
+  --color-up: var(--as-up);
+  --color-down: var(--as-down);
+  --color-flat: var(--as-flat);
+  --color-p-0: var(--as-p-0);
+  --color-p-1: var(--as-p-1);
+  --color-p-2: var(--as-p-2);
+  --color-p-3: var(--as-p-3);
+  --color-p-4: var(--as-p-4);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-*: initial;
+  --font-ui: var(--as-font-ui);
+  --font-mono: var(--as-font-mono);
+
+  --text-*: initial;
+  --text-title: var(--as-text-title);
+  --text-title--line-height: var(--as-lh-title);
+  --text-section: var(--as-text-section);
+  --text-section--line-height: var(--as-lh-section);
+  --text-body: var(--as-text-body);
+  --text-body--line-height: var(--as-lh-body);
+  --text-row: var(--as-text-row);
+  --text-row--line-height: var(--as-lh-row);
+  --text-meta: var(--as-text-meta);
+  --text-meta--line-height: var(--as-lh-meta);
+
+  --radius-*: initial;
+  --radius-1: var(--as-radius-1);
+  --radius-2: var(--as-radius-2);
+  --radius-3: var(--as-radius-3);
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --ease-std: var(--as-ease);
+}
+
+@utility z-sticky {
+  z-index: var(--as-layer-sticky);
+}
+@utility z-popover {
+  z-index: var(--as-layer-popover);
+}
+@utility z-modal {
+  z-index: var(--as-layer-modal);
+}
+@utility z-toast {
+  z-index: var(--as-layer-toast);
+}
+@utility h-row {
+  height: var(--as-row-h);
+}
+@utility h-control {
+  height: var(--as-control-h);
+}
+@utility min-h-control {
+  min-height: var(--as-control-h);
+}
+@utility num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+@utility icon {
+  width: var(--as-icon);
+  height: var(--as-icon);
+  flex: none;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--as-bg);
+    color: var(--as-text);
+    font-family: var(--as-font-ui);
+    font-size: var(--as-text-body);
+    line-height: var(--as-lh-body);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  code,
+  kbd,
+  .mono {
+    font-family: var(--as-font-mono);
+  }
+  kbd {
+    font-size: var(--as-text-meta);
+    border: var(--as-hairline) solid var(--as-control-border);
+    border-radius: var(--as-radius-1);
+    padding: 0 var(--as-space-1);
+    background: var(--as-surface-2);
+  }
+  ::selection {
+    background: var(--as-accent-bg);
+  }
+  a {
+    color: var(--as-accent);
+  }
+  dialog::backdrop {
+    background: color-mix(in srgb, var(--as-inset) 70%, transparent);
+  }
+}
+
+@layer components {
+  /* Buttons: rest, hover, pressed, focus-visible (global ring), disabled, busy, selected are all distinct. */
+  .as-btn {
+    display: inline-grid;
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--as-space-1);
+    min-height: var(--as-control-h);
+    padding: 0 var(--as-space-2);
+    border: var(--as-hairline) solid transparent;
+    border-radius: var(--as-radius-1);
+    font-size: var(--as-text-row);
+    line-height: var(--as-lh-row);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    position: relative;
+    transition:
+      background-color var(--as-dur-fast) var(--as-ease),
+      filter var(--as-dur-fast) var(--as-ease);
+  }
+  .as-btn::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, var(--as-touch));
+    height: max(100%, var(--as-touch));
+    transform: translate(-50%, -50%);
+  }
+  .as-btn:active:not([aria-disabled="true"], :disabled) {
+    filter: brightness(0.88);
+  }
+  .as-btn:disabled,
+  .as-btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .as-btn[aria-busy="true"] {
+    cursor: progress;
+    opacity: 1;
+  }
+  .as-btn[data-variant="primary"] {
+    background: var(--as-accent);
+    color: var(--as-on-accent);
+  }
+  .as-btn[data-variant="primary"]:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .as-btn[data-variant="secondary"] {
+    background: var(--as-surface);
+    color: var(--as-text);
+    border-color: var(--as-control-border);
+  }
+  .as-btn[data-variant="secondary"]:hover:not(:disabled),
+  .as-btn[data-variant="ghost"]:hover:not(:disabled) {
+    background: var(--as-surface-2);
+  }
+  .as-btn[data-variant="ghost"] {
+    background: transparent;
+    color: var(--as-text);
+  }
+  .as-btn[data-variant="danger"] {
+    background: var(--as-danger);
+    color: var(--as-on-danger);
+  }
+  .as-btn[data-variant="danger"]:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .as-btn[aria-pressed="true"] {
+    background: var(--as-accent-bg);
+    color: var(--as-text);
+    border-color: var(--as-accent);
+    box-shadow: inset 0 calc(-1 * var(--as-focus-w)) 0 var(--as-accent);
+  }
+  .as-btn .as-btn-label,
+  .as-btn .as-btn-busy {
+    grid-area: 1 / 1;
+  }
+  .as-btn[aria-busy="true"] .as-btn-label,
+  .as-btn:not([aria-busy="true"]) .as-btn-busy {
+    visibility: hidden;
+  }
+
+  /* Inputs */
+  .as-input {
+    min-height: var(--as-control-h);
+    padding: 0 var(--as-space-2);
+    background: var(--as-inset);
+    color: var(--as-text);
+    border: var(--as-hairline) solid var(--as-control-border);
+    border-radius: var(--as-radius-1);
+    font-size: var(--as-text-row);
+  }
+  .as-input[aria-invalid="true"] {
+    border-color: var(--as-danger);
+    box-shadow: inset 0 0 0 var(--as-hairline) var(--as-danger);
+  }
+  .as-input:disabled {
+    opacity: 0.55;
+  }
+
+  /* Tables */
+  .as-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--as-text-row);
+    line-height: var(--as-lh-row);
+  }
+  .as-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--as-surface);
+    color: var(--as-muted);
+    font-weight: 500;
+    font-size: var(--as-text-meta);
+    text-align: left;
+    white-space: nowrap;
+    padding: 0 var(--as-space-2);
+    height: var(--as-row-h);
+    border-bottom: var(--as-hairline) solid var(--as-border);
+  }
+  .as-table td {
+    height: var(--as-row-h);
+    padding: 0 var(--as-space-2);
+    border-bottom: var(--as-hairline) solid var(--as-border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 0;
+  }
+  .as-table tbody tr {
+    cursor: default;
+  }
+  .as-table tbody tr:hover {
+    background: var(--as-surface-2);
+  }
+  .as-table tbody tr[aria-selected="true"] {
+    background: var(--as-accent-bg);
+    font-weight: 600;
+  }
+  .as-table tbody tr[aria-selected="true"] td:first-child {
+    box-shadow: inset calc(var(--as-focus-w) + var(--as-hairline)) 0 0 var(--as-accent);
+  }
+  .as-table tbody tr:focus-visible {
+    outline-offset: calc(-1 * var(--as-focus-w));
+  }
+  .as-table[aria-busy="true"] tbody {
+    opacity: 0.7;
+  }
+  .as-flash {
+    animation: as-flash var(--as-dur) var(--as-ease);
+  }
+  @keyframes as-flash {
+    from {
+      background: var(--as-accent-bg);
+    }
+    to {
+      background: transparent;
+    }
+  }
+
+  .as-skeleton {
+    background: linear-gradient(90deg, var(--as-surface-2), var(--as-border), var(--as-surface-2));
+    background-size: 200% 100%;
+    animation: as-shimmer 1.4s linear infinite;
+    border-radius: var(--as-radius-1);
+  }
+  @keyframes as-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .as-skeleton,
+    .as-flash {
+      animation: none;
+    }
+  }
+}

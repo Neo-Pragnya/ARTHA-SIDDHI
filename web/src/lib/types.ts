@@ -9,7 +9,7 @@
  * `type`; times are strings (RFC 3339 UTC with milliseconds, trading days `YYYY-MM-DD`); money is a JSON number in
  * dollars; sequence identifiers are numbers; `RunId` is a string; missing is `null`.
  *
- * `// TODO(contract): docs/NN` marks a shape whose document is not yet written.
+ * `// TODO(contract): docs/NN` marks a shape the specification leaves open (field names chosen here).
  */
 
 // ─────────────────────────── §2 identifiers, time, money ───────────────────────────
@@ -154,6 +154,8 @@ export interface IntradayFeatures {
   last_pivot_high: number | null;
   last_pivot_low: number | null;
   pullback_depth: number | null;
+  high_30m: number | null;
+  low_30m: number | null;
   range_30m_atr: number | null;
   spread_bps: number | null;
   minute_of_session: number | null;
@@ -350,6 +352,26 @@ export interface InferenceResult {
   vol: VolForecast;
   abstain: AbstainCode | null;
   model_version: number;
+}
+
+/** Carried from inference to strategies and to the outcome estimate (docs/07 §4.3). */
+export interface TemplateFit {
+  kind: PatternKind;
+  amplitude: number;
+  peak_tau: number | null;
+  width: number | null;
+  retrace: number | null;
+  llr: number;
+}
+
+export interface DayTypePosterior {
+  as_of: Ts;
+  /** SpikeFade, TrendUp, PlungeRecover, TrendDown, Range. */
+  probs: [Prob, Prob, Prob, Prob, Prob];
+  best: TemplateFit[];
+  /** Posterior-mean drift per remaining 5-minute step, in units of sigma_day. */
+  drift_path: number[];
+  temperature: number;
 }
 
 export type OutcomeMethod = 'analytic' | 'monte_carlo';
@@ -638,41 +660,159 @@ export interface Trade {
   hold_min: number;
 }
 
-// ─────────────────────────── §9 run and configuration ───────────────────────────
+/** Shadow resolution of every proposed plan (docs/10 §6). */
+export type ShadowOutcome = 'not_entered' | 'target' | 'stop' | 'timeout';
+export interface PlanResolution {
+  plan: PlanId;
+  resolved: Ts;
+  outcome: ShadowOutcome;
+  r: number;
+  mae_r: number;
+  mfe_r: number;
+  entered: Ts | null;
+}
+
+// ─────────────────────────── configuration (docs/05 §12, 07 §9, 08 §6, 09 §6, 10 §7) ───────────────────────────
+
+/** ET wall time as `[hour, minute]` (a Rust `(u8, u8)` tuple). */
+export type WallTime = [number, number];
+
+export interface BucketWindow {
+  id: BucketId;
+  start: WallTime;
+  end: WallTime;
+  weight_num: number;
+  weight_den: number;
+  enabled: boolean;
+  /** False for Observation. */
+  entries: boolean;
+  /** Minutes before `end` after which no entry is created (PowerHour: 20). */
+  entry_cutoff_min: number;
+}
+
+export interface ExecConfig {
+  version: number;
+  max_participation: number;
+  impact_coeff: number;
+  stop_slippage_bps: number;
+  commission_per_share: number;
+  sec_fee_per_million: number;
+  taf_per_share: number;
+  taf_cap: number;
+  same_bar_stop: boolean;
+}
+
+export interface Policy {
+  version: number;
+  illustrative_buckets: boolean;
+  buckets: BucketWindow[];
+  flat_by: WallTime;
+  allow_short: boolean;
+  allow_overnight: boolean;
+  allow_premarket: boolean;
+  min_price: number;
+  risk_per_trade: number;
+  kelly_fraction: number;
+  max_position_frac: number;
+  max_symbol_frac: number;
+  max_sector_frac: number;
+  max_gross_frac: number;
+  max_open_positions: number;
+  max_open_risk: number;
+  max_daily_loss: number;
+  max_drawdown: number;
+  flatten_on_kill: boolean;
+  max_adv_frac: number;
+  max_participation: number;
+  fill_minutes: number;
+  min_notional: number;
+  market_buffer: number;
+  max_spread_bps: number;
+  max_data_age_s: number;
+  min_stop_ticks: number;
+  max_orders_per_min: number;
+  pump_block: number;
+  restricted_catalysts: CatalystKind[];
+  exec: ExecConfig;
+}
+
+// TODO(contract): docs/05 §9 — the wire shape of `Script` (an internally tagged enum) is inferred from the table.
+export type Script =
+  | { type: 'regime_tour' }
+  | { type: 'day_type_gallery' }
+  | { type: 'force'; symbol: SymbolId; day_offset: number; episode: PatternKind | null; day_type: PatternKind | null }
+  | { type: 'pump_classic'; symbol: SymbolId }
+  | { type: 'data_faults'; rate: number }
+  | { type: 'stress_gap'; day_offset: number };
+
+export interface FutureSplice {
+  day: TradingDay;
+  minute: number;
+  seed: number;
+}
+
+export interface MarketConfig {
+  version: number;
+  universe_size: number;
+  warmup_days: number;
+  regime_history_days: number;
+  intraday_history_days: number;
+  premarket: boolean;
+  regime_speed: number;
+  initial_regime: RegimeState | null;
+  catalyst_rate: number;
+  halts: boolean;
+  scripts: Script[];
+  future_splice: FutureSplice | null;
+}
+
+export interface SiddhiConfig {
+  version: number;
+  ewma_lambda: number;
+  har_weight: number;
+  har_refit_every: number;
+  pace_tau0: number;
+  regime_refit_every: number;
+  regime_window: number;
+  regime_sticky_alpha: number;
+  regime_stress_vol: number;
+  regime_drift_band: number;
+  day_noise: number;
+  day_temperature: number;
+  day_prior_sessions: number;
+  outcome_method: OutcomeMethod;
+  outcome_pairs: number;
+  outcome_t_dof: number;
+  drift_shrink: number;
+  drift_cap: number;
+  cal_min_cases: number;
+  cal_full_cases: number;
+  cal_shrink_k: number;
+  cal_block_min: number;
+}
+
+export interface StrategyConfig {
+  id: string;
+  enabled: boolean;
+  breakeven_at_r: number | null;
+  /** Thresholds of docs/08 §4 by name, e.g. `min_p_trend_up`. */
+  params: Record<string, number>;
+}
+
+export interface StrategiesConfig {
+  version: number;
+  min_rr: number;
+  min_edge_r: number;
+  max_plans_per_scan: number;
+  cooldown_after_stop_min: number;
+  stress_block: number;
+  strategies: StrategyConfig[];
+}
+
+// ─────────────────────────── §9 run ───────────────────────────
 
 export type RunMode = 'paper' | 'backtest';
 export type RunStatus = 'created' | 'running' | 'paused' | 'completed' | 'halted' | 'interrupted' | 'failed';
-
-// TODO(contract): docs/09 — policy fields (limits, bucket windows) are fixed by the policy document.
-export interface BucketWindow {
-  id: BucketId;
-  /** Minutes from midnight America/New_York. */
-  start_min: number;
-  end_min: number;
-  weight: number;
-  enabled: boolean;
-}
-// TODO(contract): docs/09
-export interface Policy {
-  version: number;
-  buckets: BucketWindow[];
-  [limit: string]: unknown;
-}
-// TODO(contract): docs/05
-export interface MarketConfig {
-  version: number;
-  [field: string]: unknown;
-}
-// TODO(contract): docs/08
-export interface StrategiesConfig {
-  version: number;
-  [field: string]: unknown;
-}
-// TODO(contract): docs/07
-export interface SiddhiConfig {
-  version: number;
-  [field: string]: unknown;
-}
 
 export interface RunConfig {
   id: RunId;
@@ -699,65 +839,223 @@ export interface RunInfo {
   last_seq: number;
 }
 
-// ─────────────────────────── evaluation (docs/11 §6) ───────────────────────────
+// ─────────────────────────── truth (docs/05 §10) ───────────────────────────
 
-// TODO(contract): docs/11 — all evaluation shapes below are minimal placeholders.
-export interface EvalSummary {
-  trades: number;
-  net: Money;
-  win_rate: number | null;
-  expectancy_r: number | null;
-  expectancy_r_lo: number | null;
-  expectancy_r_hi: number | null;
-  profit_factor: number | null;
-  max_drawdown: number;
-  sharpe: number | null;
-  probabilistic_sharpe: number | null;
+/** A drift-profile knot `(τ, m)`. */
+export type Knot = [number, number];
+
+export interface TruthSymbolDay {
+  symbol: SymbolId;
+  day: TradingDay;
+  episode: PatternKind;
+  episode_day: number;
+  episode_len: number;
+  day_type: PatternKind;
+  knots: Knot[];
+  sigma_day: number;
+  gap: number;
+  catalyst: number | null;
+  hod_min: number;
+  lod_min: number;
+  halts: number;
 }
-// TODO(contract): docs/11
+
+export interface TruthSession {
+  day: TradingDay;
+  regime: RegimeState;
+  factor_day_type: PatternKind;
+  symbols: TruthSymbolDay[];
+}
+
+// ─────────────────────────── evaluation (docs/11 §6) ───────────────────────────
+// Rust tuples in docs/11 §6 become small named structs on the wire; the field names of those structs below are
+// provisional and each carries TODO(contract).
+
+export interface Interval {
+  lo: number;
+  hi: number;
+}
+
 export interface GroupStats {
+  /** `all`, or the group's value. */
   key: string;
   trades: number;
+  wins: number;
   net: Money;
+  gross: Money;
+  fees: Money;
   win_rate: number | null;
   expectancy_r: number | null;
+  expectancy_ci: Interval | null;
+  avg_win_r: number | null;
+  avg_loss_r: number | null;
+  payoff: number | null;
+  profit_factor: number | null;
+  tail_r: number | null;
+  median_hold_min: number | null;
+  slip_entry_bps: number | null;
+  slip_exit_bps: number | null;
+  target_rate: number | null;
+  mean_p_target: number | null;
 }
-// TODO(contract): docs/11
-export interface CalibrationBin {
+
+// TODO(contract): docs/11 §6 — tuple `(AbstainCode, u32)` as a named struct.
+export interface AbstentionCount {
+  code: AbstainCode;
+  count: number;
+}
+// TODO(contract): docs/11 §6 — tuple `(RiskCode, u32)` as a named struct.
+export interface RejectionCount {
+  code: RiskCode;
+  count: number;
+}
+
+export interface EvalSummary {
+  as_of: Ts;
+  synthetic: boolean;
+  sessions: number;
+  start_equity: Money;
+  equity: Money;
+  net_return: number;
+  overall: GroupStats;
+  max_drawdown: number;
+  max_drawdown_intraday: number;
+  sharpe: number | null;
+  sortino: number | null;
+  psr: number | null;
+  sharpe_note: string;
+  exposure: number;
+  turnover: number;
+  fill_rate: number | null;
+  cost_share: number | null;
+  plans_proposed: number;
+  plans_funded: number;
+  plans_entered: number;
+  abstentions: AbstentionCount[];
+  rejections: RejectionCount[];
+}
+
+export interface ReliabilityBin {
   lo: number;
   hi: number;
   n: number;
-  mean_p: number;
-  hit_rate: number | null;
+  mean_stated: number;
+  observed: number;
+  ci: Interval;
 }
-// TODO(contract): docs/11
-export interface CalibrationReport {
-  bins: CalibrationBin[];
-  brier: number | null;
-  brier_base: number | null;
-  log_loss: number | null;
-  log_loss_base: number | null;
+
+// TODO(contract): docs/11 §6 — tuple `(String, u32, f64, f64)` as a named struct.
+export interface StrategyCalibration {
+  id: string;
   n: number;
+  brier: number;
+  brier_baseline: number;
 }
-// TODO(contract): docs/11
+// TODO(contract): docs/11 §6 — tuple `(CalibrationStatus, u32)` as a named struct.
+export interface StatusCount {
+  status: CalibrationStatus;
+  count: number;
+}
+
+export interface CalibrationReport {
+  n: number;
+  base_rate: number;
+  brier: number;
+  brier_baseline: number;
+  brier_skill: number;
+  log_loss: number;
+  log_loss_baseline: number;
+  ece: number;
+  bins: ReliabilityBin[];
+  by_strategy: StrategyCalibration[];
+  status_counts: StatusCount[];
+}
+
+/** Rows are truth, columns are the labeller's call. */
+export interface Confusion {
+  labels: PatternKind[];
+  counts: number[][];
+}
+
+export interface TimedScore {
+  at: string;
+  n: number;
+  log_loss: number;
+  log_loss_uniform: number;
+  log_loss_freq: number;
+  top1: number;
+}
+
+// TODO(contract): docs/11 §6 — tuple `(String, PatternKind, u32, u32, Option<f64>, Option<f64>)` as a named struct.
+export interface PlansByTrueDayType {
+  strategy: string;
+  true_type: PatternKind;
+  plans: number;
+  entered: number;
+  target_rate: number | null;
+  mean_r: number | null;
+}
+
 export interface TruthReport {
   sessions: number;
-  regime_accuracy: number | null;
-  regime_log_loss: number | null;
-  day_type_confusion: { labels: IntradayPatternKind[]; counts: number[][] };
-  lead_time_min_median: number | null;
+  regime_accuracy: number;
+  regime_log_loss: number;
+  regime_log_loss_uniform: number;
+  regime_persistence_accuracy: number;
+  regime_mean_delay: number | null;
+  labeller: Confusion;
+  labeller_accuracy: number;
+  day_type: TimedScore[];
+  episode_top1: number;
+  episode_log_loss: number;
+  episode_log_loss_freq: number;
+  vol_corr: number;
+  vol_ratio: number;
+  vol_mape: number;
+  plans_by_true_day_type: PlansByTrueDayType[];
 }
-// TODO(contract): docs/11
+
+export interface SeedResult {
+  seed: number;
+  run_id: RunId;
+  summary: EvalSummary;
+  output_hash: string;
+}
+
+export interface Spread {
+  median: number;
+  p05: number;
+  p95: number;
+}
+
+// TODO(contract): docs/11 §6 — tuple `(String, Vec<GroupStats>)` as a named struct.
+export interface GroupSet {
+  by: string;
+  groups: GroupStats[];
+}
+
+export type BacktestStatus = 'running' | 'completed' | 'failed';
+
 export interface BacktestReport {
   report_id: string;
   label: string | null;
-  status: 'queued' | 'running' | 'completed' | 'failed';
-  seeds: number[];
-  sessions: number;
-  runs: RunId[];
-  summary: EvalSummary | null;
-  configurations_tried: number;
-  deflated_sharpe: number | null;
+  config_hash: string;
+  synthetic: boolean;
+  market_model_version: number;
+  status: BacktestStatus;
+  seeds: SeedResult[];
+  net_return: Spread;
+  expectancy_r: Spread;
+  sharpe: Spread;
+  max_drawdown: Spread;
+  positive_share: number;
+  pooled: EvalSummary;
+  groups: GroupSet[];
+  calibration: CalibrationReport;
+  truth: TruthReport;
+  trials: number;
+  dsr: number | null;
+  notice: string;
 }
 
 // ─────────────────────────── API envelope and errors (docs/04 §1) ───────────────────────────
@@ -917,16 +1215,6 @@ export interface ManualOrderBody {
 export interface OrderDetail {
   order: Order;
   fills: Fill[];
-}
-
-// TODO(contract): docs/05 — the hidden labels of one symbol-day.
-export interface TruthSymbolDay {
-  symbol: SymbolId;
-  day: TradingDay;
-  day_type: IntradayPatternKind;
-  episode: MultidayPatternKind | null;
-  regime: RegimeState;
-  pump_episode: boolean;
 }
 
 export interface CreateBacktestBody {
