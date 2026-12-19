@@ -465,7 +465,7 @@ CREATE TABLE fills      (run_id TEXT, fill_id INTEGER, order_id INTEGER, symbol_
 CREATE TABLE ledger     (run_id TEXT, seq INTEGER, ts_ms INTEGER, kind TEXT, json TEXT, PRIMARY KEY (run_id, seq));
 CREATE TABLE positions  (run_id TEXT, symbol_id INTEGER, json TEXT, PRIMARY KEY (run_id, symbol_id));           -- latest state; closed rows removed
 CREATE TABLE trades     (run_id TEXT, trade_id INTEGER, symbol_id INTEGER, strategy TEXT, bucket TEXT, exit_ms INTEGER, net_micro INTEGER, r REAL, json TEXT, PRIMARY KEY (run_id, trade_id));
-CREATE TABLE portfolio  (run_id TEXT, ts_ms INTEGER, equity_micro INTEGER, json TEXT, PRIMARY KEY (run_id, ts_ms));   -- one row per 5 virtual minutes and at session close
+CREATE TABLE portfolio  (run_id TEXT, ts_ms INTEGER, equity_micro INTEGER, at_close INTEGER NOT NULL DEFAULT 0, json TEXT, PRIMARY KEY (run_id, ts_ms));   -- one row per 5 virtual minutes and at session close (at_close = 1)
 CREATE TABLE screener   (run_id TEXT, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, ts_ms));                  -- one row per scan
 CREATE TABLE inference  (run_id TEXT, symbol_id INTEGER, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, symbol_id, ts_ms));
 CREATE TABLE regimes    (run_id TEXT, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, ts_ms));
@@ -479,7 +479,7 @@ CREATE INDEX orders_run_status ON orders(run_id, status);
 CREATE INDEX trades_run_exit ON trades(run_id, exit_ms);
 ```
 
-Writes are batched per kernel step in one transaction. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
+Writes are batched per kernel step in one transaction. The batch also sets `runs.last_seq` and `clock_ms` and adds one to `sessions_done` per `SessionSummary`; events whose `seq` is not above `last_seq` are skipped. `IntentCreated` (carried by the order), `BucketChanged` and `KillSwitchChanged` (carried by the snapshot) are not stored. `at_close` marks the session-close portfolio row for `every=session` (added by WP-16). `artha-store` adds indexes for the plan trail and list filters; its `migrations/` folder is the executable form of this schema. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
 
 ## 11. Where the remaining core types are specified
 
