@@ -1,0 +1,15 @@
+# Server process configuration (docs/02 §9, §13). Not part of a run's config hash.
+# Override any key with ARTHA__SECTION__KEY, e.g. ARTHA__SERVER__BIND.
+# The server binds only to loopback unless allow_remote = true and access_token is set.
+
+version = 1
+data_dir = "data"
+
+[server]
+bind = "127.0.0.1:8787"
+allow_remote = false
+access_token = ""
+
+[log]
+level = "info"
+json_file = true

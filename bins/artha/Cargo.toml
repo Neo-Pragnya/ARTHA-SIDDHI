@@ -1,0 +1,23 @@
+[package]
+name = "artha"
+description = "Command-line entry of ARTHA SIDDHI: serve, backtest, gen, report, openapi."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "artha"
+path = "src/main.rs"
+
+[dependencies]
+artha-core.workspace = true
+artha-engine.workspace = true
+artha-store.workspace = true
+artha-api.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

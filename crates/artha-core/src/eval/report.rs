@@ -1,0 +1,240 @@
+//! Report types of docs/11 §6: calibration, truth and backtest reports.
+
+use super::{EvalSummary, GroupStats, Interval};
+use crate::ids::RunId;
+use crate::inference::{CalibrationStatus, PatternKind};
+use serde::{Deserialize, Serialize};
+
+/// One bin of a reliability diagram.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct ReliabilityBin {
+    /// Lower edge of stated probability.
+    pub lo: f64,
+    /// Upper edge of stated probability.
+    pub hi: f64,
+    /// Cases.
+    pub n: u32,
+    /// Mean stated probability.
+    pub mean_stated: f64,
+    /// Observed frequency.
+    pub observed: f64,
+    /// Interval of the observed frequency.
+    pub ci: Interval,
+}
+
+/// Brier scores of one strategy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct StrategyBrier {
+    /// Strategy id.
+    pub id: String,
+    /// Cases.
+    pub n: u32,
+    /// Brier score.
+    pub brier: f64,
+    /// Base-rate Brier score.
+    pub brier_baseline: f64,
+}
+
+/// Count of probabilities with one calibration status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct StatusCount {
+    /// Status.
+    pub status: CalibrationStatus,
+    /// Count.
+    pub count: u32,
+}
+
+/// Calibration of stated `P(target)` against shadow resolutions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct CalibrationReport {
+    /// Resolved cases.
+    pub n: u32,
+    /// Observed target rate.
+    pub base_rate: f64,
+    /// Brier score.
+    pub brier: f64,
+    /// Brier score of the base rate.
+    pub brier_baseline: f64,
+    /// `1 − brier / brier_baseline`.
+    pub brier_skill: f64,
+    /// Log loss.
+    pub log_loss: f64,
+    /// Log loss of the base rate.
+    pub log_loss_baseline: f64,
+    /// Expected calibration error.
+    pub ece: f64,
+    /// Reliability bins.
+    pub bins: Vec<ReliabilityBin>,
+    /// Per strategy.
+    pub by_strategy: Vec<StrategyBrier>,
+    /// Probabilities by calibration status.
+    pub status_counts: Vec<StatusCount>,
+}
+
+/// Confusion matrix; rows are the truth, columns the label, both in `labels` order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct Confusion {
+    /// Label order.
+    pub labels: Vec<PatternKind>,
+    /// Counts, rows = truth.
+    pub counts: Vec<Vec<u32>>,
+}
+
+/// Day-type scores at one clock time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct TimedScore {
+    /// ET clock time, e.g. "10:00".
+    pub at: String,
+    /// Cases.
+    pub n: u32,
+    /// Log loss.
+    pub log_loss: f64,
+    /// Log loss of the uniform baseline.
+    pub log_loss_uniform: f64,
+    /// Log loss of the class-frequency baseline.
+    pub log_loss_freq: f64,
+    /// Top-1 accuracy.
+    pub top1: f64,
+}
+
+/// Plans of one strategy on one true day type.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct PlansByDayType {
+    /// Strategy id.
+    pub strategy: String,
+    /// True day type.
+    pub true_type: PatternKind,
+    /// Plans proposed.
+    pub plans: u32,
+    /// Plans entered.
+    pub entered: u32,
+    /// Target rate.
+    pub target_rate: Option<f64>,
+    /// Mean R.
+    pub mean_r: Option<f64>,
+}
+
+/// Inference scored against the generator's hidden labels (synthetic runs only).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct TruthReport {
+    /// Sessions scored.
+    pub sessions: u32,
+    /// Accuracy of the arg-max regime.
+    pub regime_accuracy: f64,
+    /// Regime log loss.
+    pub regime_log_loss: f64,
+    /// Regime log loss of the uniform baseline.
+    pub regime_log_loss_uniform: f64,
+    /// Accuracy of "same as yesterday's fitted state".
+    pub regime_persistence_accuracy: f64,
+    /// Mean delay in sessions after a true regime change.
+    pub regime_mean_delay: Option<f64>,
+    /// End-of-day labeller confusion.
+    pub labeller: Confusion,
+    /// Labeller accuracy.
+    pub labeller_accuracy: f64,
+    /// Day-type posterior scores at 10:00, 11:00, 13:00, 15:00.
+    pub day_type: Vec<TimedScore>,
+    /// Episode top-1 accuracy.
+    pub episode_top1: f64,
+    /// Episode log loss.
+    pub episode_log_loss: f64,
+    /// Episode log loss of the class-frequency baseline.
+    pub episode_log_loss_freq: f64,
+    /// Correlation of forecast and true `sigma_day`.
+    pub vol_corr: f64,
+    /// Mean ratio of forecast to true `sigma_day`.
+    pub vol_ratio: f64,
+    /// Mean absolute percentage error of `sigma_day`.
+    pub vol_mape: f64,
+    /// Plans by strategy and true day type.
+    pub plans_by_true_day_type: Vec<PlansByDayType>,
+}
+
+/// One seed's run in a backtest.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct SeedResult {
+    /// Seed.
+    pub seed: u64,
+    /// Run.
+    pub run_id: RunId,
+    /// Summary.
+    pub summary: EvalSummary,
+    /// SHA-256 of the output-event stream.
+    pub output_hash: String,
+}
+
+/// Median and 5th–95th percentile across seeds.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct Spread {
+    /// Median.
+    pub median: f64,
+    /// 5th percentile.
+    pub p05: f64,
+    /// 95th percentile.
+    pub p95: f64,
+}
+
+/// Group statistics under one grouping key (strategy, bucket, regime, thesis, exit reason, session).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct GroupSet {
+    /// Grouping key.
+    pub by: String,
+    /// One entry per group value.
+    pub stats: Vec<GroupStats>,
+}
+
+/// A multi-seed backtest report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct BacktestReport {
+    /// Report id.
+    pub report_id: String,
+    /// Label.
+    pub label: Option<String>,
+    /// Config hash of the runs.
+    pub config_hash: String,
+    /// True for synthetic data.
+    pub synthetic: bool,
+    /// `MARKET_MODEL_VERSION` of the generator.
+    pub market_model_version: u32,
+    /// "running" | "completed" | "failed".
+    pub status: String,
+    /// Per-seed results.
+    pub seeds: Vec<SeedResult>,
+    /// Net return across seeds.
+    pub net_return: Spread,
+    /// Expectancy across seeds.
+    pub expectancy_r: Spread,
+    /// Sharpe across seeds.
+    pub sharpe: Spread,
+    /// Maximum drawdown across seeds.
+    pub max_drawdown: Spread,
+    /// Share of seeds with a positive net result.
+    pub positive_share: f64,
+    /// Pooled over all trades.
+    pub pooled: EvalSummary,
+    /// Grouped statistics.
+    pub groups: Vec<GroupSet>,
+    /// Calibration.
+    pub calibration: CalibrationReport,
+    /// Truth report.
+    pub truth: TruthReport,
+    /// Distinct configurations tried (N of the deflated Sharpe).
+    pub trials: u32,
+    /// Deflated Sharpe ratio.
+    pub dsr: Option<f64>,
+    /// The fixed synthetic-data sentence.
+    pub notice: String,
+}

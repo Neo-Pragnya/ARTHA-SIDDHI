@@ -1,0 +1,14 @@
+# Synthetic market (docs/05 §12). Part of every run's config hash, together with MARKET_MODEL_VERSION.
+# Optional keys left unset: initial_regime (bull|chop|bear|stress), future_splice = { day, minute, seed }.
+# Scripts example: scripts = [{ type = "regime_tour" }, { type = "pump_classic", symbol = 7 }]
+
+version = 1
+universe_size = 200
+warmup_days = 80
+regime_history_days = 500
+intraday_history_days = 10
+premarket = true
+regime_speed = 1.0
+catalyst_rate = 0.015
+halts = true
+scripts = []
