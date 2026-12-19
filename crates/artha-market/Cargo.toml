@@ -9,6 +9,19 @@ publish.workspace = true
 
 [dependencies]
 artha-core.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+rand_distr.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+hex.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "session"
+harness = false
 
 [lints]
 workspace = true
