@@ -1,0 +1,124 @@
+# Risk and capital policy (docs/09 §6, buckets docs/08 §2). Every threshold is a starting value for
+# research, to be approved or changed by the owner; none is advice. Bucket weights are illustrative
+# fractions of 110 until approved. Times are ET wall clock [hour, minute].
+
+version = 1
+illustrative_buckets = true
+flat_by = [15, 50]
+allow_short = false
+allow_overnight = false
+allow_premarket = false
+min_price = 5.0
+risk_per_trade = 0.005
+kelly_fraction = 0.25
+max_position_frac = 0.1
+max_symbol_frac = 0.1
+max_sector_frac = 0.3
+max_gross_frac = 0.7
+max_open_positions = 8
+max_open_risk = 0.02
+max_daily_loss = 0.015
+max_drawdown = 0.06
+flatten_on_kill = true
+max_adv_frac = 0.005
+max_participation = 0.1
+fill_minutes = 10
+min_notional = 500.0
+market_buffer = 0.005
+max_spread_bps = 25.0
+max_data_age_s = 120
+min_stop_ticks = 3
+max_orders_per_min = 30
+pump_block = 60.0
+restricted_catalysts = ["offering", "promotion"]
+
+[[buckets]]
+id = "premarket"
+start = [7, 0]
+end = [9, 30]
+weight_num = 10
+weight_den = 110
+enabled = false
+entries = true
+entry_cutoff_min = 0
+
+[[buckets]]
+id = "open"
+start = [9, 30]
+end = [10, 30]
+weight_num = 25
+weight_den = 110
+enabled = true
+entries = true
+entry_cutoff_min = 0
+
+[[buckets]]
+id = "late_morning"
+start = [10, 30]
+end = [11, 30]
+weight_num = 15
+weight_den = 110
+enabled = true
+entries = true
+entry_cutoff_min = 0
+
+[[buckets]]
+id = "midday"
+start = [11, 30]
+end = [13, 30]
+weight_num = 10
+weight_den = 110
+enabled = true
+entries = true
+entry_cutoff_min = 0
+
+[[buckets]]
+id = "observation"
+start = [13, 30]
+end = [14, 0]
+weight_num = 0
+weight_den = 110
+enabled = true
+entries = false
+entry_cutoff_min = 0
+
+[[buckets]]
+id = "afternoon"
+start = [14, 0]
+end = [15, 0]
+weight_num = 15
+weight_den = 110
+enabled = true
+entries = true
+entry_cutoff_min = 0
+
+[[buckets]]
+id = "power_hour"
+start = [15, 0]
+end = [16, 0]
+weight_num = 10
+weight_den = 110
+enabled = true
+entries = true
+entry_cutoff_min = 20
+
+[[buckets]]
+id = "overnight"
+start = [15, 50]
+end = [9, 30]
+weight_num = 25
+weight_den = 110
+enabled = false
+entries = true
+entry_cutoff_min = 0
+
+[exec]
+version = 1
+max_participation = 0.1
+impact_coeff = 0.7
+stop_slippage_bps = 5.0
+commission_per_share = 0.0
+sec_fee_per_million = 27.8
+taf_per_share = 0.000166
+taf_cap = 8.3
+same_bar_stop = true

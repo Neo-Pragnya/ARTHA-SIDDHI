@@ -1,0 +1,16 @@
+[package]
+name = "artha-api"
+description = "axum REST and WebSocket server, the OpenAPI document and the embedded console."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+artha-core.workspace = true
+artha-engine.workspace = true
+artha-store.workspace = true
+
+[lints]
+workspace = true

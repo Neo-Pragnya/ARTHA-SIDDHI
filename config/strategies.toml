@@ -1,0 +1,120 @@
+# Strategies (docs/08 §4, §6). Every playbook parameter is listed with its default; times are minutes
+# of the regular session (0 = 09:30 ET), thresholds use the units of the feature they compare.
+
+version = 1
+min_rr = 1.2
+min_edge_r = 0.05
+max_plans_per_scan = 6
+cooldown_after_stop_min = 30
+stress_block = 0.5
+
+[[strategies]]
+id = "orb_long"
+enabled = true
+
+[strategies.params]
+active_from_min = 15.0
+active_to_min = 55.0
+entry_limit_atr = 0.1
+expiry_min = 20.0
+forming_below_or_atr = 0.25
+forming_min_rvol = 1.2
+max_gap_sigma = 3.0
+max_p_spike_fade = 0.35
+min_p_trend_up = 0.35
+min_rvol = 1.5
+stop_max_atr = 1.8
+stop_min_atr = 0.8
+target_r = 2.0
+time_stop_min = 120.0
+
+[[strategies]]
+id = "vwap_pullback_long"
+enabled = true
+
+[strategies.params]
+expiry_min = 10.0
+forming_above_vwap_frac = 0.6
+forming_ret_open_sigma = 0.6
+max_pullback_depth = 0.6
+max_vwap_dist_atr = 0.8
+min_above_vwap_frac = 0.7
+min_higher_lows = 2.0
+min_p_trend_up = 0.4
+min_pullback_depth = 0.25
+min_ret_open_sigma = 0.8
+min_target_r = 1.2
+min_vwap_dist_atr = -0.3
+stop_atr = 0.3
+target_r = 2.0
+time_stop_min = 150.0
+
+[[strategies]]
+id = "plunge_reclaim_long"
+enabled = true
+
+[strategies.params]
+entry_limit_atr = 0.1
+expiry_min = 15.0
+forming_lod_age_min = 15.0
+forming_plunge_sigma = 0.8
+max_vwap_cross_count = 3.0
+max_vwap_dist_atr = 0.8
+min_higher_lows = 1.0
+min_lod_age_min = 20.0
+min_p_plunge_recover = 0.4
+min_target_r = 1.2
+min_vwap_dist_atr = 0.0
+stop_atr = 0.2
+target_r = 2.0
+time_stop_min = 120.0
+
+[[strategies]]
+id = "range_revert_long"
+enabled = false
+
+[strategies.params]
+expiry_min = 10.0
+forming_max_range_pos = 0.3
+forming_min_p_range = 0.45
+invalidation_adx = 25.0
+max_adx = 18.0
+max_range_pos = 0.2
+min_cost_multiple = 4.0
+min_p_range = 0.55
+stop_atr = 0.6
+time_stop_min = 90.0
+
+[[strategies]]
+id = "range_break_long"
+enabled = true
+
+[strategies.params]
+entry_limit_atr = 0.1
+expiry_min = 20.0
+forming_max_range_30m_atr = 2.5
+forming_ret_open_sigma = 0.4
+max_below_high_30m_atr = 0.3
+max_range_30m_atr = 2.0
+min_p_trend_up = 0.35
+min_ret_open_sigma = 0.5
+stop_atr = 0.2
+target_r = 2.0
+
+[[strategies]]
+id = "power_hour_long"
+enabled = true
+
+[strategies.params]
+active_from_min = 330.0
+active_to_min = 370.0
+expiry_min = 5.0
+forming_min_range_pos = 0.65
+forming_ret_open_sigma = 0.8
+min_efficiency = 0.4
+min_p_trend_up = 0.5
+min_range_pos = 0.75
+min_ret_open_sigma = 1.0
+min_rvol = 1.0
+stop_atr = 1.5
+target_r = 1.5
