@@ -18,6 +18,8 @@ pub struct SessionBounds {
     pub close: Ts,
     /// End of post-market (20:00 ET).
     pub post_close: Ts,
+    /// True on a 13:00 ET early close.
+    pub early_close: bool,
 }
 
 impl SessionBounds {
@@ -43,7 +45,9 @@ pub trait Calendar: Send + Sync {
     fn session_at(&self, ts: Ts) -> Session;
     /// Minutes since the regular open (0 at the open); `None` outside the regular session.
     fn minute_of_session(&self, ts: Ts) -> Option<u16>;
-    /// The bucket whose window contains `ts`, if any (first match in `buckets` order).
+    /// The bucket whose window contains `ts` on a trading day, if any (enabled or not).
+    ///
+    /// First match in `buckets` order, except that on an early close PowerHour (the last hour) wins.
     fn bucket_at(&self, ts: Ts, buckets: &[BucketWindow]) -> Option<BucketId>;
 }
 
@@ -145,12 +149,14 @@ impl Calendar for UsEquityCalendar {
     }
 
     fn session_bounds(&self, d: TradingDay) -> SessionBounds {
-        let close_hour = if self.is_early_close(d) { 13 } else { 16 };
+        let early_close = self.is_early_close(d);
+        let close_hour = if early_close { 13 } else { 16 };
         SessionBounds {
             pre_open: et_instant(d, 7, 0),
             open: et_instant(d, 9, 30),
             close: et_instant(d, close_hour, 0),
             post_close: et_instant(d, 20, 0),
+            early_close,
         }
     }
 
@@ -191,7 +197,14 @@ impl Calendar for UsEquityCalendar {
             return None;
         }
         let b = self.session_bounds(d);
-        buckets.iter().find(|w| w.contains(ts, &b)).map(|w| w.id)
+        if b.early_close
+            && let Some(ph) = buckets
+                .iter()
+                .find(|w| w.id == BucketId::PowerHour && w.contains(ts, d, &b))
+        {
+            return Some(ph.id);
+        }
+        buckets.iter().find(|w| w.contains(ts, d, &b)).map(|w| w.id)
     }
 }
 

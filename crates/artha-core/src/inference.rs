@@ -206,6 +206,40 @@ pub struct InferenceResult {
     pub model_version: u32,
 }
 
+/// The best-fitting drift template of one day type (docs/07 §4.3).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct TemplateFit {
+    /// Day type.
+    pub kind: PatternKind,
+    /// Template amplitude, in units of `sigma_day`.
+    pub amplitude: f64,
+    /// Session fraction of the template's peak or trough, if it has one.
+    pub peak_tau: Option<f64>,
+    /// Width of the template's peak, if any.
+    pub width: Option<f64>,
+    /// Retracement fraction, if any.
+    pub retrace: Option<f64>,
+    /// Log-likelihood ratio against the flat template.
+    pub llr: f64,
+}
+
+/// Posterior over the five day types with the drift path it implies (docs/07 §4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct DayTypePosterior {
+    /// Time of the inputs used.
+    pub as_of: Ts,
+    /// Probabilities in `PatternKind::INTRADAY` order: SpikeFade, TrendUp, PlungeRecover, TrendDown, Range.
+    pub probs: [Prob; 5],
+    /// The best-fitting template of each day type.
+    pub best: Vec<TemplateFit>,
+    /// Posterior-mean drift per remaining 5-minute step, in units of `sigma_day`.
+    pub drift_path: Vec<f64>,
+    /// Temperature applied to the likelihoods.
+    pub temperature: f64,
+}
+
 /// How an outcome estimate was computed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]

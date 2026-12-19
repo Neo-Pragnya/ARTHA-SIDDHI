@@ -43,6 +43,30 @@ fn every_type_round_trips() {
     rt(&s::run_config());
     rt(&s::run_info());
     rt(&s::bucket_windows());
+    rt(&s::day_type_posterior());
+    rt(&s::resolution());
+    rt(&s::group_stats());
+    rt(&s::eval_summary());
+    rt(&s::calibration_report());
+    rt(&s::truth_report());
+    rt(&s::backtest_report());
+    rt(&s::truth_session());
+    rt(&s::artha_config());
+    let (scripts, splice) = s::market_scripts();
+    rt(&splice);
+    for sc in &scripts {
+        rt(sc);
+    }
+    let mut market = crate::config::MarketConfig {
+        scripts,
+        future_splice: Some(splice),
+        ..Default::default()
+    };
+    market.initial_regime = Some(crate::inference::RegimeState::Stress);
+    rt(&market);
+    rt(&crate::config::Policy::default());
+    rt(&crate::config::StrategiesConfig::default());
+    rt(&crate::config::SiddhiConfig::default());
     for ev in s::input_events_same_ts() {
         rt(&ev);
     }
@@ -105,7 +129,10 @@ fn wire_shapes() {
     let v = serde_json::to_value(s::fill()).unwrap();
     assert_eq!(v["fees"], serde_json::json!(0.2));
     assert_eq!(v["ts"], "2025-01-02T14:32:00.000Z");
-    let ev = &s::output_events()[17];
+    let ev = s::output_events()
+        .into_iter()
+        .find(|e| e.body.kind() == "kill_switch_changed")
+        .unwrap();
     let v = serde_json::to_value(ev).unwrap();
     assert_eq!(
         v["body"],

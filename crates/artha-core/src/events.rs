@@ -10,7 +10,7 @@ use crate::plan::{Abstention, PlanStatus, TradePlan};
 use crate::risk::{AllocationDecision, RiskDecision};
 use crate::screener::ScreenerCandidate;
 use crate::time::{BucketId, TradingDay, Ts};
-use crate::trade::Trade;
+use crate::trade::{PlanResolution, Trade};
 use serde::{Deserialize, Serialize};
 
 /// An event the kernel consumes. Events arrive ordered by [`InputEvent::order_key`].
@@ -210,6 +210,8 @@ pub enum OutputBody {
     Portfolio(PortfolioSnapshot),
     /// A trade closed.
     TradeClosed(Trade),
+    /// A plan's shadow resolution.
+    PlanResolved(PlanResolution),
     /// The active bucket changed.
     BucketChanged {
         /// Previous bucket.
@@ -251,6 +253,7 @@ impl OutputBody {
             Self::PositionUpdated(_) => "position_updated",
             Self::Portfolio(_) => "portfolio",
             Self::TradeClosed(_) => "trade_closed",
+            Self::PlanResolved(_) => "plan_resolved",
             Self::BucketChanged { .. } => "bucket_changed",
             Self::KillSwitchChanged { .. } => "kill_switch_changed",
             Self::SessionSummary { .. } => "session_summary",

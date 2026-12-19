@@ -9,6 +9,7 @@
 
 pub mod calendar;
 pub mod config;
+pub mod cost;
 pub mod error;
 pub mod eval;
 pub mod events;

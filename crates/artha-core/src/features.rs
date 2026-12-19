@@ -143,7 +143,11 @@ pub struct IntradayFeatures {
     pub last_pivot_low: Option<f64>,
     /// `(day_high − last) / (day_high − session_open)` when up; mirrored when down.
     pub pullback_depth: Option<f64>,
-    /// High-low range of the last 30 minutes ÷ `atr_5m`.
+    /// Highest high of the last 30 completed minutes.
+    pub high_30m: Option<f64>,
+    /// Lowest low of the last 30 completed minutes.
+    pub low_30m: Option<f64>,
+    /// `(high_30m − low_30m)` ÷ `atr_5m`.
     pub range_30m_atr: Option<f64>,
     /// `(ask − bid) / mid × 1e4` from the latest quote.
     pub spread_bps: Option<f64>,
@@ -254,7 +258,7 @@ mod tests {
     #[test]
     fn field_counts_match_docs() {
         let v = serde_json::to_value(IntradayFeatures::default()).unwrap();
-        assert_eq!(v.as_object().unwrap().len(), 45);
+        assert_eq!(v.as_object().unwrap().len(), 47);
         let v = serde_json::to_value(DailyFeatures::default()).unwrap();
         assert_eq!(v.as_object().unwrap().len(), 38);
     }

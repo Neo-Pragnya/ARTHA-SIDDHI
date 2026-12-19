@@ -19,6 +19,7 @@ fn normal_day_bounds_in_winter() {
     assert_eq!(b.close, utc("2025-01-02T21:00:00Z"));
     assert_eq!(b.post_close, utc("2025-01-03T01:00:00Z"));
     assert_eq!(b.regular_minutes(), 390);
+    assert!(!b.early_close);
     assert!(CAL.is_trading_day(d(2025, 1, 2)));
 }
 
@@ -128,7 +129,7 @@ fn minute_of_session() {
 }
 
 #[test]
-fn bucket_at_sample_windows() {
+fn bucket_at_default_windows() {
     let w = samples::bucket_windows();
     let open = utc("2025-01-02T14:30:00Z");
     assert_eq!(
@@ -137,12 +138,65 @@ fn bucket_at_sample_windows() {
     );
     assert_eq!(CAL.bucket_at(open, &w), Some(BucketId::Open));
     assert_eq!(CAL.bucket_at(open.plus_minutes(59), &w), Some(BucketId::Open));
-    assert_eq!(CAL.bucket_at(open.plus_minutes(60), &w), None);
+    assert_eq!(
+        CAL.bucket_at(open.plus_minutes(60), &w),
+        Some(BucketId::LateMorning)
+    );
+    assert_eq!(
+        CAL.bucket_at(open.plus_minutes(240), &w),
+        Some(BucketId::Observation)
+    );
     assert_eq!(
         CAL.bucket_at(open.plus_minutes(380), &w),
         Some(BucketId::PowerHour)
     );
-    assert_eq!(CAL.bucket_at(open.plus_minutes(390), &w), None);
+    // After the close the wrapping Overnight window applies, and before 07:00 ET too.
+    assert_eq!(
+        CAL.bucket_at(open.plus_minutes(390), &w),
+        Some(BucketId::Overnight)
+    );
+    assert_eq!(
+        CAL.bucket_at(utc("2025-01-02T08:00:00Z"), &w),
+        Some(BucketId::Overnight)
+    );
+    assert_eq!(CAL.bucket_at(open, &[]), None);
+}
+
+#[test]
+fn bucket_at_on_an_early_close() {
+    let w = samples::bucket_windows();
+    // 2025-11-28 closes at 13:00 ET (18:00 UTC).
+    assert_eq!(
+        CAL.bucket_at(utc("2025-11-28T16:00:00Z"), &w),
+        Some(BucketId::LateMorning)
+    );
+    assert_eq!(
+        CAL.bucket_at(utc("2025-11-28T16:45:00Z"), &w),
+        Some(BucketId::Midday)
+    );
+    // PowerHour becomes 12:00-13:00 ET and wins over Midday.
+    assert_eq!(
+        CAL.bucket_at(utc("2025-11-28T17:00:00Z"), &w),
+        Some(BucketId::PowerHour)
+    );
+    assert_eq!(
+        CAL.bucket_at(utc("2025-11-28T17:55:00Z"), &w),
+        Some(BucketId::PowerHour)
+    );
+    // Overnight starts 10 minutes before the close; PowerHour still wins until the close.
+    assert_eq!(
+        CAL.bucket_at(utc("2025-11-28T18:05:00Z"), &w),
+        Some(BucketId::Overnight)
+    );
+    let b = CAL.session_bounds(d(2025, 11, 28));
+    let obs = w.iter().find(|x| x.id == BucketId::Observation).unwrap();
+    let (s, e) = obs.effective(d(2025, 11, 28), &b);
+    assert!(e <= s, "Observation is empty on an early close");
+    let ph = w.iter().find(|x| x.id == BucketId::PowerHour).unwrap();
+    assert_eq!(
+        ph.entry_deadline(d(2025, 11, 28), &b),
+        utc("2025-11-28T17:40:00Z")
+    );
 }
 
 #[test]

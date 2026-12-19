@@ -1,0 +1,24 @@
+# SIDDHI inference and calibration parameters (docs/07 §9). `version` is reported as model_version.
+
+version = 1
+ewma_lambda = 0.94
+har_weight = 0.7
+har_refit_every = 5
+pace_tau0 = 0.25
+regime_refit_every = 5
+regime_window = 750
+regime_sticky_alpha = 20.0
+regime_stress_vol = 0.3
+regime_drift_band = 0.08
+day_noise = 0.85
+day_temperature = 1.5
+day_prior_sessions = 60
+outcome_method = "monte_carlo"
+outcome_pairs = 2048
+outcome_t_dof = 5.0
+drift_shrink = 0.5
+drift_cap = 0.75
+cal_min_cases = 20
+cal_full_cases = 100
+cal_shrink_k = 50.0
+cal_block_min = 20

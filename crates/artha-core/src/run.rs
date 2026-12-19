@@ -1,6 +1,6 @@
 //! Runs: environment, mode, status, `RunConfig` and its hash, `RunInfo` (docs/03 §9).
 
-use crate::config::{MarketConfig, Policy, SiddhiConfig, StrategiesConfig};
+use crate::config::{MARKET_MODEL_VERSION, MarketConfig, Policy, SiddhiConfig, StrategiesConfig};
 use crate::error::CoreError;
 use crate::ids::RunId;
 use crate::money::Money;
@@ -89,7 +89,8 @@ pub struct RunConfig {
     pub sessions: u32,
     /// Opening deposit.
     pub starting_cash: Money,
-    /// Hex SHA-256 of the canonical JSON of everything except `id`, `label` and `config_hash`.
+    /// Hex SHA-256 of the canonical JSON of everything except `id`, `label` and `config_hash`
+    /// (plus the market model version); see [`RunConfig::compute_hash`].
     pub config_hash: String,
     /// Optional label.
     pub label: Option<String>,
@@ -100,13 +101,17 @@ pub const HASH_EXCLUDED_KEYS: [&str; 3] = ["id", "label", "config_hash"];
 
 impl RunConfig {
     /// Hex SHA-256 over canonical JSON (keys sorted, no whitespace) of every field except
-    /// `id`, `label` and `config_hash`.
+    /// `id`, `label` and `config_hash`, plus `market_model_version` = [`MARKET_MODEL_VERSION`].
     pub fn compute_hash(&self) -> Result<String, CoreError> {
         let mut value = serde_json::to_value(self).map_err(|e| CoreError::Internal(e.to_string()))?;
         if let serde_json::Value::Object(map) = &mut value {
             for k in HASH_EXCLUDED_KEYS {
                 map.remove(k);
             }
+            map.insert(
+                "market_model_version".into(),
+                serde_json::Value::from(MARKET_MODEL_VERSION),
+            );
         }
         let canonical = canonical_json(&value);
         Ok(hex::encode(Sha256::digest(canonical.as_bytes())))
