@@ -41,7 +41,7 @@ A single Rust binary plus a browser console that together run the whole loop on 
 
 ## 3. Decisions
 
-These reconcile the two source documents (the identity document and the earlier volatility-platform design set, kept under [research/](research/README.md)) with the owner's direction for this build. Each has a record under [adr/](adr/).
+These reconcile the two source documents (the identity document and the earlier volatility-platform design set, kept under [research/](research/README.md)) with the owner's direction for this build. Each is recorded in [adr/README.md](adr/README.md).
 
 | # | Decision | Reason |
 |---|---|---|
