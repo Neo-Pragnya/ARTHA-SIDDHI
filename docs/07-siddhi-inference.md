@@ -1,0 +1,317 @@
+# 07 — SIDDHI inference
+
+What the platform believes about the market at a point in time, and how sure it is. Five estimators, each an interpretable baseline with a known closed form or likelihood, each producing a distribution and not a single number:
+
+| § | Estimator | Output | Crate |
+|---|---|---|---|
+| 2 | Volatility forecast | `VolForecast` | `siddhi-models` |
+| 3 | Market regime | `MarketRegime` | `siddhi-models` |
+| 4 | Intraday day-type hypotheses | five `PatternHypothesis` | `siddhi-patterns` |
+| 5 | Multi-day episode hypotheses | six `PatternHypothesis` | `siddhi-patterns` |
+| 6 | Outcome of a plan | `OutcomeEstimate` | `siddhi-models` |
+| 7 | Calibration | `Prob` on everything above | `siddhi-models` |
+
+Notation: sessions are indexed by *d*, minutes of the regular session by *t* = 1…390, session fraction `τ = t/390`. `Φ` is the standard normal distribution function.
+
+## 1. Rules
+
+1. **Filtered, never smoothed.** Every estimate at time *t* conditions on data released at or before *t*. Model parameters used on session *d* were fitted on sessions before *d*.
+2. **Retrospective labels are a separate thing.** A full-day label (§4.4) exists only after the close and is used only to calibrate later sessions and to report.
+3. **A probability is not calibrated until it has been checked.** Every probability carries `CalibrationStatus` and an interval (§7).
+4. **Refits are scheduled and deterministic.** Models refit at session open on a fixed schedule from a warm start; no refit happens inside a session.
+5. **Numerical features are the authority.** Nothing here reads a rendered chart.
+
+## 2. Volatility forecast
+
+**Inputs per symbol.** Daily close-to-close log return `r_d`; realised variance of the regular session from 78 five-minute log returns, `RV_d = Σ_j r²_{d,j}`; today's one-minute returns so far.
+
+**EWMA** (RiskMetrics): `σ²_ewma,d+1 = λ·σ²_ewma,d + (1−λ)·r²_d`, `λ = 0.94`, seeded with the sample variance of the first 20 returns. This forecasts close-to-close variance. The open-to-close share `ρ_oc = clamp(mean(RV)/mean(r²), 0.5, 1.0)` over the available window converts it to a session variance.
+
+**HAR-RV** (Corsi 2009), in logs, pooled across symbols with symbol fixed effects:
+
+```
+y_i,d = ln RV_i,d − ȳ_i                                   (ȳ_i = the symbol's mean log RV over the fit window)
+y_i,d+1 = b_d·y_i,d + b_w·mean(y_i,d−4..d) + b_m·mean(y_i,d−21..d) + e
+```
+
+Fitted by ridge least squares on the 3×3 normal equations (`ridge = 1e-3` on the diagonal), on all symbol-days with 22 sessions of history, refitted every 5 sessions. With `s²` the residual variance, the forecast is `RV̂_i,d+1 = exp(ȳ_i + ŷ + s²/2)` (log-normal mean correction).
+
+**Blend.** `σ²_day = w·RV̂ + (1−w)·ρ_oc·σ²_ewma`, with `w = 0.7` once the HAR fit has at least 30 sessions of the symbol and the pooled fit at least 2,000 rows; otherwise `w = 0` and `method = Ewma`.
+
+**Seasonal profile.** `û_t`, the share of session variance in minute *t*: the cross-sectional and time average of `r²_{i,d,t} / Σ_t r²_{i,d,t}` over the last 20 sessions and all warm symbols, smoothed with a centred 15-minute mean and normalised to sum to 1. Until 5 sessions exist, the fixed prior `û_t ∝ 0.55 + 2.2·exp(−τ/0.06) + 0.9·exp(−(1−τ)/0.05)` is used.
+
+**Intraday update.** Let `U_t = Σ_{s≤t} û_s` and `RV_sofar` today's realised variance from one-minute returns. `pace = RV_sofar / (σ²_day·U_t)`. Today's realised variance is informative in proportion to how much of the session has passed:
+
+```
+σ²_day,post = σ²_day · pace^κ(τ)          κ(τ) = τ / (τ + 0.25)
+σ²_rem      = σ²_day,post · (1 − U_t)      σ²_min = σ²_day,post · û_{t+1}
+```
+
+`VolForecast` returns `sigma_day = √σ²_day,post`, `sigma_rem`, `sigma_min` and the annualised components. `rv_pace` in the feature set is `pace`.
+
+## 3. Market regime
+
+A four-state hidden Markov model on the benchmark's daily observations `y_d = (r_d, v_d)`, `r_d` the daily log return and `v_d = ln RV_d`.
+
+**Model.** State `Z_d ∈ {1..4}`, transition matrix `A`, initial distribution `π`, and independent Gaussian emissions per state: `r | Z=k ~ N(μ_k, s²_k)`, `v | Z=k ~ N(m_k, q²_k)`.
+
+**Fitting — regularised Baum–Welch.** Expectation–maximisation with the scaled forward–backward recursions (Rabiner 1989), maximising the posterior under weak priors:
+
+- Transition rows: Dirichlet with `α_kk = 20`, `α_kj = 1` (a sticky prior; regimes last weeks, not days). M-step: `A_kj = (ξ_kj + α_kj − 1) / Σ_j(ξ_kj + α_kj − 1)`.
+- Variances: floor at 5% of the pooled sample variance of each observation, and `s²_k ← (S_k + ν₀·s²_pool) / (N_k + ν₀)` with `ν₀ = 2`.
+- Initialisation: sort sessions by `v`, cut into four equal groups, start each state from its group's moments; `A` from the prior mean. Later refits start from the previous parameters.
+- Stop when the log posterior improves by less than `1e-6` or after 200 iterations.
+- Window: all available benchmark history up to 750 sessions. Refit every 5 sessions.
+- **State identity.** After each fit, states are ordered by `m_k` ascending and mapped to labels by their parameters, with `vol_k = exp(m_k/2)·√252` and `drift_k = 252·μ_k`: `Stress` if `vol_k ≥ 0.30`; otherwise `Bear` if `drift_k ≤ −0.08`; otherwise `Bull` if `drift_k ≥ +0.08` and `vol_k < 0.18`; otherwise `Chop`. Several states may share a label; label probabilities are sums.
+
+**Filtering** (Hamilton 1989). At each session close: `α_d(k) ∝ b_k(y_d)·Σ_j α_{d−1}(j)·A_jk`, normalised. `MarketRegime.probs` is the label-summed `α_d`.
+
+**Intraday nowcast.** At a scan at session fraction `τ ≥ 0.1` the prior is the one-step prediction `α_{d−1}·A`, updated with a partial-day observation: `r_sofar ~ N(μ_k·τ, s²_k·τ)` and `v_proj = ln(RV_sofar/U_t) ~ N(m_k, q²_k/τ)`. Before `τ = 0.1` the prediction alone is reported. This is an approximation and is labelled as a nowcast in the evidence.
+
+`warm` is false until at least 120 sessions of benchmark history exist and one fit has converged; strategies treat a regime that is not warm as unknown and do not gate on it.
+
+## 4. Intraday day-type hypotheses
+
+### 4.1 The idea
+
+Each day type is defined by the shape of its expected path, not by a threshold on an indicator. Let `x_t` be the symbol's cumulative log return from the open divided by the forecast `σ_day` (from the session-open forecast, fixed for the day so the scale does not move). Under day type *k* with shape parameters `θ`, `x` is modelled as a path with drift `m_k(τ; θ)` plus Brownian noise of variance `ν²` per session. The reference hypothesis is no drift.
+
+By Girsanov's theorem the log likelihood ratio of "drift `m`" against "no drift", given the path observed up to `τ`, is
+
+```
+ℓ(τ; m) = (1/ν²) · [ ∫₀^τ m′(s) dx_s  −  ½ ∫₀^τ m′(s)² ds ]
+```
+
+which on the five-minute grid (Δ = 5/390, increments `Δx_j`) is the running sum
+
+```
+ℓ_j = ℓ_{j−1} + (1/ν²) · ( m′_j·Δx_j − ½·m′_j²·Δ )          m′_j = (m(τ_j) − m(τ_{j−1})) / Δ
+```
+
+One addition per template per bar. The classifier is a bank of matched filters with a principled way to combine them.
+
+### 4.2 Template bank
+
+| Day type | Template `m(τ; θ)` | Grid | Count |
+|---|---|---|---|
+| TrendUp | `A·τ` | `A ∈ {0.8, 1.4, 2.0, 2.8}` | 4 |
+| TrendDown | `−A·τ` | same | 4 |
+| SpikeFade | Linear to `A` at `τ_p`, linear to `ρA` at `τ_p + δ`, flat after | `A ∈ {1.2, 2.0, 3.0}`, `τ_p ∈ {0.05, 0.10, 0.18}`, `δ ∈ {0.25, 0.45}`, `ρ ∈ {0, 0.3}` | 36 |
+| PlungeRecover | The mirror of SpikeFade | same | 36 |
+| Range | `0` | — | 1 |
+
+`ν = 0.85` by default.
+
+### 4.3 Posterior
+
+With class prior `π_k`, uniform weights over the `n_k` templates of a class, and temperature `T`:
+
+```
+L_k(τ) = (1/n_k) · Σ_θ exp( ℓ(τ; m_k,θ) / T )
+p_raw(k | path to τ) = π_k·L_k / Σ_c π_c·L_c
+```
+
+- **Temperature** `T` (default 1.5 until fitted) flattens the posterior to account for what the noise model leaves out — fat tails, clustering, jumps. It is fitted at session open by minimising the log loss of the 11:00 posterior against the retrospective labels of all earlier sessions (a one-dimensional golden-section search on `[0.5, 6]`); this is temperature scaling (Guo et al. 2017). Until 200 labelled symbol-days exist the default is used and the status is `Uncalibrated`; afterwards `Calibrated`, with `n` the number of labelled symbol-days.
+- **Prior** `π_k`: the frequency of each retrospective label over the last 60 sessions across the universe, with five pseudo-counts per class.
+- **Interval.** `lo`/`hi` for a class come from the spread of the same posterior computed at `T/1.5` and `1.5·T`, widened to at least ±0.05.
+- Computed with the log-sum-exp trick; the sums are per symbol, reset at the open.
+
+**Evidence** attached to each hypothesis: the best-fitting template's parameters (`template.amplitude`, `template.peak_tau`, …) and log likelihood ratio, then the supporting features with their values: `ret_open/σ_day`, `range_pos`, `hod_age_min` or `lod_age_min`, `vwap_dist_atr`, `above_vwap_frac`, `efficiency_30m`, `rvol_tod`. Weights are zero (informational); the probability comes from the likelihood.
+
+**Posterior-mean drift.** For use in §6, the expected remaining drift path is `m̄′(s) = Σ_k Σ_θ w_k,θ·m′_k,θ(s)` for `s > τ`, where `w` are the normalised template weights. It is in units of `σ_day` per session.
+
+### 4.4 Retrospective labeller
+
+After the close, each symbol-day gets one label from its completed path. With `o, h, l, c` the session's prices, `R = h − l`, `u = (c − o)/(σ_day·o)`, `pos = (c − l)/R`, `t_h`, `t_l` the minutes of the high and low, and `E` the Kaufman efficiency ratio of five-minute closes over the session:
+
+| Label | Rule (first match wins) |
+|---|---|
+| SpikeFade | `t_h ≤ 90` and `(h − o)/(σ_day·o) ≥ 1.0` and `c ≤ o + 0.4·(h − o)` |
+| PlungeRecover | `t_l ≤ 90` and `(o − l)/(σ_day·o) ≥ 1.0` and `c ≥ o − 0.4·(o − l)` |
+| TrendUp | `u ≥ 0.8` and `pos ≥ 0.70` and `E ≥ 0.25` |
+| TrendDown | `u ≤ −0.8` and `pos ≤ 0.30` and `E ≥ 0.25` |
+| Range | otherwise |
+
+The labeller is deterministic, uses only the completed session, and is itself scored against the generator's truth in the truth report so its error is known.
+
+## 5. Multi-day episode hypotheses
+
+A transparent score per episode from daily features (as of the previous close) and, for two of them, today's intraday evidence. `ramp(x; lo, hi)` is the clamped linear map to 0–1. `score_k = Σ w·ramp(…)`; `p_raw = softmax(4·score)` over the six episodes, with Neutral's score fixed at 0.35.
+
+| Episode | Components (weight) |
+|---|---|
+| Rally | `ramp(ret_5d/(hv·√5); 0.5, 2.5)` (0.35), `ramp(up_streak; 1, 4)` (0.15), `ramp(sma20_slope; 0, 1.5)` (0.20), `close > sma20` (0.15), `ramp(adx14; 18, 35)` (0.15) |
+| Selloff | The mirror: negative `ret_5d`, `down_streak`, negative slope, `close < sma20`, ADX |
+| BlowOff | `ramp(ret_20d/(hv·√20); 1.5, 4)` (0.30), `ramp(up_streak; 3, 6)` (0.15), `ramp(dist_high20; −0.03, 0)` (0.10), `ramp(gap_pct/σ_day; 0.5, 2)` (0.15), today's `p(SpikeFade)` (0.30) |
+| Bottom | `ramp(−ret_20d/(hv·√20); 1, 3)` (0.30), `ramp(−ret_5d/(hv·√5); −0.5, 0.5)` reversed so a flat or rising week scores high (0.20), `ramp(bb_pctb; 0.1, 0.5)` (0.20), today's `p(PlungeRecover) + p(TrendUp)` (0.30) |
+| Consolidation | `ramp(1 − bb_width_pctile; 0.5, 0.9)` (0.35), `squeeze_on` (0.20), `ramp(1.5 − range10_pct/(atr_pct·√10); 0, 1)` (0.25), `ramp(25 − adx14; 0, 12)` (0.20) |
+
+`hv` is `hv20_cc/√252` (daily). Missing components drop out with weights renormalised and are marked in the evidence. Status is `Uncalibrated` in Phase 1; the truth report measures how good these are. A trained replacement is Phase 5 work.
+
+## 6. Outcome of a plan
+
+For a long plan with entry `E`, stop `S < E`, first target `G > E` and horizon `H` minutes, the log distances are `a = ln(G/E)`, `b = ln(E/S)`.
+
+### 6.1 Closed form (reference and fallback)
+
+For log price following Brownian motion with constant drift `μ` and variance `σ²` per minute, with no horizon, the probability of reaching `a` before `−b` is
+
+```
+P = (1 − e^{2μb/σ²}) / (e^{−2μa/σ²} − e^{2μb/σ²})          and  P → b/(a + b)  as  μ → 0
+```
+
+(from the scale function `s(x) = e^{−2μx/σ²}`). Use the limit when `|μ|·(a+b)/σ² < 1e-8`. This is the oracle for testing the simulation and the result when `method = Analytic`.
+
+### 6.2 Simulation (default)
+
+- **Paths.** 2,048 antithetic pairs (4,096 paths), one-minute steps from the minute after `as_of` for `H` minutes or to the plan's time stop, whichever is first.
+- **Volatility.** `σ_s = √(σ²_day,post·û_s)` for each future minute `s` (§2).
+- **Drift.** `μ_s = η·σ_day·m̄′(s)/390`, the posterior-mean drift of §4.3 shrunk by `η = 0.5`. Drift estimates are the fragile input, so they are halved and capped: `|Σ_s μ_s| ≤ 0.75·√(Σ_s σ²_s)`.
+- **Shocks.** Unit-variance Student-t(5).
+- **Barrier check inside a step.** For a step from `x₀` to `x₁` with both below `a`, the probability that the path touched `a` in between is `exp(−2(a−x₀)(a−x₁)/σ²_s)` (Brownian bridge); likewise for `−b`. One uniform draw per barrier decides. If both are touched in one step, the stop is taken first.
+- **Outcome in R.** Target: `(G − E)/(E − S)`. Stop: `−1 − slip`, with `slip` the stop slippage of the cost model in R. Timeout: `(P_H − E)/(E − S)`.
+- **Random stream.** `rng(seed, "outcome", symbol, as_of ⊕ strategy hash)`, so the estimate is reproducible and independent of evaluation order.
+
+Returned: `p_target` (raw), `p_stop`, `p_timeout`, mean and quantiles of R, median and 95th percentile of adverse excursion in R, `drift_used = Σμ_s`, `sigma_used = √Σσ²_s`.
+
+`exp_r_net = exp_r_gross − est_cost_per_share/(E − S)`. `exp_r_net_lo` is recomputed with `p_target.lo` in place of `p_target.p`, moving the difference in probability mass to the stop outcome.
+
+### 6.3 Tests
+
+- Simulation with Gaussian shocks, constant `σ`, constant `μ`, long horizon agrees with §6.1 within three standard errors over a grid of `(μ, a, b)`.
+- Monotonicity: `p_target` falls as the target moves away, rises as the stop moves away, rises with `μ`.
+- `p_target + p_stop + p_timeout = 1`.
+- Same inputs → same output; the per-plan cost is under 4 ms.
+
+## 7. Calibration
+
+### 7.1 Resolved cases
+
+Every proposed plan is tracked to an outcome whether or not it was funded ("shadow resolution", [10 §6](10-paper-execution.md)): `Target`, `Stop`, `Timeout` or `NotEntered`. The calibration set at session *d* is every plan resolved before *d* opened and that entered. This gives many more cases than funded trades and avoids selecting on the risk gate's choices.
+
+### 7.2 Map for P(target)
+
+Isotonic regression of the outcome (1 for `Target`, else 0) on `p_raw` by the pool-adjacent-violators algorithm, giving a non-decreasing step function. One map per strategy with at least `n_cal` cases, otherwise the pooled map.
+
+| Resolved cases `n` | Status | Probability used |
+|---|---|---|
+| `n < 20` | `Uncalibrated` | `p = p_raw`; `lo = p − 0.15`, `hi = p + 0.15`, clipped to `[0.01, 0.99]` |
+| `20 ≤ n < n_cal` (default 100) | `Shrunk` | `p = (n·iso(p_raw) + k·p̄) / (n + k)`, `k = 50`, `p̄` the overall frequency; interval as below, then widened by `√(n_cal/n)` |
+| `n ≥ n_cal` | `Calibrated` | `p = iso(p_raw)`; `lo`/`hi` the 90% Wilson interval of the frequency in the isotonic block containing `p_raw`, with blocks merged until each holds at least 20 cases |
+
+Wilson interval for `x` successes in `m` trials at `z = 1.645`:
+
+```
+centre = (x + z²/2) / (m + z²)        half = z·√( x(m−x)/m + z²/4 ) / (m + z²)
+```
+
+Maps are fitted at session open and frozen for the session.
+
+### 7.3 Scores
+
+For a set of resolved cases with stated `p_i` and outcomes `y_i`:
+
+- Brier score `B = mean((p_i − y_i)²)`; baseline `B₀ = p̄(1 − p̄)`; skill `1 − B/B₀`.
+- Log loss `−mean(y·ln p + (1−y)·ln(1−p))` with `p` clipped to `[1e-6, 1−1e-6]`; baseline with `p̄`.
+- Reliability table over ten equal-width bins: count, mean stated, observed frequency, Wilson interval; expected calibration error `Σ (n_b/n)·|stated_b − observed_b|`.
+- For multi-class posteriors: multi-class log loss and top-1 accuracy against the retrospective labels, at 10:00, 11:00, 13:00 and 15:00.
+
+## 8. Public surface
+
+```rust
+// siddhi-models
+pub struct VolModel;       // per-universe state: EWMA per symbol, HAR coefficients, seasonal profile
+impl VolModel {
+    pub fn new(cfg: &SiddhiConfig, n_symbols: usize) -> Self;
+    pub fn warm_up(&mut self, daily_returns: &[Vec<f64>], daily_rv: &[Vec<f64>], minute_sq_returns: &[Vec<Vec<f64>>]);
+    pub fn on_session_open(&mut self, sessions_done: u32);                     // scheduled refits
+    pub fn on_session_close(&mut self, sym: SymbolId, ret_cc: f64, rv: f64, minute_sq_returns: &[f64]);
+    pub fn forecast_open(&self, sym: SymbolId) -> Option<f64>;                 // σ_day at the open
+    pub fn forecast(&self, sym: SymbolId, minute: u16, rv_sofar: f64) -> Option<VolForecast>;
+    pub fn seasonal(&self) -> &[f64];                                          // û, length 390
+}
+pub struct RegimeModel;
+impl RegimeModel {
+    pub fn new(cfg: &SiddhiConfig) -> Self;
+    pub fn warm_up(&mut self, history: &[(f64, f64)]);                         // (return, ln RV) per session
+    pub fn on_session_close(&mut self, ret: f64, ln_rv: f64, as_of: Ts) -> MarketRegime;
+    pub fn nowcast(&self, ret_sofar: f64, rv_sofar: f64, frac: f64, cum_share: f64, as_of: Ts) -> MarketRegime;
+}
+pub fn barrier_prob_analytic(mu: f64, sigma: f64, a: f64, b: f64) -> f64;
+pub fn simulate_outcome(req: &OutcomeRequest, rng_key: RngKey) -> RawOutcome;
+pub struct Calibrator;     // isotonic maps per strategy + pooled; temperature for day types
+pub fn isotonic_fit(pairs: &mut [(f64, f64)]) -> IsotonicMap;
+pub fn wilson(x: u32, m: u32, z: f64) -> (f64, f64);
+pub fn brier(..) / log_loss(..) / reliability(..) -> ..;
+
+// siddhi-patterns
+pub struct DayTypeFilter;  // one per symbol; holds the running log likelihood ratios
+impl DayTypeFilter {
+    pub fn reset(&mut self, sigma_day_open: f64, open_px: f64);
+    pub fn on_bar_5m(&mut self, close: f64, minute: u16);
+    pub fn posterior(&self, prior: &[f64; 5], temperature: f64) -> DayTypePosterior;   // probabilities, best templates, mean drift path
+}
+pub fn label_day(session_5m: &[Bar], sigma_day: f64) -> PatternKind;
+pub fn episode_scores(daily: &DailyFeatures, intraday: &IntradayFeatures, day_type: &DayTypePosterior, sigma_day: f64) -> Vec<PatternHypothesis>;
+pub fn pump_risk(info: &SymbolInfo, f: &FeatureSet) -> PumpRisk;               // doc 06 §6.4
+```
+
+Exact signatures may be refined by the package builder; the names and responsibilities are fixed.
+
+## 9. Configuration (in `artha-core`)
+
+```rust
+pub struct SiddhiConfig {
+    pub version: u32,                 // 1 — also reported as model_version
+    pub ewma_lambda: f64,             // 0.94
+    pub har_weight: f64,              // 0.7
+    pub har_refit_every: u32,         // 5
+    pub pace_tau0: f64,               // 0.25
+    pub regime_refit_every: u32,      // 5
+    pub regime_window: u32,           // 750
+    pub regime_sticky_alpha: f64,     // 20.0
+    pub regime_stress_vol: f64,       // 0.30
+    pub regime_drift_band: f64,       // 0.08
+    pub day_noise: f64,               // 0.85  (ν)
+    pub day_temperature: f64,         // 1.5   (default T)
+    pub day_prior_sessions: u32,      // 60
+    pub outcome_method: OutcomeMethod,// MonteCarlo
+    pub outcome_pairs: u32,           // 2048
+    pub outcome_t_dof: f64,           // 5.0
+    pub drift_shrink: f64,            // 0.5   (η)
+    pub drift_cap: f64,               // 0.75
+    pub cal_min_cases: u32,           // 20
+    pub cal_full_cases: u32,          // 100   (n_cal)
+    pub cal_shrink_k: f64,            // 50.0
+    pub cal_block_min: u32,           // 20
+}
+```
+
+## 10. Later work (Phase 5), in the order it is likely to pay
+
+1. Realised-volatility refinements: HAR with jump and semivariance terms; realised kernels for noisier data.
+2. GARCH-family conditional variance (GJR, component GARCH) as a challenger to HAR on daily data.
+3. Online change-point detection (Adams and MacKay 2007) alongside the regime model.
+4. A trained multi-class model (gradient boosting) on the same prefix features, as a challenger to the template bank, with purged and embargoed validation (López de Prado 2018).
+5. Conformal prediction intervals for return quantiles (Romano, Patterson and Candès 2019).
+6. Particle filters for a stochastic-volatility state; Heston and jump-diffusion calibration once options data exists.
+7. Risk-constrained allocation by stochastic optimisation; sequential policies as research only.
+
+A challenger replaces a baseline only after it wins on held-out seeds and then on recorded real data, under the gates of [13](13-testing-and-gates.md).
+
+## References
+
+- Adams, R. and MacKay, D. (2007). Bayesian online changepoint detection. arXiv:0710.3742.
+- Andersen, T., Bollerslev, T., Diebold, F. and Labys, P. (2003). Modeling and forecasting realized volatility. *Econometrica* 71.
+- Barlow, R., Bartholomew, D., Bremner, J. and Brunk, H. (1972). *Statistical Inference under Order Restrictions*. Wiley. (pool-adjacent-violators)
+- Brier, G. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review* 78.
+- Corsi, F. (2009). A simple approximate long-memory model of realized volatility. *Journal of Financial Econometrics* 7.
+- Guo, C., Pleiss, G., Sun, Y. and Weinberger, K. (2017). On calibration of modern neural networks. *ICML*.
+- Hamilton, J. (1989). A new approach to the economic analysis of nonstationary time series and the business cycle. *Econometrica* 57.
+- J.P. Morgan/Reuters (1996). *RiskMetrics — Technical Document*, 4th edition.
+- Karatzas, I. and Shreve, S. (1991). *Brownian Motion and Stochastic Calculus*. Springer. (Girsanov's theorem; exit probabilities)
+- López de Prado, M. (2018). *Advances in Financial Machine Learning*. Wiley.
+- Rabiner, L. (1989). A tutorial on hidden Markov models and selected applications in speech recognition. *Proceedings of the IEEE* 77.
+- Romano, Y., Patterson, E. and Candès, E. (2019). Conformalized quantile regression. *NeurIPS*.
+- Wilson, E. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association* 22.
+- Zadrozny, B. and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *KDD*. (isotonic calibration)

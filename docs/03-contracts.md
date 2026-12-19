@@ -194,6 +194,16 @@ pub struct InferenceResult {
     pub model_version: u32,
 }
 
+/// Carried from inference to strategies and to the outcome estimate (doc 07 §4.3).
+pub struct TemplateFit { pub kind: PatternKind, pub amplitude: f64, pub peak_tau: Option<f64>, pub width: Option<f64>, pub retrace: Option<f64>, pub llr: f64 }
+pub struct DayTypePosterior {
+    pub as_of: Ts,
+    pub probs: [Prob; 5],            // SpikeFade, TrendUp, PlungeRecover, TrendDown, Range
+    pub best: Vec<TemplateFit>,      // the best-fitting template of each day type
+    pub drift_path: Vec<f64>,        // posterior-mean drift per remaining 5-minute step, in units of sigma_day
+    pub temperature: f64,
+}
+
 pub enum OutcomeMethod { Analytic, MonteCarlo }
 pub struct OutcomeEstimate {
     pub horizon_min: u32,
@@ -354,6 +364,13 @@ pub struct Trade {
 }
 ```
 
+Shadow resolution of every proposed plan ([10 §6](10-paper-execution.md)):
+
+```rust
+pub enum ShadowOutcome { NotEntered, Target, Stop, Timeout }
+pub struct PlanResolution { pub plan: PlanId, pub resolved: Ts, pub outcome: ShadowOutcome, pub r: f64, pub mae_r: f64, pub mfe_r: f64, pub entered: Option<Ts> }
+```
+
 Evaluation types (`EvalSummary`, `GroupStats`, `CalibrationReport`, `TruthReport`, `BacktestReport`) are specified in [11 §6](11-evaluation-and-backtest.md) and also live in core.
 
 ## 8. Events
@@ -393,6 +410,7 @@ pub enum OutputBody {
     PositionUpdated(Position),                                // qty 0 = closed
     Portfolio(PortfolioSnapshot),                             // at most once per step
     TradeClosed(Trade),
+    PlanResolved(PlanResolution),
     BucketChanged { from: Option<BucketId>, to: Option<BucketId> },
     KillSwitchChanged(KillState),
     SessionSummary { day: TradingDay, summary: EvalSummary },
@@ -452,6 +470,8 @@ CREATE TABLE screener   (run_id TEXT, ts_ms INTEGER, json TEXT, PRIMARY KEY (run
 CREATE TABLE inference  (run_id TEXT, symbol_id INTEGER, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, symbol_id, ts_ms));
 CREATE TABLE regimes    (run_id TEXT, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, ts_ms));
 CREATE TABLE faults     (run_id TEXT, seq INTEGER, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, seq));
+CREATE TABLE resolutions(run_id TEXT, plan_id INTEGER, json TEXT, PRIMARY KEY (run_id, plan_id));
+CREATE TABLE truth      (run_id TEXT, day TEXT, json TEXT, PRIMARY KEY (run_id, day));                         -- TruthSession, written by the shell, never read by the kernel
 CREATE TABLE summaries  (run_id TEXT, day TEXT, json TEXT, PRIMARY KEY (run_id, day));
 CREATE TABLE reports    (report_id TEXT PRIMARY KEY, kind TEXT, created_wall TEXT, config_hash TEXT, json TEXT);   -- backtest reports spanning runs
 CREATE INDEX plans_run_status ON plans(run_id, status);
@@ -461,7 +481,20 @@ CREATE INDEX trades_run_exit ON trades(run_id, exit_ms);
 
 Writes are batched per kernel step in one transaction. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
 
-## 11. Errors
+## 11. Where the remaining core types are specified
+
+| Module in `artha-core` | Types | Specified in |
+|---|---|---|
+| `config::market` | `MarketConfig`, `Script`, `FutureSplice` | [05 §12, §9](05-mock-market.md) |
+| `truth` | `TruthSymbolDay`, `TruthSession` | [05 §10](05-mock-market.md) |
+| `config::siddhi` | `SiddhiConfig` | [07 §9](07-siddhi-inference.md) |
+| `config::strategies` | `StrategiesConfig`, `StrategyConfig` | [08 §6](08-strategies-and-plans.md) |
+| `config::policy` | `Policy`, `BucketWindow` | [09 §6](09-portfolio-and-risk.md) |
+| `cost` | `ExecConfig`, `estimate_round_trip`, `impact` | [10 §4, §5, §7](10-paper-execution.md) |
+| `eval` | `GroupStats`, `EvalSummary`, `CalibrationReport`, `TruthReport`, `BacktestReport` and their parts | [11 §6](11-evaluation-and-backtest.md) |
+| `calendar` | `SessionBounds { pre_open, open, close, post_close, early_close: bool }` | §2 |
+
+## 12. Errors
 
 ```rust
 pub enum CoreError {

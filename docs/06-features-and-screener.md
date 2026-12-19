@@ -86,7 +86,8 @@ Updated at every one-minute close during the regular session; indicators marked 
 | `higher_lows`, `lower_highs` | Count of consecutive confirmed higher pivot lows / lower pivot highs today |
 | `last_pivot_high`, `last_pivot_low` | Most recent confirmed pivots |
 | `pullback_depth` | `(day_high − last) / (day_high − session_open)` when the day is up; mirrored when down |
-| `range_30m_atr` | High-low range of the last 30 minutes ÷ `atr_5m` |
+| `high_30m`, `low_30m` | Highest high and lowest low of the last 30 completed minutes |
+| `range_30m_atr` | `(high_30m − low_30m)` ÷ `atr_5m` |
 | `spread_bps` | `(ask − bid) / mid × 1e4` from the latest quote |
 | `minute_of_session` (`u16`), `frac_session` | Position in the regular session |
 

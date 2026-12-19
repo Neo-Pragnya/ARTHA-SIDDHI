@@ -1,0 +1,196 @@
+# 11 — Evaluation and backtest
+
+`artha-eval` turns the record of a run into measurements: what happened, to which decision it is attributed, how good the stated probabilities were, and how far the numbers can be trusted. It is pure and works the same on a live paper run and on a finished backtest.
+
+Every figure is reported with its sample size. A ratio on fewer than 30 trades is not reported (`None`).
+
+## 1. Principles
+
+1. **Net, always.** Results are after spread, impact and fees. Gross figures appear only beside the net ones.
+2. **In R as well as in money.** R (result ÷ planned risk) makes strategies with different stops comparable.
+3. **Intervals, not points.** Expectancy and Sharpe come with a resampling interval.
+4. **Count the trials.** The more configurations were tried, the less a good result means; the deflated Sharpe accounts for it.
+5. **Synthetic is labelled.** Every report carries `synthetic: true` and the generator version.
+
+## 2. A trade
+
+A `Trade` ([03 §7](03-contracts.md)) is produced when a position returns to zero. With entry fills `(q_i, p_i)`, exit fills `(q_j, p_j)`, fees `F`, planned risk per share `R₁ = plan.r_per_share` and quantity `Q`:
+
+```
+entry_px = Σ q_i p_i / Q          exit_px = Σ q_j p_j / Q
+gross = Σ q_j p_j − Σ q_i p_i     net = gross − F
+r     = net / (Q × R₁)            (a manual trade without a plan uses entry − stop; None if no stop)
+mfe_r = (mfe_px − entry_px)/R₁    mae_r = (entry_px − mae_px)/R₁
+slip_entry_bps, slip_exit_bps: quantity-weighted fill slippage
+hit_target = exit_reason is Target
+```
+
+## 3. Run metrics
+
+From the trades `1..n` and the daily equity series `E_0..E_D` (session closes; `E_0` the starting cash), with daily returns `ρ_d = E_d/E_{d−1} − 1`:
+
+| Metric | Definition |
+|---|---|
+| Net result | `Σ net`; also as `E_D/E_0 − 1` |
+| Trades, win rate | `n`; share with `net > 0` |
+| Expectancy | `mean(r)` — with interval (§4.1) |
+| Average win, average loss, payoff ratio | Means of positive and negative `r`; their ratio |
+| Profit factor | `Σ net⁺ / |Σ net⁻|` |
+| Maximum drawdown | `max_d (1 − E_d / max_{s≤d} E_s)`; also the intraday figure from the 5-minute portfolio series |
+| Sharpe | `mean(ρ)/std(ρ) × √252`, sample standard deviation; reported with "daily returns, D sessions, risk-free rate 0" |
+| Sortino | `mean(ρ)/√mean(min(ρ,0)²) × √252` |
+| Tail loss | Mean of the worst 5% of `r` (expected shortfall in R) |
+| Exposure | Mean gross exposure ÷ equity over session minutes; turnover = `Σ buy notional / mean equity` |
+| Fill quality | Fill rate of entries (filled ÷ submitted quantity); mean entry and exit slippage in bps; cost share = `Σ(spread + impact + fees) / Σ |gross|` |
+| Holding time | Median `hold_min` |
+| Plans | Proposed, funded, entered, abstentions by code, rejections by risk code |
+| Target accuracy | Share of entered plans (shadow resolution) that reached target, against mean stated `p_target` |
+
+`GroupStats` computes the same set over a subset; `groups(by)` splits by strategy, bucket, regime at entry, thesis, exit reason, or session.
+
+## 4. How far to trust it
+
+### 4.1 Interval for expectancy
+
+Trades within a session share a market, so trades are not independent. Resample **sessions**: a stationary bootstrap (Politis and Romano 1994) over the sequence of sessions with mean block length 5, `B = 2,000` replications, seeded by the run. Each replication recomputes `mean(r)` over the trades of the drawn sessions. Report the 5th and 95th percentiles. With fewer than 10 sessions the interval is `None`.
+
+### 4.2 Probabilistic Sharpe ratio
+
+The probability that the true Sharpe exceeds a benchmark `SR*`, allowing for skewness `γ₃` and kurtosis `γ₄` of the daily returns (Bailey and López de Prado 2012), with `ŜR` the non-annualised Sharpe and `D` sessions:
+
+```
+PSR(SR*) = Φ( (ŜR − SR*)·√(D − 1) / √(1 − γ₃·ŜR + ((γ₄ − 1)/4)·ŜR²) )
+```
+
+Reported for `SR* = 0`.
+
+### 4.3 Deflated Sharpe ratio
+
+When `N` configurations have been tried, the best of them looks good by chance. The expected maximum Sharpe under the null (Bailey and López de Prado 2014), with `V` the variance of the Sharpe ratios across the trials and `γ ≈ 0.5772` the Euler–Mascheroni constant:
+
+```
+SR₀ = √V · ( (1 − γ)·Φ⁻¹(1 − 1/N) + γ·Φ⁻¹(1 − 1/(N·e)) )
+DSR = PSR(SR₀)
+```
+
+`N` is the number of distinct `config_hash` values with a stored backtest report under the same label family; `V` is computed from their Sharpe ratios. With `N = 1`, `DSR = PSR(0)`. The report prints `N`.
+
+### 4.4 Across seeds
+
+A backtest over `S` seeds reports, for each headline metric, the median and the 5th–95th percentile across seeds, the share of seeds with a positive net result, and the pooled figures over all trades. Seeds are independent markets, so this spread is the honest picture of what the configuration does on this generator.
+
+## 5. Truth report (synthetic runs only)
+
+Scores inference against the generator's hidden labels. Computed after a session has closed, never during it.
+
+| Section | Content |
+|---|---|
+| Regime | Accuracy of the arg-max label at each close; multi-class log loss; both against two baselines — uniform, and "same as the fitted state yesterday"; mean delay in sessions between a true regime change and the arg-max following it |
+| Retrospective labeller | Confusion matrix of the end-of-day label against the true day type; accuracy |
+| Day-type posterior | At 10:00, 11:00, 13:00 and 15:00: log loss and top-1 accuracy against the true day type, against the uniform baseline and the class-frequency baseline; the earliest of those times at which the true type's probability exceeded 0.5, as a distribution |
+| Episodes | Top-1 accuracy and log loss of the episode scores against the true episode, against the class-frequency baseline |
+| Volatility | Correlation and mean ratio of forecast `sigma_day` to the true `σ_i,d`; mean absolute percentage error |
+| Plans by true day type | For each strategy: plans, entered, target rate and mean R, split by the true day type — shows whether a playbook fires on the days it is meant for |
+
+## 6. Types (in `artha-core::eval`)
+
+```rust
+pub struct Interval { pub lo: f64, pub hi: f64 }
+pub struct GroupStats {
+    pub key: String,                         // "all", or the group's value
+    pub trades: u32, pub wins: u32,
+    pub net: Money, pub gross: Money, pub fees: Money,
+    pub win_rate: Option<f64>, pub expectancy_r: Option<f64>, pub expectancy_ci: Option<Interval>,
+    pub avg_win_r: Option<f64>, pub avg_loss_r: Option<f64>, pub payoff: Option<f64>, pub profit_factor: Option<f64>,
+    pub tail_r: Option<f64>, pub median_hold_min: Option<f64>,
+    pub slip_entry_bps: Option<f64>, pub slip_exit_bps: Option<f64>,
+    pub target_rate: Option<f64>, pub mean_p_target: Option<f64>,
+}
+pub struct EvalSummary {
+    pub as_of: Ts, pub synthetic: bool, pub sessions: u32,
+    pub start_equity: Money, pub equity: Money, pub net_return: f64,
+    pub overall: GroupStats,
+    pub max_drawdown: f64, pub max_drawdown_intraday: f64,
+    pub sharpe: Option<f64>, pub sortino: Option<f64>, pub psr: Option<f64>, pub sharpe_note: String,
+    pub exposure: f64, pub turnover: f64, pub fill_rate: Option<f64>, pub cost_share: Option<f64>,
+    pub plans_proposed: u32, pub plans_funded: u32, pub plans_entered: u32,
+    pub abstentions: Vec<(AbstainCode, u32)>, pub rejections: Vec<(RiskCode, u32)>,
+}
+pub struct ReliabilityBin { pub lo: f64, pub hi: f64, pub n: u32, pub mean_stated: f64, pub observed: f64, pub ci: Interval }
+pub struct CalibrationReport {
+    pub n: u32, pub base_rate: f64,
+    pub brier: f64, pub brier_baseline: f64, pub brier_skill: f64,
+    pub log_loss: f64, pub log_loss_baseline: f64, pub ece: f64,
+    pub bins: Vec<ReliabilityBin>,
+    pub by_strategy: Vec<(String, u32, f64, f64)>,     // id, n, brier, brier_baseline
+    pub status_counts: Vec<(CalibrationStatus, u32)>,
+}
+pub struct Confusion { pub labels: Vec<PatternKind>, pub counts: Vec<Vec<u32>> }      // rows = truth
+pub struct TimedScore { pub at: String, pub n: u32, pub log_loss: f64, pub log_loss_uniform: f64, pub log_loss_freq: f64, pub top1: f64 }
+pub struct TruthReport {
+    pub sessions: u32,
+    pub regime_accuracy: f64, pub regime_log_loss: f64, pub regime_log_loss_uniform: f64, pub regime_persistence_accuracy: f64, pub regime_mean_delay: Option<f64>,
+    pub labeller: Confusion, pub labeller_accuracy: f64,
+    pub day_type: Vec<TimedScore>,
+    pub episode_top1: f64, pub episode_log_loss: f64, pub episode_log_loss_freq: f64,
+    pub vol_corr: f64, pub vol_ratio: f64, pub vol_mape: f64,
+    pub plans_by_true_day_type: Vec<(String, PatternKind, u32, u32, Option<f64>, Option<f64>)>,   // strategy, true type, plans, entered, target rate, mean R
+}
+pub struct SeedResult { pub seed: u64, pub run_id: RunId, pub summary: EvalSummary, pub output_hash: String }
+pub struct Spread { pub median: f64, pub p05: f64, pub p95: f64 }
+pub struct BacktestReport {
+    pub report_id: String, pub label: Option<String>, pub config_hash: String,
+    pub synthetic: bool, pub market_model_version: u32,
+    pub status: String,                      // "running" | "completed" | "failed"
+    pub seeds: Vec<SeedResult>,
+    pub net_return: Spread, pub expectancy_r: Spread, pub sharpe: Spread, pub max_drawdown: Spread,
+    pub positive_share: f64,
+    pub pooled: EvalSummary, pub groups: Vec<(String, Vec<GroupStats>)>,
+    pub calibration: CalibrationReport, pub truth: TruthReport,
+    pub trials: u32, pub dsr: Option<f64>,
+    pub notice: String,                      // the fixed synthetic-data sentence
+}
+```
+
+Tuples in these types serialise as arrays; the builder may replace any tuple with a named struct of the same fields if the OpenAPI output reads better — record it in the contract-changes file.
+
+## 7. Public surface
+
+```rust
+pub fn summarize(trades: &[Trade], equity_daily: &[(TradingDay, Money)], equity_intraday: &[(Ts, Money)], counts: &RunCounts, seed: u64) -> EvalSummary;
+pub fn groups(trades: &[Trade], by: GroupBy, sessions: &[TradingDay], seed: u64) -> Vec<GroupStats>;
+pub fn calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationReport;
+pub fn truth_report(truth: &[TruthSession], record: &InferenceRecord) -> TruthReport;
+pub fn stationary_bootstrap_ci(per_session: &[Vec<f64>], mean_block: f64, reps: u32, seed: u64) -> Option<Interval>;
+pub fn psr(returns: &[f64], sr_star: f64) -> Option<f64>;
+pub fn deflated_sharpe(returns: &[f64], trial_sharpes: &[f64]) -> Option<f64>;
+pub fn aggregate(seeds: Vec<SeedResult>, …) -> BacktestReport;
+```
+
+## 8. Backtest
+
+`artha backtest --seeds 1..20 --sessions 20 [--universe 200] [--label L] [--set policy.risk_per_trade=0.0025 …] [--keep-events] [--jobs N]`
+
+1. Resolve the configuration; compute `config_hash`; create the report row with status `running`.
+2. For each seed, on a worker thread: build the synthetic market, warm up, run the kernel unpaced for the requested sessions, collect trades, equity, resolutions, the inference record and truth; compute the per-seed summary and the output hash.
+3. Aggregate into a `BacktestReport`; count trials for the deflated Sharpe; store the report and the per-seed runs.
+4. Print a short table: per seed (net return, trades, expectancy, drawdown) and the cross-seed spread.
+
+Walk-forward is inherent: within a run every model and calibration map used on session *d* was fitted on sessions before *d* ([07 §1](07-siddhi-inference.md)). Development seeds are 1–100; held-out seeds 1001–1100 are for reports only ([13 §5](13-testing-and-gates.md)); the command warns when a held-out seed is used with a label that has been run before under a different configuration.
+
+## 9. Tests
+
+- Hand-computed cases for every metric in §3, including the empty set, one trade, all wins, all losses.
+- `psr` and `deflated_sharpe` against values computed independently; `DSR ≤ PSR(0)` when `N > 1`.
+- The bootstrap is deterministic for a seed and its interval contains the sample mean.
+- Calibration scores: a perfectly calibrated synthetic set gives a Brier skill near the theoretical value and an ECE near 0; a constant forecast at the base rate gives skill 0.
+- The truth report on a run where inference is replaced by the truth gives accuracy 1 and on uniform inference matches the uniform baseline.
+- Aggregation is independent of the order of seeds.
+
+## References
+
+- Bailey, D. and López de Prado, M. (2012). The Sharpe ratio efficient frontier. *Journal of Risk* 15.
+- Bailey, D. and López de Prado, M. (2014). The deflated Sharpe ratio: correcting for selection bias, backtest overfitting and non-normality. *Journal of Portfolio Management* 40.
+- Harvey, C., Liu, Y. and Zhu, H. (2016). …and the cross-section of expected returns. *Review of Financial Studies* 29.
+- Politis, D. and Romano, J. (1994). The stationary bootstrap. *Journal of the American Statistical Association* 89.
+- White, H. (2000). A reality check for data snooping. *Econometrica* 68.

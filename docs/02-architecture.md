@@ -163,7 +163,7 @@ backtest workers (N)           one Kernel each, blocking thread pool            
 
 SQLite in write-ahead-log mode, one writer. Tables are listed in [03 §10](03-contracts.md). What is stored: runs and their configuration, output events worth keeping (plans, decisions, orders, fills, ledger entries, trades, evaluation, daily inference and screener snapshots), backtest reports, policies.
 
-What is **not** stored in Phase 1: bars and quotes. A run's market is a pure function of `(market configuration, seed)`; the API regenerates any day on demand and keeps a small cache. This is the reason a 200-symbol, 60-day run leaves a database of a few megabytes.
+What is **not** stored in Phase 1: bars and quotes. A run's market is a pure function of `(market configuration, seed)`. For the active run the API serves bars from the kernel's retained history; for a stored run it regenerates the market from the seed on demand and caches it. This is the reason a 200-symbol, 60-day run leaves a database of a few megabytes.
 
 Run artefacts that are large (full output-event stream for a determinism check, backtest report JSON) go to `data/runs/<run_id>/`.
 
