@@ -275,7 +275,7 @@ fn ln_prior(prior: &[f64; 5]) -> [f64; 5] {
     }
 }
 
-/// Position of `kind` in a posterior's `probs`, or `None` for an episode kind.
+/// The probability `p` of day type `kind` in a posterior, or `None` for an episode kind.
 pub fn prob_of(post: &DayTypePosterior, kind: PatternKind) -> Option<f64> {
     crate::templates::intraday_index(kind).map(|i| post.probs[i].p)
 }

@@ -23,6 +23,7 @@ pub(crate) struct Component {
 }
 
 impl Component {
+    /// A component; `norm` is dropped when `value` is missing or either is not finite.
     pub fn new(key: &'static str, value: Option<f64>, norm: Option<f64>, weight: f64) -> Self {
         let value = value.filter(|v| v.is_finite());
         let norm = if value.is_some() {
