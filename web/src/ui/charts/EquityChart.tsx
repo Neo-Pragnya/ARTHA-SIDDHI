@@ -69,7 +69,7 @@ export function EquityChart({
         href="https://www.tradingview.com/lightweight-charts/"
         target="_blank"
         rel="noreferrer noopener"
-        className="absolute bottom-1 left-1 z-sticky rounded-1 bg-surface px-1 text-meta text-muted"
+        className="absolute top-1 left-1 z-sticky rounded-1 bg-surface px-1 text-meta text-muted"
       >
         Charts: TradingView Lightweight Charts
       </a>
