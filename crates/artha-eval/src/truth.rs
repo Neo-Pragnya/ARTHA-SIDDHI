@@ -58,10 +58,18 @@ impl<const K: usize> ClassScore<K> {
         self.counts[truth] += 1;
     }
     fn log_loss(&self) -> f64 {
-        if self.n == 0 { 0.0 } else { self.ll / f64::from(self.n) }
+        if self.n == 0 {
+            0.0
+        } else {
+            self.ll / f64::from(self.n)
+        }
     }
     fn top1(&self) -> f64 {
-        if self.n == 0 { 0.0 } else { f64::from(self.hits) / f64::from(self.n) }
+        if self.n == 0 {
+            0.0
+        } else {
+            f64::from(self.hits) / f64::from(self.n)
+        }
     }
     fn uniform(&self) -> f64 {
         if self.n == 0 { 0.0 } else { (K as f64).ln() }
@@ -123,7 +131,8 @@ fn regime_index(r: RegimeState) -> usize {
 impl TruthTally {
     /// Adds one run: its truth sessions and its inference record (matched by day and symbol).
     pub(crate) fn add(&mut self, truth: &[TruthSession], record: &InferenceRecord) {
-        let rec: BTreeMap<TradingDay, &SessionInference> = record.sessions.iter().map(|s| (s.day, s)).collect();
+        let rec: BTreeMap<TradingDay, &SessionInference> =
+            record.sessions.iter().map(|s| (s.day, s)).collect();
         let mut sessions: Vec<&TruthSession> = truth.iter().collect();
         sessions.sort_by_key(|s| s.day);
 
@@ -148,7 +157,8 @@ impl TruthTally {
             prev_fit = fit;
             seq.push((truth_r, fit));
 
-            let syms: BTreeMap<SymbolId, &SymbolInference> = si.symbols.iter().map(|s| (s.symbol, s)).collect();
+            let syms: BTreeMap<SymbolId, &SymbolInference> =
+                si.symbols.iter().map(|s| (s.symbol, s)).collect();
             for t in &ts.symbols {
                 if let Some(inf) = syms.get(&t.symbol) {
                     self.add_symbol(t, inf);
@@ -162,7 +172,9 @@ impl TruthTally {
             .flat_map(|s| s.symbols.iter().map(|t| ((t.day, t.symbol), t.day_type)))
             .collect();
         for p in &record.plans {
-            let Some(&tt) = truth_days.get(&(p.day, p.symbol)) else { continue };
+            let Some(&tt) = truth_days.get(&(p.day, p.symbol)) else {
+                continue;
+            };
             let a = self.plans.entry((p.strategy.clone(), tt)).or_default();
             a.plans += 1;
             if p.entered {

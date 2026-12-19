@@ -6,8 +6,8 @@
 //! `PlanOutcome` per proposed plan once its shadow resolution is known. Nothing here is read by the
 //! kernel; truth labels are joined only in `truth_report`.
 
-use artha_core::inference::{DayTypePosterior, PatternHypothesis, PatternKind};
 use artha_core::ids::SymbolId;
+use artha_core::inference::{DayTypePosterior, PatternHypothesis, PatternKind};
 use artha_core::plan::TradePlan;
 use artha_core::time::TradingDay;
 use artha_core::trade::{PlanResolution, ShadowOutcome};
@@ -32,7 +32,12 @@ pub enum Checkpoint {
 
 impl Checkpoint {
     /// The four checkpoints in clock order.
-    pub const ALL: [Checkpoint; 4] = [Checkpoint::T1000, Checkpoint::T1100, Checkpoint::T1300, Checkpoint::T1500];
+    pub const ALL: [Checkpoint; 4] = [
+        Checkpoint::T1000,
+        Checkpoint::T1100,
+        Checkpoint::T1300,
+        Checkpoint::T1500,
+    ];
 
     /// Label used in `TimedScore::at`, e.g. `"10:00"`.
     pub fn label(self) -> &'static str {

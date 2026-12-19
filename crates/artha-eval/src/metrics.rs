@@ -35,7 +35,12 @@ fn tail_mean(rs: &[f64]) -> Option<f64> {
 ///
 /// Ratios need `MIN_TRADES`; the expectancy interval also needs `MIN_SESSIONS` sessions. With a
 /// non-empty `shadow` tally, target rate and mean `p_target` come from the shadow resolutions.
-pub(crate) fn stats_over(key: &str, per_session: &[Vec<&Trade>], seed: u64, shadow: Option<&ShadowTally>) -> GroupStats {
+pub(crate) fn stats_over(
+    key: &str,
+    per_session: &[Vec<&Trade>],
+    seed: u64,
+    shadow: Option<&ShadowTally>,
+) -> GroupStats {
     let trades: Vec<&Trade> = per_session.iter().flatten().copied().collect();
     let mut g = GroupStats::empty(key);
     g.trades = trades.len() as u32;
@@ -46,11 +51,23 @@ pub(crate) fn stats_over(key: &str, per_session: &[Vec<&Trade>], seed: u64, shad
 
     let holds: Vec<f64> = trades.iter().map(|t| f64::from(t.hold_min)).collect();
     g.median_hold_min = median(&holds);
-    let slip_in: Vec<f64> = trades.iter().map(|t| t.slip_entry_bps).filter(|x| x.is_finite()).collect();
-    let slip_out: Vec<f64> = trades.iter().map(|t| t.slip_exit_bps).filter(|x| x.is_finite()).collect();
+    let slip_in: Vec<f64> = trades
+        .iter()
+        .map(|t| t.slip_entry_bps)
+        .filter(|x| x.is_finite())
+        .collect();
+    let slip_out: Vec<f64> = trades
+        .iter()
+        .map(|t| t.slip_exit_bps)
+        .filter(|x| x.is_finite())
+        .collect();
     g.slip_entry_bps = mean(&slip_in);
     g.slip_exit_bps = mean(&slip_out);
-    let stated: Vec<f64> = trades.iter().filter_map(|t| t.p_target).filter(|p| p.is_finite()).collect();
+    let stated: Vec<f64> = trades
+        .iter()
+        .filter_map(|t| t.p_target)
+        .filter(|p| p.is_finite())
+        .collect();
     g.mean_p_target = mean(&stated);
 
     if g.trades >= MIN_TRADES {
@@ -142,7 +159,11 @@ fn mean_exposure(exposure: &[(Ts, Money)], equity: &[(Ts, Money)]) -> f64 {
     let eq: BTreeMap<Ts, Money> = equity.iter().copied().collect();
     let ratios: Vec<f64> = exposure
         .iter()
-        .filter_map(|(ts, g)| eq.get(ts).filter(|e| **e > Money::ZERO).map(|e| g.abs().dollars() / e.dollars()))
+        .filter_map(|(ts, g)| {
+            eq.get(ts)
+                .filter(|e| **e > Money::ZERO)
+                .map(|e| g.abs().dollars() / e.dollars())
+        })
         .collect();
     mean(&ratios).unwrap_or(0.0)
 }
@@ -196,7 +217,9 @@ pub fn summarize(
         equity,
         net_return,
         max_drawdown: max_drawdown(std::iter::once(start).chain(equity_daily.iter().map(|(_, e)| *e))),
-        max_drawdown_intraday: max_drawdown(std::iter::once(start).chain(equity_intraday.iter().map(|(_, e)| *e))),
+        max_drawdown_intraday: max_drawdown(
+            std::iter::once(start).chain(equity_intraday.iter().map(|(_, e)| *e)),
+        ),
         sharpe: if enough { sharpe(&returns) } else { None },
         sortino: if enough { sortino(&returns) } else { None },
         psr: if enough { psr(&returns, 0.0) } else { None },
@@ -211,22 +234,35 @@ pub fn summarize(
         abstentions: counts
             .abstentions
             .iter()
-            .map(|(code, count)| AbstainCount { code: *code, count: *count })
+            .map(|(code, count)| AbstainCount {
+                code: *code,
+                count: *count,
+            })
             .collect(),
         rejections: counts
             .rejections
             .iter()
-            .map(|(code, count)| RiskCodeCount { code: *code, count: *count })
+            .map(|(code, count)| RiskCodeCount {
+                code: *code,
+                count: *count,
+            })
             .collect(),
         overall,
     }
 }
 
 /// Statistics per group value from trades tagged with their session index (`n` sessions in all).
-pub(crate) fn groups_indexed(items: &[(usize, TradingDay, &Trade)], n: usize, by: GroupBy, seed: u64) -> Vec<GroupStats> {
+pub(crate) fn groups_indexed(
+    items: &[(usize, TradingDay, &Trade)],
+    n: usize,
+    by: GroupBy,
+    seed: u64,
+) -> Vec<GroupStats> {
     let mut buckets: BTreeMap<String, Vec<Vec<&Trade>>> = BTreeMap::new();
     for &(i, day, t) in items {
-        let v = buckets.entry(by.key_of(t, day)).or_insert_with(|| vec![Vec::new(); n]);
+        let v = buckets
+            .entry(by.key_of(t, day))
+            .or_insert_with(|| vec![Vec::new(); n]);
         if let Some(s) = v.get_mut(i) {
             s.push(t);
         }

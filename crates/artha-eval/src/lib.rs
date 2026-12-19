@@ -22,7 +22,8 @@ pub use calibration::{RELIABILITY_BINS, calibration};
 pub use input::{GroupBy, RunCounts, ShadowTally};
 pub use metrics::{MIN_TRADES, daily_returns, groups, max_drawdown, session_of, summarize};
 pub use record::{
-    Checkpoint, DayTypeSnapshot, InferenceRecord, PlanOutcome, SessionInference, SymbolInference, episode_probs,
+    Checkpoint, DayTypeSnapshot, InferenceRecord, PlanOutcome, SessionInference, SymbolInference,
+    episode_probs,
 };
 pub use sharpe::{MIN_RETURNS, deflated_sharpe, expected_max_sharpe, psr, sharpe, sharpe_daily, sortino};
 pub use truth::{CheckpointCount, FirstConfident, day_type_first_confident, truth_report};

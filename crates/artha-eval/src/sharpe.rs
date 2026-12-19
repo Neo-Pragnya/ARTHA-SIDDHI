@@ -161,6 +161,18 @@ mod tests {
     }
 
     #[test]
+    fn psr_and_dsr_match_python_reference() {
+        // Computed with Python's standard library (math.erfc, statistics.NormalDist.inv_cdf) from
+        // the same formulas: ŜR = 0.459644565258748, γ₃ = −0.2825348, γ₄ = 1.9402531;
+        // SR₀ for the five trials below = 0.0700490368016206.
+        assert!((psr(&R, 0.0).unwrap() - 0.919_791_093_767_573_2).abs() < 1e-9);
+        let trials = [0.05, 0.12, 0.2, 0.08, 0.15];
+        let v = sample_var(&trials).unwrap();
+        assert!((expected_max_sharpe(5, v) - 0.070_049_036_801_620_6).abs() < 1e-9);
+        assert!((deflated_sharpe(&R, &trials).unwrap() - 0.882_927_903_600_019_2).abs() < 1e-9);
+    }
+
+    #[test]
     fn dsr_bounded_by_psr() {
         let trials = [0.05, 0.12, 0.2, 0.08, 0.15];
         let dsr = deflated_sharpe(&R, &trials).unwrap();

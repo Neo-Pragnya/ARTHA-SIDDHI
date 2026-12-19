@@ -94,7 +94,8 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
     for s in &seeds {
         let mut days: BTreeSet<TradingDay> = s.equity_daily.iter().map(|(d, _)| *d).collect();
         days.extend(s.trades.iter().map(session_of));
-        let index: BTreeMap<TradingDay, usize> = days.iter().enumerate().map(|(i, d)| (*d, offset + i)).collect();
+        let index: BTreeMap<TradingDay, usize> =
+            days.iter().enumerate().map(|(i, d)| (*d, offset + i)).collect();
         for t in &s.trades {
             let d = session_of(t);
             if let Some(&i) = index.get(&d) {
@@ -138,7 +139,12 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
         market_model_version: meta.market_model_version,
         status: meta.status.clone(),
         net_return: spread(&summaries.iter().map(|s| s.net_return).collect::<Vec<_>>()),
-        expectancy_r: spread(&summaries.iter().filter_map(|s| s.overall.expectancy_r).collect::<Vec<_>>()),
+        expectancy_r: spread(
+            &summaries
+                .iter()
+                .filter_map(|s| s.overall.expectancy_r)
+                .collect::<Vec<_>>(),
+        ),
         sharpe: spread(&summaries.iter().filter_map(|s| s.sharpe).collect::<Vec<_>>()),
         max_drawdown: spread(&summaries.iter().map(|s| s.max_drawdown).collect::<Vec<_>>()),
         positive_share: if summaries.is_empty() {
@@ -164,7 +170,11 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
 }
 
 /// Pooled summary over seeds (see `aggregate`).
-fn pooled_summary(summaries: &[&EvalSummary], overall: artha_core::eval::GroupStats, returns: &[f64]) -> EvalSummary {
+fn pooled_summary(
+    summaries: &[&EvalSummary],
+    overall: artha_core::eval::GroupStats,
+    returns: &[f64],
+) -> EvalSummary {
     let start: Money = summaries.iter().map(|s| s.start_equity).sum();
     let equity: Money = summaries.iter().map(|s| s.equity).sum();
     let mut abst: BTreeMap<AbstainCode, u32> = BTreeMap::new();
@@ -191,7 +201,10 @@ fn pooled_summary(summaries: &[&EvalSummary], overall: artha_core::eval::GroupSt
         },
         overall,
         max_drawdown: summaries.iter().map(|s| s.max_drawdown).fold(0.0, f64::max),
-        max_drawdown_intraday: summaries.iter().map(|s| s.max_drawdown_intraday).fold(0.0, f64::max),
+        max_drawdown_intraday: summaries
+            .iter()
+            .map(|s| s.max_drawdown_intraday)
+            .fold(0.0, f64::max),
         sharpe: if enough { sharpe(returns) } else { None },
         sortino: if enough { sortino(returns) } else { None },
         psr: if enough { psr(returns, 0.0) } else { None },
@@ -207,7 +220,13 @@ fn pooled_summary(summaries: &[&EvalSummary], overall: artha_core::eval::GroupSt
         plans_proposed: summaries.iter().map(|s| s.plans_proposed).sum(),
         plans_funded: summaries.iter().map(|s| s.plans_funded).sum(),
         plans_entered: summaries.iter().map(|s| s.plans_entered).sum(),
-        abstentions: abst.into_iter().map(|(code, count)| AbstainCount { code, count }).collect(),
-        rejections: rej.into_iter().map(|(code, count)| RiskCodeCount { code, count }).collect(),
+        abstentions: abst
+            .into_iter()
+            .map(|(code, count)| AbstainCount { code, count })
+            .collect(),
+        rejections: rej
+            .into_iter()
+            .map(|(code, count)| RiskCodeCount { code, count })
+            .collect(),
     }
 }

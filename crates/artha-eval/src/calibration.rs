@@ -24,7 +24,11 @@ fn brier(cases: &[Case]) -> (f64, f64, f64) {
     }
     let n = cases.len() as f64;
     let base = cases.iter().filter(|c| c.y).count() as f64 / n;
-    let b = cases.iter().map(|c| (c.p - f64::from(u8::from(c.y))).powi(2)).sum::<f64>() / n;
+    let b = cases
+        .iter()
+        .map(|c| (c.p - f64::from(u8::from(c.y))).powi(2))
+        .sum::<f64>()
+        / n;
     (b, base * (1.0 - base), base)
 }
 

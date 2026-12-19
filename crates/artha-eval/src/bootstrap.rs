@@ -22,7 +22,12 @@ pub const MIN_SESSIONS: usize = 10;
 /// takes the mean over all values of the drawn sessions; replications that draw no value are skipped.
 /// Deterministic for a seed. `None` with fewer than `MIN_SESSIONS` sessions, no values, `reps = 0` or
 /// `mean_block < 1`.
-pub fn stationary_bootstrap_ci(per_session: &[Vec<f64>], mean_block: f64, reps: u32, seed: u64) -> Option<Interval> {
+pub fn stationary_bootstrap_ci(
+    per_session: &[Vec<f64>],
+    mean_block: f64,
+    reps: u32,
+    seed: u64,
+) -> Option<Interval> {
     let s = per_session.len();
     if s < MIN_SESSIONS || reps == 0 || !mean_block.is_finite() || mean_block < 1.0 {
         return None;
