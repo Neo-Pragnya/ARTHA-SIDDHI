@@ -7,6 +7,7 @@ use crate::envelope::{CommandAck, Envelope, Meta, PageQuery};
 use crate::error::{ApiError, ApiResult, ErrorBody};
 use crate::extract::Json;
 use crate::extract::{Path, Query};
+use crate::items::RunListItem;
 use crate::state::{AppState, RunOverrides, new_run_info};
 use artha_core::calendar::{Calendar, UsEquityCalendar};
 use artha_core::run::{RunInfo, RunMode, RunStatus};
@@ -29,19 +30,31 @@ pub struct RunsQuery {
 
 /// List runs, newest first.
 #[utoipa::path(get, path = "/api/v1/runs", tag = "runs", params(RunsQuery, PageQuery),
-    responses((status = 200, description = "Runs", body = Envelope<Vec<RunInfo>>),
+    responses((status = 200, description = "Runs with their headline result", body = Envelope<Vec<RunListItem>>),
               (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn list_runs(
     State(state): State<AppState>,
     Query(q): Query<RunsQuery>,
     Query(p): Query<PageQuery>,
-) -> ApiResult<Ok200<Vec<RunInfo>>> {
+) -> ApiResult<Ok200<Vec<RunListItem>>> {
     let filter = RunFilter {
         mode: q.mode,
         status: q.status,
     };
     let page = p.page();
-    let mut res = state.0.readers.read(move |r| r.runs(&filter, &page)).await?;
+    let (mut res, latest) = state
+        .0
+        .readers
+        .read(move |r| {
+            let res = r.runs(&filter, &page)?;
+            let latest = res
+                .items
+                .iter()
+                .map(|i| r.summary_latest(&i.config.id))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok((res, latest))
+        })
+        .await?;
     if let Some(a) = state.active() {
         let s = a.snapshot();
         for info in &mut res.items {
@@ -53,7 +66,17 @@ pub async fn list_runs(
             }
         }
     }
-    Ok(ok(res.items, Meta::system().cursor(res.next_cursor)))
+    let items = res
+        .items
+        .into_iter()
+        .zip(latest)
+        .map(|(info, last)| RunListItem {
+            info,
+            net_pnl: last.as_ref().map(|d| d.summary.equity - d.summary.start_equity),
+            trades: last.as_ref().map(|d| d.summary.overall.trades),
+        })
+        .collect();
+    Ok(ok(items, Meta::system().cursor(res.next_cursor)))
 }
 
 /// Create a run. A paper run becomes the active run (409 while another one can still step).

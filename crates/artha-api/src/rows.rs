@@ -2,7 +2,7 @@
 //! built from a snapshot's features and inference.
 
 use crate::driver::snapshot::{BarCache, Snapshot};
-use crate::dto::ScreenerRow;
+use crate::dto::{ScreenerRow, TopPattern};
 use artha_core::features::FeatureSet;
 use artha_core::ids::SymbolId;
 use artha_core::inference::InferenceResult;
@@ -26,12 +26,15 @@ pub fn change_pct(f: &FeatureSet) -> Option<f64> {
     }
 }
 
-/// The most probable intraday pattern and its calibrated probability.
-pub fn top_pattern(inf: &InferenceResult) -> (Option<artha_core::inference::PatternKind>, Option<f64>) {
+/// The most probable intraday pattern with its whole probability (value, interval, status, cases).
+pub fn top_pattern(inf: &InferenceResult) -> Option<TopPattern> {
     inf.intraday
         .iter()
         .max_by(|a, b| a.prob.p.total_cmp(&b.prob.p))
-        .map_or((None, None), |h| (Some(h.kind), Some(h.prob.p)))
+        .map(|h| TopPattern {
+            kind: h.kind,
+            prob: h.prob,
+        })
 }
 
 /// What a row is built from.
@@ -78,7 +81,7 @@ fn screener_row(c: &ScreenerCandidate, src: &RowSource<'_>) -> ScreenerRow {
     let i = c.symbol.index();
     let f = src.features.and_then(|v| v.get(i)).and_then(Option::as_ref);
     let inf = src.inference.and_then(|v| v.get(i)).and_then(Option::as_ref);
-    let (top_pattern, top_pattern_p) = inf.map_or((None, None), top_pattern);
+    let top_pattern = inf.and_then(top_pattern);
     let spark = src.bars.map_or_else(Vec::new, |b| {
         let bars = b.bars(c.symbol, Timeframe::M1);
         bars[bars.len().saturating_sub(SPARK_LEN)..]
@@ -100,7 +103,6 @@ fn screener_row(c: &ScreenerCandidate, src: &RowSource<'_>) -> ScreenerRow {
         dollar_volume: f.and_then(|f| f.intraday.dollar_volume),
         spread_bps: f.and_then(|f| f.intraday.spread_bps),
         top_pattern,
-        top_pattern_p,
         has_plan: src.plan_symbols.is_some_and(|p| p.contains(&c.symbol)),
         has_position: src.position_symbols.contains(&c.symbol),
         spark,
@@ -117,4 +119,26 @@ pub fn quote_row(universe: &Universe, f: &FeatureSet) -> Option<serde_json::Valu
         change_pct(f),
         f.intraday.rvol_tod
     ]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// WP-33 item 1: the screener's top pattern carries the whole `Prob` of the most probable day type.
+    #[test]
+    fn top_pattern_keeps_the_whole_probability() {
+        let inf = artha_core::samples::inference();
+        let best = inf
+            .intraday
+            .iter()
+            .max_by(|a, b| a.prob.p.total_cmp(&b.prob.p))
+            .unwrap();
+        let tp = top_pattern(&inf).unwrap();
+        assert_eq!(tp.kind, best.kind);
+        assert_eq!(tp.prob, best.prob);
+        let mut empty = inf;
+        empty.intraday.clear();
+        assert!(top_pattern(&empty).is_none());
+    }
 }

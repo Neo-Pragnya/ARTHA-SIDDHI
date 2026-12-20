@@ -1,19 +1,19 @@
 //! Request and response bodies of docs/04 that are not core types. Core types are used as they are.
 
+use crate::items::{FillItem, OrderItem, PlanItem, TradeItem};
 use artha_core::config::{MarketConfig, Policy, ScreenerConfig, SiddhiConfig, StrategiesConfig};
 use artha_core::features::{DataQuality, FeatureSet};
 use artha_core::ids::RunId;
-use artha_core::inference::{InferenceResult, PatternKind};
+use artha_core::inference::{InferenceResult, PatternKind, Prob};
 use artha_core::ledger::KillState;
-use artha_core::market::SymbolInfo;
+use artha_core::market::{SymbolInfo, Universe};
 use artha_core::money::Money;
-use artha_core::order::{Fill, Order, OrderKind, OrderSide};
-use artha_core::plan::TradePlan;
+use artha_core::order::{OrderKind, OrderSide};
 use artha_core::risk::{AllocationDecision, RiskDecision};
 use artha_core::run::{Preset, RunMode, RunStatus};
 use artha_core::screener::{ScreenerCandidate, Tag};
 use artha_core::time::{BucketId, Session, TradingDay, Ts};
-use artha_core::trade::{PlanResolution, Trade};
+use artha_core::trade::PlanResolution;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -250,7 +250,11 @@ pub struct SymbolDetail {
 pub struct IndicatorSeriesBody {
     /// Bar open times.
     pub ts: Vec<Ts>,
-    /// Series by name (`vwap`, `ema9`, `ema20`, `bb_mid`, `bb_upper`, `bb_lower`, `atr`, `rsi`, `volume`).
+    /// Series by key, one value per bar (`null` while warming up or where undefined). `set=` value →
+    /// keys: `vwap` → `vwap` (intraday timeframes only); `ema` → `ema9`, `ema20`; `bands` → `bb_mid`,
+    /// `bb_upper`, `bb_lower`; `atr` → `atr`; `rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`
+    /// (intraday timeframes, active run only: realised variance of today's one-minute log returns so far
+    /// over the forecast variance for the same part of the session, at the bar's last minute).
     pub series: BTreeMap<String, Vec<Option<f64>>>,
 }
 
@@ -276,16 +280,23 @@ pub struct ScreenerRow {
     pub dollar_volume: Option<f64>,
     /// Quoted spread, basis points.
     pub spread_bps: Option<f64>,
-    /// Most probable intraday pattern.
-    pub top_pattern: Option<PatternKind>,
-    /// Its calibrated probability.
-    pub top_pattern_p: Option<f64>,
+    /// Most probable intraday pattern with its probability, calibration status and sample size.
+    pub top_pattern: Option<TopPattern>,
     /// A live plan exists for the symbol.
     pub has_plan: bool,
     /// A position is open in the symbol.
     pub has_position: bool,
     /// Up to 40 one-minute closes, oldest first.
     pub spark: Vec<f64>,
+}
+
+/// The most probable day type of a symbol (`ScreenerRow.top_pattern`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct TopPattern {
+    /// Pattern.
+    pub kind: PatternKind,
+    /// Its probability: value, raw value, 90% interval, calibration status and resolved cases.
+    pub prob: Prob,
 }
 
 /// `GET /runs/{id}/screener` and the `screener` channel.
@@ -300,31 +311,32 @@ pub struct ScreenerSnapshot {
 /// `GET /runs/{id}/plans/{plan_id}`: the whole trail of one plan.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct PlanTrailBody {
-    /// The plan, with its current status.
-    pub plan: TradePlan,
+    /// The plan, with its current status, ticker and latest allocation's `qty` and `binding`.
+    pub plan: PlanItem,
     /// The latest allocation decision.
     pub allocation: Option<AllocationDecision>,
     /// The latest risk decision.
     pub decision: Option<RiskDecision>,
     /// Orders of the plan.
-    pub orders: Vec<Order>,
+    pub orders: Vec<OrderItem>,
     /// Fills of those orders.
-    pub fills: Vec<Fill>,
+    pub fills: Vec<FillItem>,
     /// The closed trade, if any.
-    pub trade: Option<Trade>,
+    pub trade: Option<TradeItem>,
     /// The shadow resolution, if resolved.
     pub resolution: Option<PlanResolution>,
 }
 
-impl From<artha_store::PlanTrail> for PlanTrailBody {
-    fn from(t: artha_store::PlanTrail) -> Self {
+impl PlanTrailBody {
+    /// The body of a stored trail, with tickers from `u`.
+    pub fn new(u: &Universe, t: artha_store::PlanTrail) -> Self {
         Self {
-            plan: t.plan,
+            plan: PlanItem::new(u, t.plan, t.allocation.as_ref()),
             allocation: t.allocation,
             decision: t.decision,
-            orders: t.orders,
-            fills: t.fills,
-            trade: t.trade,
+            orders: t.orders.into_iter().map(|o| OrderItem::new(u, o)).collect(),
+            fills: t.fills.into_iter().map(|f| FillItem::new(u, f)).collect(),
+            trade: t.trade.map(|x| TradeItem::new(u, x)),
             resolution: t.resolution,
         }
     }
@@ -334,9 +346,9 @@ impl From<artha_store::PlanTrail> for PlanTrailBody {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct OrderDetailBody {
     /// The order.
-    pub order: Order,
+    pub order: OrderItem,
     /// Its fills.
-    pub fills: Vec<Fill>,
+    pub fills: Vec<FillItem>,
 }
 
 /// Record counts of one strategy.
@@ -502,8 +514,10 @@ pub struct BacktestListItem {
     pub label: Option<String>,
     /// "queued" | "running" | "completed" | "failed".
     pub status: String,
-    /// Seeds in the backtest.
+    /// Seeds in the backtest (same as `seeds_total`, kept for older readers).
     pub seeds: u32,
+    /// Seeds in the backtest.
+    pub seeds_total: u32,
     /// Seeds finished so far.
     pub seeds_done: u32,
     /// Median net return across seeds (decimal), once completed.

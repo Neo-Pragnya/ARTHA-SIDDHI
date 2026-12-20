@@ -7,26 +7,31 @@ use crate::envelope::{CommandAck, Envelope, PageQuery};
 use crate::error::{ApiError, ApiResult, ErrorBody};
 use crate::extract::Json;
 use crate::extract::{Path, Query};
+use crate::items::{FillItem, ManualOrderAck, OrderItem, PositionItem};
 use crate::state::AppState;
 use artha_core::events::Command;
 use artha_core::ids::OrderId;
 use artha_core::ledger::{LedgerEntry, LedgerKind, PortfolioSnapshot, Position};
 use artha_core::num::finite;
-use artha_core::order::{Fill, Order, OrderKind, OrderSide, OrderStatus};
-use artha_store::{LedgerFilter, OrderFilter, PortfolioEvery};
+use artha_core::order::{OrderKind, OrderSide, OrderStatus};
+use artha_store::{FillFilter, LedgerFilter, OrderFilter, PortfolioEvery};
 use axum::extract::State;
 use axum::http::StatusCode;
 use serde::Deserialize;
 
-/// `?every=5m|session` of the portfolio history.
+/// `?every=5m|session|day` of the portfolio history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
 pub enum Every {
-    /// One point per five virtual minutes.
+    /// One point per five virtual minutes (the first snapshot of each 5-minute bucket) plus each
+    /// session close.
     #[serde(rename = "5m")]
     FiveMinutes,
     /// One point per session close.
     #[serde(rename = "session")]
     Session,
+    /// One point per session close (the daily equity series; same rows as `session`).
+    #[serde(rename = "day")]
+    Day,
 }
 
 /// `GET …/portfolio/history` parameters.
@@ -37,7 +42,7 @@ pub struct HistoryQuery {
     pub from: Option<artha_core::time::Ts>,
     /// Latest time.
     pub to: Option<artha_core::time::Ts>,
-    /// `5m` (default) or `session`.
+    /// `5m` (default), `session` or `day`.
     pub every: Option<Every>,
 }
 
@@ -55,6 +60,14 @@ pub struct LedgerQuery {
 pub struct OrdersQuery {
     /// Status.
     pub status: Option<OrderStatus>,
+    /// Ticker.
+    pub symbol: Option<String>,
+}
+
+/// `GET …/fills` filters.
+#[derive(Debug, Clone, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct FillsQuery {
     /// Ticker.
     pub symbol: Option<String>,
 }
@@ -98,8 +111,8 @@ pub async fn portfolio_history(
     }
     .range();
     let every = match q.every {
-        Some(Every::Session) => PortfolioEvery::Session,
-        _ => PortfolioEvery::FiveMinutes,
+        Some(Every::Session | Every::Day) => PortfolioEvery::Session,
+        Some(Every::FiveMinutes) | None => PortfolioEvery::FiveMinutes,
     };
     let id = ctx.id().clone();
     let list = state
@@ -123,19 +136,21 @@ pub async fn portfolio_history(
 /// Open positions.
 #[utoipa::path(get, path = "/api/v1/runs/{run_id}/positions", tag = "portfolio",
     params(("run_id" = String, Path, description = "Run id or `current`")),
-    responses((status = 200, description = "Positions", body = Envelope<Vec<Position>>), (status = "default", description = "Error", body = ErrorBody)))]
+    responses((status = 200, description = "Positions with ticker", body = Envelope<Vec<PositionItem>>), (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn positions(
     State(state): State<AppState>,
     Path(run_id): Path<String>,
-) -> ApiResult<Ok200<Vec<Position>>> {
+) -> ApiResult<Ok200<Vec<PositionItem>>> {
     let ctx = resolve(&state, &run_id).await?;
-    let list = if let Some(s) = ctx.snapshot() {
+    let u = universe(&state, &ctx).await?;
+    let list: Vec<Position> = if let Some(s) = ctx.snapshot() {
         s.positions.clone()
     } else {
         let id = ctx.id().clone();
         state.0.readers.read(move |r| r.positions(&id)).await?
     };
-    Ok(ok(list, ctx.meta()))
+    let items = list.into_iter().map(|p| PositionItem::new(&u, p)).collect();
+    Ok(ok(items, ctx.meta()))
 }
 
 /// Exit a position at market through the gate (applied at the next step).
@@ -175,13 +190,13 @@ pub async fn ledger(
 /// Orders, newest first.
 #[utoipa::path(get, path = "/api/v1/runs/{run_id}/orders", tag = "portfolio",
     params(("run_id" = String, Path, description = "Run id or `current`"), OrdersQuery, PageQuery),
-    responses((status = 200, description = "Orders", body = Envelope<Vec<Order>>), (status = "default", description = "Error", body = ErrorBody)))]
+    responses((status = 200, description = "Orders with ticker", body = Envelope<Vec<OrderItem>>), (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn orders(
     State(state): State<AppState>,
     Path(run_id): Path<String>,
     Query(q): Query<OrdersQuery>,
     Query(p): Query<PageQuery>,
-) -> ApiResult<Ok200<Vec<Order>>> {
+) -> ApiResult<Ok200<Vec<OrderItem>>> {
     let ctx = resolve(&state, &run_id).await?;
     let u = universe(&state, &ctx).await?;
     let f = OrderFilter {
@@ -190,7 +205,8 @@ pub async fn orders(
     };
     let (id, page) = (ctx.id().clone(), p.page());
     let res = state.0.readers.read(move |r| r.orders(&id, &f, &page)).await?;
-    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor)))
+    let items = res.items.into_iter().map(|o| OrderItem::new(&u, o)).collect();
+    Ok(ok(items, ctx.meta().cursor(res.next_cursor)))
 }
 
 /// One order with its fills.
@@ -202,6 +218,7 @@ pub async fn order(
     Path((run_id, order_id)): Path<(String, u64)>,
 ) -> ApiResult<Ok200<OrderDetailBody>> {
     let ctx = resolve(&state, &run_id).await?;
+    let u = universe(&state, &ctx).await?;
     let id = ctx.id().clone();
     let d = state
         .0
@@ -211,8 +228,8 @@ pub async fn order(
         .ok_or_else(|| ApiError::not_found(format!("order {order_id} not found")))?;
     Ok(ok(
         OrderDetailBody {
-            order: d.order,
-            fills: d.fills,
+            order: OrderItem::new(&u, d.order),
+            fills: d.fills.into_iter().map(|f| FillItem::new(&u, f)).collect(),
         },
         ctx.meta(),
     ))
@@ -221,12 +238,12 @@ pub async fn order(
 /// A manual paper order; it goes through the gate and the decision arrives by event.
 #[utoipa::path(post, path = "/api/v1/runs/{run_id}/orders", tag = "portfolio", request_body = ManualOrderBody,
     params(("run_id" = String, Path, description = "Run id or `current`")),
-    responses((status = 202, description = "Accepted", body = Envelope<CommandAck>), (status = "default", description = "Error", body = ErrorBody)))]
+    responses((status = 202, description = "Accepted, with the order's client_ref", body = Envelope<ManualOrderAck>), (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn place_order(
     State(state): State<AppState>,
     Path(run_id): Path<String>,
     Json(body): Json<ManualOrderBody>,
-) -> ApiResult<(StatusCode, Ok200<CommandAck>)> {
+) -> ApiResult<(StatusCode, Ok200<ManualOrderAck>)> {
     let ctx = resolve(&state, &run_id).await?;
     let run = ctx.live()?;
     let symbol = symbol_of(&run.universe, &body.ticker)?;
@@ -246,13 +263,28 @@ pub async fn place_order(
     if body.side == OrderSide::Buy && snap.kill.is_engaged() {
         return Err(ApiError::refused("the kill switch is engaged: no new entries"));
     }
-    ctx.command(Command::ManualOrder {
+    let client_ref = run.next_client_ref();
+    let (status, resp) = ctx.command(Command::ManualOrder {
         symbol,
         side: body.side,
         qty: body.qty,
         kind: body.kind,
         stop_px: body.stop_px,
-    })
+        client_ref: Some(client_ref.clone()),
+    })?;
+    let ack = resp.0;
+    let meta = ack.meta;
+    Ok((
+        status,
+        ok(
+            ManualOrderAck {
+                accepted: ack.data.accepted,
+                applies_after: ack.data.applies_after,
+                client_ref,
+            },
+            meta,
+        ),
+    ))
 }
 
 /// Cancel a working order (applied at the next step).
@@ -280,15 +312,25 @@ pub async fn cancel_order(
 
 /// Fills, newest first.
 #[utoipa::path(get, path = "/api/v1/runs/{run_id}/fills", tag = "portfolio",
-    params(("run_id" = String, Path, description = "Run id or `current`"), PageQuery),
-    responses((status = 200, description = "Fills", body = Envelope<Vec<Fill>>), (status = "default", description = "Error", body = ErrorBody)))]
+    params(("run_id" = String, Path, description = "Run id or `current`"), FillsQuery, PageQuery),
+    responses((status = 200, description = "Fills with ticker", body = Envelope<Vec<FillItem>>), (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn fills(
     State(state): State<AppState>,
     Path(run_id): Path<String>,
+    Query(q): Query<FillsQuery>,
     Query(p): Query<PageQuery>,
-) -> ApiResult<Ok200<Vec<Fill>>> {
+) -> ApiResult<Ok200<Vec<FillItem>>> {
     let ctx = resolve(&state, &run_id).await?;
+    let u = universe(&state, &ctx).await?;
+    let f = FillFilter {
+        symbol: symbol_filter(&u, q.symbol.as_deref())?,
+    };
     let (id, page) = (ctx.id().clone(), p.page());
-    let res = state.0.readers.read(move |r| r.fills(&id, &page)).await?;
-    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor)))
+    let res = state
+        .0
+        .readers
+        .read(move |r| r.fills_filtered(&id, &f, &page))
+        .await?;
+    let items = res.items.into_iter().map(|x| FillItem::new(&u, x)).collect();
+    Ok(ok(items, ctx.meta().cursor(res.next_cursor)))
 }
