@@ -142,7 +142,7 @@ Counted on `phase-1` after the WP-46b and WP-46c merges and the WP-45 fixes, fro
 | Markdown pages under `docs/` | 94 (17 example pages: README, catalogue and 15 groups; 31 package records and their index, 7 guides, 14 specification pages) |
 | Documentation site | 96 pages built, 0 broken links, 0 missing anchors (`make docs-site`) |
 | Decision records | 18 (ADR 001–018) |
-| Findings | 188 |
+| Findings | 189 |
 | `make null-market` | check 1: C1 pass, **C2 fail** (+0.214 R after costs, 33 trades), C3 pass; check 2 pass (2 trades in 600 seed-sessions, 0.003 per session) |
 
 ## True totals at c98a518 (history)
@@ -233,6 +233,7 @@ From the package records:
 | `GET /config/keys` has `meta.total` null | [WP-46c](reports/wp-46c.md) | fixed by WP-45 (b859fe7) |
 | Case filter applied by the rail but not by the `g` shortcuts | [WP-46c](reports/wp-46c.md) | open |
 | `artha case run --dump` panics on a closed pipe | [WP-46b](reports/wp-46b.md) | fixed by WP-45 (b859fe7), with a test |
+| `make gate` on a fresh clone failed in `e2e`: a release binary compiled by `make cases` before `web/dist` existed kept serving "console not built" | [WP-45](reports/wp-45.md) (clean-clone run) | fixed by WP-45 (`crates/artha-api/build.rs`) |
 | The compare 422 names the CLI flag `--unpaired` also for API and console requests | [WP-46c](reports/wp-46c.md) | open (cosmetic) |
 | The playbook offset in the console's plan trail is the current one, not the one in force at plan time | [WP-46c](reports/wp-46c.md) | open (plans carry no offset evidence) |
 | A growing newest-first list can show one row on two pages until the next refetch | [WP-46c](reports/wp-46c.md) | open (low) |

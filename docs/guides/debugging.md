@@ -275,7 +275,7 @@ Built from problems actually met while building and accepting Phase 1.
 | `400 … unknown variant 'true'` on `plans?shadow=` | the values are `only`, `exclude` (default) and `include` |
 | `expectancy_r` or `sharpe` is `null` in a backtest report; the CLI prints `n<30` | fewer than 30 trades in every seed; the spread covers only seeds with a value, and none had one |
 | The Truth tab was revealed, but after a restart the run says it was not | runs revealed by a binary older than WP-42 (store migration 0003 added `truth_revealed`) |
-| "console not built" at `/` | the binary was built without `web/dist`; run `make run`, or `cd web && npm ci && npm run build` before `cargo build`. A release binary built before `web/dist` existed keeps serving this page even after the console is built: `touch crates/artha-api/src/console.rs` and build again |
+| "console not built" at `/` | the binary was built without `web/dist`; run `make run`, or `cd web && npm ci && npm run build` before `cargo build`. Since WP-45 `crates/artha-api/build.rs` makes cargo recompile when `web/dist` appears or changes; with an older checkout, `touch crates/artha-api/src/console.rs` and build again |
 | `make run` or `artha serve` fails to bind | another server holds the port: `lsof -nP -iTCP:8787 -sTCP:LISTEN`, or use `--bind` or `ARTHA__SERVER__BIND` |
 | `make e2e` fails before any test | port 8797 in use, or a stale `e2e-data` folder under the build directory |
 | The console's clock frames arrive about ten per second at 600× | the `clock` channel is throttled to 10 per second by design; bar, plan and order frames go out right after each step |

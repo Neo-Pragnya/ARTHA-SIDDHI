@@ -37,7 +37,8 @@ body carries `meta.synthetic = true`: Phase 1 runs on the synthetic market only,
   `GET /cases/{id}`, `POST /cases/{id}/run`. Every list route takes `offset` and returns `meta.total`.
 - `openapi::document()`: the utoipa document committed as `web/openapi.json` (`artha openapi --check`).
 - `console` (feature `console`, default): web/dist embedded with SPA fallback; `assets/` cached as
-  immutable, the rest `no-cache`; a plain "console not built" page when web/dist is absent.
+  immutable, the rest `no-cache`; a plain "console not built" page when web/dist is absent. `build.rs`
+  makes cargo recompile the crate when web/dist appears or changes (rust-embed embeds it at compile time).
 
 ## Dependencies
 
