@@ -152,28 +152,30 @@ export function SymbolChart({
           <kbd>[</kbd> <kbd>]</kbd> change timeframe while the chart has focus
         </span>
       </div>
-      {bars.error ? (
-        <ErrorBox error={bars.error} onRetry={() => void bars.refetch()} title="Could not load the bars." />
-      ) : !data ? (
-        <div style={{ height }}>
-          <Skeleton className="h-full" />
-        </div>
-      ) : data.length === 0 ? (
-        <div
-          className="flex items-center justify-center rounded-2 border border-dashed border-control text-muted"
-          style={{ height }}
-        >
-          No bars yet for {ticker} at {TIMEFRAME_LABEL[tf]}.
-        </div>
-      ) : (
-        <section
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: the chart region takes focus for its [ ] shortcuts
-          tabIndex={0}
-          aria-label={`${ticker} chart, ${TIMEFRAME_LABEL[tf]}. Press [ or ] to change the timeframe.`}
-          onKeyDown={onKey}
-          className="min-w-0 rounded-1"
-          data-testid="symbol-chart"
-        >
+      {/* The focusable region stays mounted across timeframe changes so [ and ] keep working while bars load. */}
+      <section
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the chart region takes focus for its [ ] shortcuts
+        tabIndex={0}
+        aria-label={`${ticker} chart, ${TIMEFRAME_LABEL[tf]}. Press [ or ] to change the timeframe.`}
+        aria-busy={!data && !bars.error}
+        onKeyDown={onKey}
+        className="min-w-0 rounded-1"
+        data-testid="symbol-chart"
+      >
+        {bars.error ? (
+          <ErrorBox error={bars.error} onRetry={() => void bars.refetch()} title="Could not load the bars." />
+        ) : !data ? (
+          <div style={{ height }}>
+            <Skeleton className="h-full" />
+          </div>
+        ) : data.length === 0 ? (
+          <div
+            className="flex items-center justify-center rounded-2 border border-dashed border-control text-muted"
+            style={{ height }}
+          >
+            No bars yet for {ticker} at {TIMEFRAME_LABEL[tf]}.
+          </div>
+        ) : (
           <PriceChart
             label={`${ticker} ${TIMEFRAME_LABEL[tf]} candles with VWAP, EMA 9/20, opening range, bucket boundaries, plan levels and markers`}
             bars={data}
@@ -184,8 +186,8 @@ export function SymbolChart({
             liveChannel={live}
             height={height}
           />
-        </section>
-      )}
+        )}
+      </section>
       <dl className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-meta" aria-label="Chart legend">
         {overlayText.map((o) => (
           <div key={o.id} className="flex gap-1">
