@@ -137,7 +137,7 @@ const columns: Column<PlanRow>[] = [
         {rMultiple(r.plan.outcome.exp_r_net_lo)}
       </span>
     ),
-    className: 'w-16',
+    className: 'w-20',
   },
   {
     id: 'qty',
@@ -169,7 +169,7 @@ const columns: Column<PlanRow>[] = [
     filterText: (r) => r.plan.status,
     text: (r) => r.plan.status,
     cell: (r) => <StateBadge state={r.plan.status} />,
-    className: 'w-28',
+    className: 'w-32',
   },
 ];
 

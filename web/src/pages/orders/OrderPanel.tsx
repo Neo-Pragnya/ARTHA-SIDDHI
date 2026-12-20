@@ -39,7 +39,7 @@ function OrderLink({ o, onSelect }: { o: Order; onSelect: (id: number) => void }
 
 function FillsTable({ fills, order, tick }: { fills: readonly Fill[]; order: Order; tick: number | undefined }) {
   return (
-    <table className="as-table">
+    <table className="as-table table-fixed">
       <caption className="sr-only">Fills of order {order.id}</caption>
       <thead>
         <tr>

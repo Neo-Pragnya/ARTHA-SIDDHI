@@ -127,7 +127,7 @@ function SizeSection({ t, policy }: { t: PlanTrailResponse; policy: Policy | und
           { label: 'Utility', value: rMultiple(a.utility), numeric: true },
         ]}
       />
-      <table className="as-table" data-testid="sizing-bounds">
+      <table className="as-table table-fixed" data-testid="sizing-bounds">
         <caption className="sr-only">Sizing bounds of plan {t.plan.id}</caption>
         <thead>
           <tr>
@@ -228,17 +228,23 @@ function OrdersSection({ t, sym }: { t: PlanTrailResponse; sym: SymbolInfo | und
       {orders.length === 0 ? (
         <p className="m-0 text-muted">{missingStepText('orders', t.plan.status)}</p>
       ) : (
-        <table className="as-table">
+        <table className="as-table table-fixed">
           <caption className="sr-only">Orders of plan {t.plan.id}</caption>
           <thead>
             <tr>
-              <th scope="col">#</th>
+              <th scope="col" className="w-10">
+                #
+              </th>
               <th scope="col">Role</th>
-              <th scope="col">Type</th>
-              <th scope="col" className="text-right">
+              <th scope="col" className="w-[38%]">
+                Type
+              </th>
+              <th scope="col" className="w-20 text-right">
                 Filled
               </th>
-              <th scope="col">Status</th>
+              <th scope="col" className="w-28">
+                Status
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -274,19 +280,21 @@ function FillsSection({ t, sym }: { t: PlanTrailResponse; sym: SymbolInfo | unde
       {t.fills.length === 0 ? (
         <p className="m-0 text-muted">{missingStepText('fills', t.plan.status)}</p>
       ) : (
-        <table className="as-table">
+        <table className="as-table table-fixed">
           <caption className="sr-only">Fills of plan {t.plan.id}</caption>
           <thead>
             <tr>
-              <th scope="col">Time</th>
+              <th scope="col" className="w-14">
+                Time
+              </th>
               <th scope="col">Order</th>
-              <th scope="col" className="text-right">
+              <th scope="col" className="w-28 text-right">
                 Qty @ price
               </th>
-              <th scope="col" className="text-right">
+              <th scope="col" className="w-16 text-right">
                 Ref
               </th>
-              <th scope="col" className="text-right">
+              <th scope="col" className="w-20 text-right">
                 Slip
               </th>
             </tr>

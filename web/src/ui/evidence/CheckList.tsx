@@ -24,23 +24,23 @@ export function CheckList({
       <p className="m-0 text-meta text-muted">
         {failed === 0 ? `All ${checks.length} checks passed.` : `${failed} of ${checks.length} checks failed.`}
       </p>
-      <table className="as-table">
+      <table className={`as-table ${explain ? 'table-fixed' : ''}`}>
         <caption className="sr-only">{label}</caption>
         <thead>
           <tr>
             <th scope="col">Check</th>
-            <th scope="col" className={`text-right ${explain ? 'w-20' : ''}`}>
+            <th scope="col" className={`text-right ${explain ? 'w-[4.5rem]' : ''}`}>
               Value
             </th>
             {explain && (
-              <th scope="col" className="w-5 text-center">
+              <th scope="col" className="w-8 text-center">
                 <span className="sr-only">Comparison</span>
               </th>
             )}
-            <th scope="col" className={`text-right ${explain ? 'w-20' : ''}`}>
+            <th scope="col" className={`text-right ${explain ? 'w-[4.5rem]' : ''}`}>
               Limit
             </th>
-            <th scope="col" className={explain ? 'w-16' : ''}>
+            <th scope="col" className={explain ? 'w-20' : ''}>
               Result
             </th>
           </tr>
@@ -53,7 +53,7 @@ export function CheckList({
               <tr key={c.code} data-check={c.code} data-passed={c.passed}>
                 <th
                   scope="row"
-                  className={`static bg-transparent font-normal ${c.passed ? '' : 'text-danger'} ${explain ? 'border-b-0' : ''}`}
+                  className={`static bg-transparent font-normal ${c.passed ? '' : 'text-danger'} ${explain ? 'border-b-0 whitespace-normal' : ''}`}
                 >
                   {checkLabel(c.code)}
                 </th>

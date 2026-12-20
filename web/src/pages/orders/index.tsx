@@ -76,7 +76,7 @@ const columns: Column<Row>[] = [
     sortValue: (r) => r.o.intent.side,
     filterText: (r) => r.o.intent.side,
     cell: (r) => r.o.intent.side,
-    className: 'hidden w-12 min-[90rem]:table-cell',
+    className: 'hidden w-12 2xl:table-cell',
   },
   {
     id: 'role',
@@ -95,7 +95,7 @@ const columns: Column<Row>[] = [
         {orderKindText(r.o.intent.kind, r.tick)}
       </span>
     ),
-    className: 'w-40',
+    className: 'w-44',
   },
   {
     id: 'filled',

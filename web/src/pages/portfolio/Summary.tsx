@@ -156,7 +156,7 @@ function SectorTable({ rows, policy }: { rows: readonly SectorRow[]; policy: Pol
       <tbody>
         {rows.map((r) => (
           <tr key={r.sector}>
-            <td>{r.label}</td>
+            <td className="max-w-none whitespace-normal">{r.label}</td>
             <td className="num">{int(r.positions)}</td>
             <td className="num">{money(r.value)}</td>
             <td className="num">{pct(r.frac)}</td>
