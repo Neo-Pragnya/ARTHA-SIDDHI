@@ -25,8 +25,8 @@ describe('shadow plans', () => {
     expect(isShadow({ status: 'open', shadow_reason: null })).toBe(false);
   });
   it('words a shadow resolution', () => {
-    expect(shadowResultText({ outcome: 'target', r: 1.48 })).toBe('target +1.48 R');
-    expect(shadowResultText({ outcome: 'stop', r: -1 })).toBe('stop −1.00 R');
+    expect(shadowResultText({ outcome: 'target', r: 1.48 })).toBe('target +1.48R');
+    expect(shadowResultText({ outcome: 'stop', r: -1 })).toBe('stop −1.00R');
     expect(shadowResultText({ outcome: 'not_entered', r: 0 })).toBe('not entered');
     expect(shadowResultText(null)).toBe('unresolved');
   });

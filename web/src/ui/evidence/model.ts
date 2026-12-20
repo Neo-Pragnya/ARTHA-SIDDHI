@@ -14,15 +14,16 @@ export function orderChecks(checks: readonly RiskCheck[]): RiskCheck[] {
 }
 
 /** Codes whose value and limit are fractions of equity (shown as percentages). */
-const FRACTION_CODES = new Set<RiskCode>([
-  'daily_loss_limit',
-  'drawdown_limit',
+const FRACTION_CODES = new Set<RiskCode>(['daily_loss_limit', 'drawdown_limit']);
+/** Codes whose value and limit are dollars (the gate compares exposure and open risk with their caps in dollars). */
+const DOLLAR_CODES = new Set<RiskCode>([
+  'insufficient_cash',
+  'bucket_envelope',
   'position_cap',
   'symbol_concentration',
   'sector_cap',
   'gross_exposure',
   'open_risk',
-  'liquidity_cap',
 ]);
 /** Codes that are pass/fail only (value and limit carry no meaning to show). */
 const BOOLEAN_CODES = new Set<RiskCode>([
@@ -45,8 +46,9 @@ export function checkText(c: RiskCheck): { value: string; limit: string } | null
   if (c.code === 'stale_data') return { value: `${int(c.value)} s`, limit: `${int(c.limit)} s` };
   if (c.code === 'price_below_min' || c.code === 'invalid_stop')
     return { value: price(c.value), limit: price(c.limit) };
-  if (c.code === 'insufficient_cash' || c.code === 'bucket_envelope')
-    return { value: money(c.value), limit: money(c.limit) };
+  if (DOLLAR_CODES.has(c.code)) return { value: money(c.value), limit: money(c.limit) };
+  if (c.code === 'liquidity_cap' || c.code === 'zero_quantity')
+    return { value: `${int(c.value)} sh`, limit: `${int(c.limit)} sh` };
   if (c.code === 'pump_risk') return { value: num(c.value, 0), limit: num(c.limit, 0) };
   return { value: num(c.value, c.value % 1 === 0 ? 0 : 2), limit: num(c.limit, c.limit % 1 === 0 ? 0 : 2) };
 }

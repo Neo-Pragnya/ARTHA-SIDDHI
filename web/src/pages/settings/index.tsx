@@ -5,12 +5,13 @@
  */
 import type { ReactNode } from 'react';
 import { ApiError, useRunId } from '../../lib/api.ts';
-import { int } from '../../lib/format.ts';
+import { int, num } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
+import { isExercise } from '../../lib/notice.ts';
 import { usePolicy } from '../../lib/queries.ts';
 import type { RunInfo } from '../../lib/types.ts';
 import { BucketMark } from '../../ui/BucketMark.tsx';
-import { Card, ErrorBox, PageHeader, Skeleton, StateBadge, Tabs, useTab } from '../../ui/kit.tsx';
+import { Badge, Card, ErrorBox, PageHeader, Skeleton, StateBadge, Tabs, useTab } from '../../ui/kit.tsx';
 import { useReadOnly } from '../../ui/shell/queries.ts';
 import { NoActiveRun } from '../../ui/shell/RunGate.tsx';
 import { useRun } from '../evaluation/queries.ts';
@@ -38,7 +39,24 @@ function RunFacts({ info }: { info: RunInfo }) {
       </span>,
     ],
     ['Status', <StateBadge key="status" state={info.status} />],
-    ['Mode', `${c.mode} · seed ${int(c.seed)} · ${int(c.sessions)} sessions`],
+    [
+      'Mode',
+      `${c.mode} · seed ${int(c.seed)} · ${int(c.sessions)} sessions · burn-in ${int(c.burn_in_sessions)} session${c.burn_in_sessions === 1 ? '' : 's'}`,
+    ],
+    ...(isExercise(c)
+      ? ([
+          [
+            'Exercise',
+            <span key="exercise" className="flex flex-wrap items-center gap-2" data-testid="settings-exercise">
+              <Badge tone="danger">EXERCISE</Badge>
+              <span>
+                edge floor {num(c.strategies.min_edge_r, 2)} R ·{' '}
+                {c.policy.kelly_enabled ? 'Kelly sizing on' : 'fixed-fraction sizing'}
+              </span>
+            </span>,
+          ],
+        ] as [string, ReactNode][])
+      : []),
     [
       'Versions',
       `policy v${c.policy.version} · exec v${c.policy.exec.version} · strategies v${c.strategies.version} · models v${c.siddhi.version} · market v${c.market.version}`,

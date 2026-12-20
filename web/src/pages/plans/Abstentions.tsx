@@ -22,6 +22,7 @@ import {
   hrefWithRun,
   parseAbstainCode,
 } from './model.ts';
+import { LIST_LIMIT } from './queries.ts';
 
 interface Row {
   a: Abstention;
@@ -145,7 +146,7 @@ export function AbstentionsView({
       <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-3 xl:overflow-y-auto">
         {list && (
           <p className="m-0 text-body" data-testid="abstention-headline">
-            {abstentionHeadline(planCount, list)}
+            {abstentionHeadline(planCount, list, LIST_LIMIT)}
           </p>
         )}
         {summary.length > 0 && (

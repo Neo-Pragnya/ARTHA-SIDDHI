@@ -26,5 +26,5 @@ export function shadowResultText(r: Pick<PlanResolution, 'outcome' | 'r'> | null
   if (!r) return 'unresolved';
   if (r.outcome === 'not_entered') return 'not entered';
   const sign = r.r > 0 ? '+' : r.r < 0 ? '−' : '';
-  return `${r.outcome} ${sign}${Math.abs(r.r).toFixed(2)} R`;
+  return `${r.outcome} ${sign}${Math.abs(r.r).toFixed(2)}R`;
 }

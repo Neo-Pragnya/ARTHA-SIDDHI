@@ -53,11 +53,15 @@ function Spread({ r }: { r: BacktestReport }) {
               <td className="num font-semibold">{x.median}</td>
               <td className="num max-w-none">{x.p95}</td>
               <td className="max-w-none">
-                <RangeBar
-                  spread={x.raw}
-                  domain={[lo - pad, hi + pad]}
-                  label={`${x.label}: 5th percentile ${x.p05}, median ${x.median}, 95th ${x.p95}`}
-                />
+                {x.noValue ? (
+                  <span className="text-meta text-muted">every seed below the sample-size gate</span>
+                ) : (
+                  <RangeBar
+                    spread={x.raw}
+                    domain={[lo - pad, hi + pad]}
+                    label={`${x.label}: 5th percentile ${x.p05}, median ${x.median}, 95th ${x.p95}`}
+                  />
+                )}
               </td>
             </tr>
           );
@@ -167,7 +171,9 @@ function Seeds({ r }: { r: BacktestReport }) {
                   </td>
                   <td className="num max-w-none">{gate(s.summary.sharpe, n, (x) => num(x, 2)).text}</td>
                   <td className="num max-w-none">{pctSigned(-s.summary.max_drawdown, 1)}</td>
-                  <td className="mono max-w-none text-muted">{s.output_hash.slice(0, 12)}</td>
+                  <td className="mono max-w-none text-muted" title={s.output_hash}>
+                    {s.output_hash.slice(0, 8)}
+                  </td>
                 </tr>
               );
             })}

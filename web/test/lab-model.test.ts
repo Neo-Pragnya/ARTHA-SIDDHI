@@ -142,6 +142,18 @@ describe('truth model', () => {
   it('spread and DSR text carry their counts', () => {
     const r = (get('/backtests/bt_fixture01').body as Envelope<BacktestReport>).data;
     expect(spreadRows(r).map((x) => x.id)).toEqual(['net', 'exp', 'sharpe', 'dd']);
+    // Every seed below the gate: the engine's zero quantiles read "n too small".
+    const thin = {
+      ...r,
+      seeds: r.seeds.map((x) => ({
+        ...x,
+        summary: { ...x.summary, sharpe: null, overall: { ...x.summary.overall, expectancy_r: null } },
+      })),
+    };
+    const rows = spreadRows(thin);
+    expect(rows[1]).toMatchObject({ median: 'n too small', p05: '—', noValue: true });
+    expect(rows[2]!.noValue).toBe(true);
+    expect(rows[0]!.noValue).toBe(false);
     expect(dsrText(r).detail).toBe('N=4 configurations tried');
     expect(dsrText({ ...r, dsr: null, trials: 1 }).detail).toMatch(/not available · N=1 configuration tried/);
   });

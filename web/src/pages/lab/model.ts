@@ -271,22 +271,37 @@ export interface SpreadRow {
   p05: string;
   p95: string;
   raw: { median: number; p05: number; p95: number };
+  /** True when no seed had enough trades for the metric: the engine then reports zeros, which mean nothing. */
+  noValue: boolean;
 }
 
-/** The across-seed spread of docs/11 §4.4 as rows. */
+/**
+ * The across-seed spread of docs/11 §4.4 as rows. Expectancy and Sharpe are null per seed below the sample-size
+ * gate; when every seed's value is null the report's quantiles are zeros, so the row reads "n too small" instead.
+ */
 export function spreadRows(r: BacktestReport): SpreadRow[] {
-  const row = (id: string, label: string, s: BacktestReport['net_return'], f: (x: number) => string): SpreadRow => ({
+  const row = (
+    id: string,
+    label: string,
+    s: BacktestReport['net_return'],
+    f: (x: number) => string,
+    noValue = false,
+  ): SpreadRow => ({
     id,
     label,
-    median: f(s.median),
-    p05: f(s.p05),
-    p95: f(s.p95),
+    median: noValue ? 'n too small' : f(s.median),
+    p05: noValue ? '—' : f(s.p05),
+    p95: noValue ? '—' : f(s.p95),
     raw: s,
+    noValue,
   });
+  const seeds = r.seeds.length > 0;
+  const noExp = seeds && r.seeds.every((x) => x.summary.overall.expectancy_r === null);
+  const noSharpe = seeds && r.seeds.every((x) => x.summary.sharpe === null);
   return [
     row('net', 'Net return', r.net_return, (x) => pctSigned(x, 2)),
-    row('exp', 'Expectancy', r.expectancy_r, (x) => rMultiple(x)),
-    row('sharpe', 'Sharpe', r.sharpe, (x) => num(x, 2)),
+    row('exp', 'Expectancy', r.expectancy_r, (x) => rMultiple(x), noExp),
+    row('sharpe', 'Sharpe', r.sharpe, (x) => num(x, 2), noSharpe),
     row('dd', 'Max drawdown', r.max_drawdown, (x) => pct(x)),
   ];
 }

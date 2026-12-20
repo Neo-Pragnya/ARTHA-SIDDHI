@@ -199,6 +199,9 @@ describe('abstentions', () => {
     expect(abstentionHeadline(1, [ab('no_setup'), ab('no_setup')])).toBe(
       '2 abstentions against 1 plan; most often no setup (2).',
     );
+    expect(abstentionHeadline(0, [ab('no_setup'), ab('no_setup')], 2)).toBe(
+      'The first 2 abstentions against 0 plans; most often no setup (2). The server sends at most 2 per request; choose one day to see the rest.',
+    );
   });
   it('keys and summarises evidence', () => {
     expect(abstentionKey(ab('halted'))).toBe('2025-01-14T15:00:00.000Z|3|orb_long|halted');

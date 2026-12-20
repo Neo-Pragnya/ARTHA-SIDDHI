@@ -16,8 +16,8 @@ describe('risk checks', () => {
   const checks: RiskCheck[] = [
     { code: 'kill_switch', passed: true, value: 0, limit: 0, binding: null },
     { code: 'spread_wide', passed: false, value: 31.2, limit: 25, binding: null },
-    { code: 'open_risk', passed: true, value: 0.012, limit: 0.02, binding: null },
-    { code: 'position_cap', passed: false, value: 0.12, limit: 0.1, binding: null },
+    { code: 'open_risk', passed: true, value: 1200, limit: 2000, binding: null },
+    { code: 'position_cap', passed: false, value: 12_000, limit: 10_000, binding: null },
   ];
   it('lists failed first, keeping gate order otherwise', () => {
     expect(orderChecks(checks).map((c) => c.code)).toEqual(['spread_wide', 'position_cap', 'kill_switch', 'open_risk']);
@@ -25,7 +25,11 @@ describe('risk checks', () => {
   it('formats value against limit by kind', () => {
     expect(checkText(checks[0]!)).toBeNull();
     expect(checkText(checks[1]!)).toEqual({ value: '31.2 bps', limit: '25.0 bps' });
-    expect(checkText(checks[2]!)).toEqual({ value: '1.2%', limit: '2.0%' });
+    expect(checkText(checks[2]!)).toEqual({ value: '1,200', limit: '2,000' });
+    expect(checkText({ code: 'liquidity_cap', passed: true, value: 10, limit: 47_262, binding: null })).toEqual({
+      value: '10 sh',
+      limit: '47,262 sh',
+    });
     expect(checkText({ code: 'max_open_positions', passed: true, value: 3, limit: 8, binding: null })).toEqual({
       value: '3',
       limit: '8',
