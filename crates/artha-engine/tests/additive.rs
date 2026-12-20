@@ -11,6 +11,9 @@
 //! stream). It also restated the `DailyLossLimit` check as a positive loss against a positive limit
 //! (docs/09 §5): `value` and `limit` are the exact negatives of the earlier ones, so they are negated back
 //! before hashing (`-x + 0.0`, which also maps `-0.0` to the earlier `0.0`).
+//!
+//! WP-44 changed the exit of a timed-out shadow resolution to the bid of the close (docs/10 §6), so
+//! the `r` of `timeout` resolutions is dropped before hashing too; see `PINNED`.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod common;
@@ -20,8 +23,9 @@ use artha_engine::run_backtest_with;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// Removes object keys named `plan`, `shadow_reason` or `client_ref` whose value is `null` and every
-/// `pending_settlements` key, and restates `daily_loss_limit` checks in the earlier sign, at any depth.
+/// Removes object keys named `plan`, `shadow_reason` or `client_ref` whose value is `null`, every
+/// `pending_settlements` key and the `r` of timed-out resolutions, and restates `daily_loss_limit`
+/// checks in the earlier sign, at any depth.
 fn strip(v: &mut Value) {
     match v {
         Value::Object(m) => {
@@ -29,6 +33,11 @@ fn strip(v: &mut Value) {
                 !((k == "plan" || k == "shadow_reason" || k == "client_ref") && x.is_null())
                     && k != "pending_settlements"
             });
+            // WP-44: a timed-out shadow resolution now sells at the bid of the close instead of
+            // the close itself, so its `r` differs; nothing else in the stream does.
+            if m.get("outcome").and_then(Value::as_str) == Some("timeout") {
+                m.remove("r");
+            }
             if m.get("code").and_then(Value::as_str) == Some("daily_loss_limit") {
                 for key in ["value", "limit"] {
                     if let Some(x) = m.get(key).and_then(Value::as_f64) {
@@ -75,20 +84,25 @@ fn base(seed: u64) -> RunConfig {
 /// cherry-picked onto it, so that only shadow plans and burn-in differ. The Student-t table fix (no
 /// `sin_cos`, so debug and release builds agree) was applied on both sides; the digests are the same in
 /// debug and release.
+///
+/// WP-44 re-pinned them with the `r` of timed-out resolutions dropped (see `strip`): on `phase-1` at
+/// f876171, where the unstripped digests were the earlier pins (7 → 78170d08…, 11 → 4bea1ae6…,
+/// 23 → 4248092d…), the stripped digests are the values below, and the WP-44 code gives the same
+/// values, so its stream differs from the earlier one only in those `r` fields.
 const PINNED: [(u64, &str, u64); 3] = [
     (
         7,
-        "78170d08f37c75a8d5ce07e4d01a5ba94054878a62b509e032f573f139826900",
+        "4d5eb07ce90121b9453c885cb5d99c6204ceaafaf037ac43fe4cf71192e0fabb",
         6964,
     ),
     (
         11,
-        "4bea1ae6330242be33b57785257cccfd72611928b565e5c92f0157384bf65b93",
+        "7e5612295aa617b32fdd04f56e38ed2bd9a4d441c99f75cac7403e060f51e653",
         7094,
     ),
     (
         23,
-        "4248092dd16ebab911a60d505a60313ea1ff138a2c13784b88ed4f95b09a38e4",
+        "2537294e3f49a0d5afea631be7751ed1d13290c9c1cdf62b6e33a5b35c8c4bd0",
         7061,
     ),
 ];

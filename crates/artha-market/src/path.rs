@@ -101,7 +101,8 @@ pub fn simulate(seed: u64, sym: u32, day_key: u64, inp: &PathInputs<'_>, out: &m
     let drift_per_min = sk.drift_day / n_reg as f64;
     let nu_sigma = sk.nu * sk.sigma_day;
     let range = sk.day_type == PatternKind::Range;
-    let kappa = std::f64::consts::LN_2 / day_type::RANGE_HALF_LIFE_MIN;
+    // The Range pull is predictable reversion, so it is a directional term too (ADR 017).
+    let kappa = std::f64::consts::LN_2 / day_type::RANGE_HALF_LIFE_MIN * m.drift_scale;
     let (mut x, mut x_sum, mut x_n) = (0.0f64, 0.0f64, 0.0f64);
     let mut cur = Cursor::new(&sk.profile);
     let mut g2 = 1.0f64;

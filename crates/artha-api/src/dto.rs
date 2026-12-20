@@ -1,7 +1,9 @@
 //! Request and response bodies of docs/04 that are not core types. Core types are used as they are.
 
 use crate::items::{FillItem, OrderItem, PlanItem, TradeItem};
-use artha_core::config::{MarketConfig, Policy, ScreenerConfig, SiddhiConfig, StrategiesConfig};
+use artha_core::config::{
+    MarketConfig, MarketPreset, Policy, ScreenerConfig, SiddhiConfig, StrategiesConfig,
+};
 use artha_core::features::{DataQuality, FeatureSet};
 use artha_core::ids::RunId;
 use artha_core::inference::{InferenceResult, PatternKind, Prob};
@@ -120,6 +122,9 @@ pub struct ConfigDefaults {
     pub burn_in_sessions: u32,
     /// The server's preset (`artha serve --preset`), applied to a run that names none; `null` without.
     pub preset: Option<Preset>,
+    /// The server's market preset (`artha serve --market-preset`), applied to a run that names none;
+    /// `null` without (the market of `market.toml`).
+    pub market_preset: Option<MarketPreset>,
 }
 
 /// `POST /runs`. Omitted sections take the server's defaults; a given section is merged over them.
@@ -147,6 +152,11 @@ pub struct CreateRunBody {
     /// Preset applied over the defaults before the overrides (`exercise`; default: the server's).
     #[serde(default)]
     pub preset: Option<Preset>,
+    /// Market preset applied to the market section before its overrides: `standard`
+    /// (`drift_scale` 1), `hard` (0.35) or `null` (0: no directional term, labelled `null market: `;
+    /// ADR 017). Default: the server's.
+    #[serde(default)]
+    pub market_preset: Option<MarketPreset>,
     /// Market overrides (partial `MarketConfig`).
     #[serde(default)]
     #[schema(value_type = Option<Object>)]
@@ -485,6 +495,11 @@ pub struct CreateBacktestBody {
     /// Preset applied over the defaults before the overrides (`exercise`; default: the server's).
     #[serde(default)]
     pub preset: Option<Preset>,
+    /// Market preset applied to the market section before its overrides: `standard`
+    /// (`drift_scale` 1), `hard` (0.35) or `null` (0: no directional term, labelled `null market: `;
+    /// ADR 017). Default: the server's.
+    #[serde(default)]
+    pub market_preset: Option<MarketPreset>,
     /// Market overrides.
     #[serde(default)]
     #[schema(value_type = Option<Object>)]

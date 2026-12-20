@@ -393,7 +393,7 @@ Test modules and macro bodies are skipped.
 - enum `ClientFrame` — A frame from the client.
 - fn `handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response` — Upgrades `GET /ws`.
 
-## artha-core (`crates/artha-core`, 356 items)
+## artha-core (`crates/artha-core`, 366 items)
 
 ### `src/calendar.rs` — Trading calendar and clock: the `Calendar` and `Clock` traits and `UsEquityCalendar` (docs/03 §2, docs/02 §7).
 - struct `SessionBounds` — The four boundaries of a trading day as instants (early closes included).
@@ -418,6 +418,13 @@ Test modules and macro bodies are skipped.
 ### `src/config/market.rs` — Synthetic market configuration (docs/05 §9, §12).
 - const `MARKET_MODEL_VERSION: u32` — Version of the synthetic market's built-in tables; part of every run's config hash.
 - struct `MarketConfig` — Synthetic market configuration (`config/market.toml`).
+- const `HARD_DRIFT_SCALE: f64` — `drift_scale` of the `hard` market preset.
+- enum `MarketPreset` — A named market (ADR 017), usable wherever the `exercise` preset is: it sets
+- fn `MarketPreset::as_str(self) -> &'static str` — The wire name.
+- fn `MarketPreset::parse(s: &str) -> Result<Self, crate::CoreError>` — Parses a wire name.
+- fn `MarketPreset::drift_scale(self) -> f64` — The preset's `drift_scale` (1, 0.35 or 0).
+- fn `MarketPreset::apply(self, market: &mut MarketConfig)` — Applies the preset to the market section, and nothing else.
+- fn `market_label(drift_scale: f64, label: Option<String>) -> Option<String>` — The run label on a market with `drift_scale`: `null market: <label>` on the null market
 - struct `FutureSplice` — From `(day, minute)` on, every draw comes from `seed` (docs/05 §9).
 - enum `Script` — A fixed overlay on the stochastic market (docs/05 §9).
 
@@ -469,7 +476,9 @@ Test modules and macro bodies are skipped.
 ### `src/eval/mod.rs` — Evaluation types (docs/11 §6). Tuples of the specification are named structs here
 - const `SYNTHETIC_NOTICE: &str` — The sentence every synthetic-market result carries.
 - const `EXERCISE_NOTICE: &str` — The second sentence of every result of an `exercise` run (`strategies.min_edge_r < 0`).
+- const `NULL_MARKET_NOTICE: &str` — The sentence every result on the null market carries (`market.drift_scale == 0`, ADR 017).
 - fn `notice(exercise: bool) -> String` — The notice of a result: [`SYNTHETIC_NOTICE`], followed by [`EXERCISE_NOTICE`] for an exercise run.
+- fn `notice_for(exercise: bool, null_market: bool) -> String` — The notice of a result: [`SYNTHETIC_NOTICE`], then [`NULL_MARKET_NOTICE`] on the null market, then
 - struct `Interval` — A two-sided interval.
 - struct `GroupStats` — Trade statistics over a group of trades ("all", or one value of a grouping key).
 - fn `GroupStats::empty(key: impl Into<String>) -> Self` — A group with no trades.
@@ -710,6 +719,7 @@ Test modules and macro bodies are skipped.
 - const `HASH_EXCLUDED_KEYS: [&str` — Top-level keys excluded from [`RunConfig::compute_hash`].
 - fn `RunConfig::compute_hash(&self) -> Result<String, CoreError>` — Hex SHA-256 over canonical JSON (keys sorted, no whitespace) of every field except
 - fn `RunConfig::is_exercise(&self) -> bool` — True for a run that exercises the machinery rather than tests a strategy: its edge floor
+- fn `RunConfig::is_null_market(&self) -> bool` — True for a run on the null market (`market.drift_scale == 0`, ADR 017). Its results carry
 - fn `RunConfig::with_hash(mut self) -> Result<Self, CoreError>` — Sets `config_hash` to [`RunConfig::compute_hash`] and returns the config.
 - fn `canonical_json(v: &serde_json::Value) -> String` — Canonical JSON text: object keys sorted by byte order, no whitespace, numbers as serde_json prints them.
 - struct `RunInfo` — A stored run and its progress.
@@ -1108,9 +1118,9 @@ Test modules and macro bodies are skipped.
 - fn `ShadowTracker::untrack(&mut self, plan: PlanId) -> bool` — Stops following `plan` without a resolution (a superseded shadow plan). False if it was not followed.
 - fn `ShadowTracker::on_halt(&mut self, halt: &Halt)` — A halt starts or ends.
 - fn `ShadowTracker::on_minute(&mut self, ts: Ts, bars: &[(SymbolId, Bar)], quotes: &[(SymbolId, Quote)],…` — Advances by one minute close and appends the plans resolved at `ts`.
-- fn `ShadowTracker::on_session_close(&mut self, ts: Ts, out: &mut Vec<PlanResolution>)` — Session close: entered plans time out at their last close, the others are not entered.
+- fn `ShadowTracker::on_session_close(&mut self, ts: Ts, out: &mut Vec<PlanResolution>)` — Session close: entered plans time out, sold at the bid of their last close (see
 
-## artha-market (`crates/artha-market`, 188 items)
+## artha-market (`crates/artha-market`, 190 items)
 
 ### `src/day.rs` — One generated day for the active symbols: market level, factors, then each symbol independently
 - struct `DayContext<'a>` — Where and how one day is generated.
@@ -1175,6 +1185,7 @@ Test modules and macro bodies are skipped.
 - fn `Profile::knots(&self) -> &[(f64, f64)]` — The knots.
 - fn `Profile::to_vec(&self) -> Vec<(f64, f64)>` — The knots as an owned vector (truth labels).
 - fn `Profile::mirrored(mut self) -> Self` — The profile with `m` negated (TrendDown from TrendUp, PlungeRecover from SpikeFade).
+- fn `Profile::scaled(mut self, s: f64) -> Self` — The profile with `m` multiplied by `s` (the market's `drift_scale`; `s = 1` changes no bit).
 - fn `Profile::value(&self, tau: f64) -> f64` — `m(τ)` by linear interpolation; constant beyond the last knot.
 - fn `Profile::end(&self) -> f64` — `m(1)`, the expected open-to-close move in units of σ.
 - fn `draw(day_type: PatternKind, d: &mut Draw, upper_third: bool) -> Profile` — Draws the profile of a day type. `upper_third` draws amplitudes from the upper third of their
@@ -1196,6 +1207,7 @@ Test modules and macro bodies are skipped.
 - struct `MarketState` — State of the market level carried from one day to the next.
 - struct `MarketOverride` — Script overrides at the market level for one day.
 - struct `MarketDay` — Everything the market level fixes for one day.
+- fn `MarketDay::with_drift_scale(mut self, s: f64) -> Self` — The day with its directional terms multiplied by `s` (ADR 017): the factor drift per minute
 - struct `Chain` — Static inputs of the regime chain.
 - fn `Chain::new(speed: f64, initial: Option<RegimeState>) -> Self` — The chain for a `regime_speed` and optional initial regime.
 - fn `Chain::step(&self, prev: Option<RegimeState>, u: f64) -> RegimeState` — Next regime from `prev` with the uniform draw `u`.

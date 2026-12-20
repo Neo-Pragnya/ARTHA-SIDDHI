@@ -16,13 +16,28 @@ not about any real market. Nothing here is financial advice.";
 pub const EXERCISE_NOTICE: &str = "Exercise run: the edge floor is negative and sizing is fixed-fraction, so this run \
 tests the machinery (orders, fills, the ledger, settlement). Its results say nothing about any strategy.";
 
+/// The sentence every result on the null market carries (`market.drift_scale == 0`, ADR 017).
+pub const NULL_MARKET_NOTICE: &str = "Null market: every directional term of the generator is switched off, so no \
+rule has an edge here. Any edge reported on this market comes from look-ahead, optimistic fills or a counting error.";
+
 /// The notice of a result: [`SYNTHETIC_NOTICE`], followed by [`EXERCISE_NOTICE`] for an exercise run.
 pub fn notice(exercise: bool) -> String {
-    if exercise {
-        format!("{SYNTHETIC_NOTICE} {EXERCISE_NOTICE}")
-    } else {
-        SYNTHETIC_NOTICE.to_owned()
+    notice_for(exercise, false)
+}
+
+/// The notice of a result: [`SYNTHETIC_NOTICE`], then [`NULL_MARKET_NOTICE`] on the null market, then
+/// [`EXERCISE_NOTICE`] for an exercise run.
+pub fn notice_for(exercise: bool, null_market: bool) -> String {
+    let mut s = SYNTHETIC_NOTICE.to_owned();
+    if null_market {
+        s.push(' ');
+        s.push_str(NULL_MARKET_NOTICE);
     }
+    if exercise {
+        s.push(' ');
+        s.push_str(EXERCISE_NOTICE);
+    }
+    s
 }
 
 /// A two-sided interval.

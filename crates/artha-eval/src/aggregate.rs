@@ -55,6 +55,9 @@ pub struct BacktestMeta {
     pub seed: u64,
     /// The configurations exercise the machinery (`RunConfig::is_exercise`): the notice says so.
     pub exercise: bool,
+    /// The configurations run on the null market (`RunConfig::is_null_market`, ADR 017): the
+    /// notice carries `NULL_MARKET_NOTICE`.
+    pub null_market: bool,
 }
 
 /// Median and 5th–95th percentile; zeros when no seed has a value.
@@ -167,7 +170,7 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
         truth: truth.report(),
         trials: meta.other_trial_sharpes.len() as u32 + 1,
         dsr,
-        notice: artha_core::eval::notice(meta.exercise),
+        notice: artha_core::eval::notice_for(meta.exercise, meta.null_market),
         equity_band,
         pooled,
         seeds: seeds.into_iter().map(|s| s.result).collect(),

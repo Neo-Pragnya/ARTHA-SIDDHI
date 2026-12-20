@@ -186,6 +186,12 @@ impl RunConfig {
         self.strategies.min_edge_r < 0.0
     }
 
+    /// True for a run on the null market (`market.drift_scale == 0`, ADR 017). Its results carry
+    /// [`crate::eval::NULL_MARKET_NOTICE`].
+    pub fn is_null_market(&self) -> bool {
+        self.market.drift_scale == 0.0
+    }
+
     /// Sets `config_hash` to [`RunConfig::compute_hash`] and returns the config.
     pub fn with_hash(mut self) -> Result<Self, CoreError> {
         self.config_hash = self.compute_hash()?;
@@ -285,6 +291,19 @@ mod tests {
         assert_eq!(serde_json::to_string(&Preset::Exercise).unwrap(), "\"exercise\"");
         assert!(crate::eval::notice(true).ends_with(crate::eval::EXERCISE_NOTICE));
         assert_eq!(crate::eval::notice(false), crate::eval::SYNTHETIC_NOTICE);
+        let both = crate::eval::notice_for(true, true);
+        assert!(both.starts_with(crate::eval::SYNTHETIC_NOTICE));
+        assert!(both.contains(crate::eval::NULL_MARKET_NOTICE));
+        assert!(both.ends_with(crate::eval::EXERCISE_NOTICE));
+        let mut c = crate::samples::run_config();
+        assert!(!c.is_null_market());
+        crate::config::MarketPreset::Null.apply(&mut c.market);
+        assert!(c.is_null_market());
+        assert_eq!(
+            crate::config::market_label(0.0, Some("x".into())).as_deref(),
+            Some("null market: x")
+        );
+        assert_eq!(crate::config::market_label(0.35, None), None);
     }
 
     #[test]

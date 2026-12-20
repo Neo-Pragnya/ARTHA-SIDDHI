@@ -93,6 +93,9 @@ fn check(cfg: &MarketConfig) -> Result<(), CoreError> {
             cfg.regime_speed
         ));
     }
+    if !(0.0..=2.0).contains(&cfg.drift_scale) {
+        return bad(format!("market.drift_scale {} outside [0, 2]", cfg.drift_scale));
+    }
     if !(0.0..=1.0).contains(&cfg.catalyst_rate) {
         return bad(format!(
             "market.catalyst_rate {} outside [0, 1]",
@@ -199,7 +202,8 @@ impl SyntheticMarket {
         }
         let states = params.iter().map(SymbolState::initial).collect();
         let chain = Chain::new(cfg.regime_speed, cfg.initial_regime);
-        let gen_ = Generator::new(params, scripts, chain, seed, cfg.catalyst_rate, cfg.halts);
+        let mut gen_ = Generator::new(params, scripts, chain, seed, cfg.catalyst_rate, cfg.halts);
+        gen_.drift_scale = cfg.drift_scale;
         Ok(Self {
             cfg: cfg.clone(),
             seed,

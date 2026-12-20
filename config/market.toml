@@ -12,3 +12,6 @@ regime_speed = 1.0
 catalyst_rate = 0.015
 halts = true
 scripts = []
+# Multiplier on every directional term of the generator, 0–2 (ADR 017): 1 = standard, 0.35 = the
+# `hard` preset, 0 = the null market (no rule should find an edge there).
+drift_scale = 1.0

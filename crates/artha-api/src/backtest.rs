@@ -92,6 +92,7 @@ pub fn run_report(
         other_trial_sharpes,
         seed: first_seed,
         exercise: plan.configs.iter().any(RunConfig::is_exercise),
+        null_market: plan.configs.iter().any(RunConfig::is_null_market),
     };
     let report = aggregate(seeds, &meta);
     let stored = report.clone();

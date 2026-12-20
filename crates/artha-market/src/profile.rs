@@ -49,6 +49,15 @@ impl Profile {
         self
     }
 
+    /// The profile with `m` multiplied by `s` (the market's `drift_scale`; `s = 1` changes no bit).
+    #[must_use]
+    pub fn scaled(mut self, s: f64) -> Self {
+        for k in &mut self.knots[..self.len] {
+            k.1 *= s;
+        }
+        self
+    }
+
     /// `m(τ)` by linear interpolation; constant beyond the last knot.
     pub fn value(&self, tau: f64) -> f64 {
         let k = self.knots();
