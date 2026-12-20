@@ -62,10 +62,10 @@ make market-stats # statistical targets of 05 §11 and the null market's generat
 make null-market  # the null-market checks of §5 rule 9 (slow, release; not part of make check or make gate)
 make cases        # the case library (11 §10): every case passes its expectations and stored hash, the catalogue is complete, the example pages are current (make case-docs-check)
 make case-docs    # regenerate the example pages (docs/examples, docs/assets/cases) from real case runs
-make gate         # all of the above except bench
+make gate         # check, cases, web-check, contracts, determinism, e2e, docs-site, in that order (not bench, market-stats, null-market or case-docs); prints one line per target with its time; GATE_LOG_DIR=<dir> keeps each target's output
 ```
 
-CI (GitHub Actions): `rust` (fmt, clippy, tests, contracts, determinism), `web` (check, build), `e2e` (Chromium), `docs-site` (build, links, Pages deploy on `main`).
+`make gate` runs every target even after one fails and exits 1 if any failed. CI (GitHub Actions, `.github/workflows/`) runs less than the gate: `ci.yml` has a `rust` job (fmt, clippy, tests, code map current) and a `web` job (`npm run check`, `npm run build`); `docs-site.yml` builds the site, checks links and anchors and deploys to Pages on `main`. Contracts, determinism, the case library and the Playwright suites run only through `make gate` locally; Phase 1 has no CI job for them.
 
 ## 5. Rules that prevent self-deception
 

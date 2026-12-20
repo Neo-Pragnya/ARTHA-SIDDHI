@@ -81,13 +81,14 @@ run: ## Build the console and start the server on 127.0.0.1:8787 (WP-31)
 	else echo "make run: no web/ yet; the server answers / with a console-not-built page"; fi
 	@$(ENV) cargo run --release -p artha -- serve
 
-gate: ## Every check that exists today (all of the above except bench); unavailable ones are listed
+gate: ## Every check that exists today (all of the above except bench); unavailable ones are listed; GATE_LOG_DIR=dir keeps each target's output
 	@set -u; failed=0; skipped=""; \
 	for t in check cases web-check contracts determinism e2e docs-site; do \
-	  out=$$($(MAKE) --no-print-directory $$t 2>&1); rc=$$?; \
+	  t0=$$SECONDS; out=$$($(MAKE) --no-print-directory $$t 2>&1); rc=$$?; dt=$$((SECONDS - t0)); \
+	  if [ -n "$${GATE_LOG_DIR:-}" ]; then mkdir -p "$$GATE_LOG_DIR" && printf '%s\n' "$$out" > "$$GATE_LOG_DIR/$$t.txt"; fi; \
 	  if [ $$rc -eq 2 ] && grep -q "not available until" <<<"$$out"; then skipped="$$skipped $$t"; \
-	  elif [ $$rc -ne 0 ]; then echo "$$out" | tail -40; echo "gate: $$t FAILED"; failed=1; \
-	  else echo "gate: $$t ok"; fi; \
+	  elif [ $$rc -ne 0 ]; then echo "$$out" | tail -40; echo "gate: $$t FAILED ($${dt} s)"; failed=1; \
+	  else echo "gate: $$t ok ($${dt} s)"; fi; \
 	done; \
 	[ -n "$$skipped" ] && echo "gate: not yet available:$$skipped"; \
 	exit $$failed
