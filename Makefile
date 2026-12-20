@@ -36,9 +36,8 @@ bench: ## criterion benchmarks against the stored baselines (WP-31)
 e2e: ## Build the console, start the binary at a fixed seed, run Playwright (WP-31/WP-40)
 	@echo "make e2e: not available until WP-31 (artha serve) and WP-40 (console on the real API)"; exit 2
 
-docs-site: ## Build website/ and check links (WP-41)
-	@if [ -f website/package.json ]; then cd website && npm ci && npm run build; \
-	else echo "make docs-site: not available until WP-41 adds website/"; exit 2; fi
+docs-site: ## Build website/ (astro check + build) and check its links and anchors (WP-41)
+	@cd website && { [ -d node_modules ] || npm ci; } && SITE_BASE=$(DOCS_BASE) npm run build && $(PYTHON) scripts/check_site.py dist --base $(DOCS_BASE)
 
 market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10 (release build, WP-11)
 	@$(ENV) cargo test --release -p artha-market --test stats -- --ignored --nocapture
@@ -59,3 +58,9 @@ gate: ## Every check that exists today (all of the above except bench); unavaila
 	done; \
 	[ -n "$$skipped" ] && echo "gate: not yet available:$$skipped"; \
 	exit $$failed
+
+# Documentation site (WP-41). docs-site is defined above, next to the other checks.
+DOCS_BASE ?= /ARTHA-SIDDHI/
+.PHONY: docs-serve
+docs-serve: ## Serve the documentation site with live reload on http://127.0.0.1:4321/ (WP-41)
+	@cd website && { [ -d node_modules ] || npm ci; } && npx astro dev --host 127.0.0.1 --port 4321

@@ -1,0 +1,153 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "../components/Layout.astro";
+import { DOC_NAV, DOC_TITLES, FEATURES, PIPELINE, STATS, STATS_NOTE, docHref, site } from "../lib/site";
+
+const base = import.meta.env.BASE_URL;
+const docs = await getCollection("docs");
+const byId = new Map(docs.map((d) => [d.id, d]));
+const titleOf = (id: string) =>
+  byId.get(id)?.data.title ?? DOC_TITLES[id] ?? (id.split("/").at(-1) ?? id).replace(/[-_]/g, " ");
+const href = (h: string) => (/^https?:/.test(h) ? h : `${base}${h.replace(/^\//, "")}`);
+const pages = (items: string[]) => items.filter((id) => byId.has(id)).length;
+---
+
+<Layout title={site.name}>
+  <section class="hero as-hero">
+    <div class="hero-content">
+      <p class="eyebrow" data-reveal>{site.eyebrow}</p>
+      <h1 data-reveal style="--d: .05s">
+        <span class="h1-lead">{site.headline}</span>
+        {site.highlight && <span class="hl">{site.highlight}</span>}
+      </h1>
+      <p class="lede" data-reveal style="--d: .1s">{site.lede}</p>
+      <div class="hero-actions" data-reveal style="--d: .15s">
+        {site.ctas.map((c, i) => <a class:list={["btn", { ghost: i > 0 }]} href={href(c.href)}>{c.label}</a>)}
+      </div>
+      {site.install && <div class="install-line" data-reveal style="--d: .2s"><span>$ {site.install}</span></div>}
+    </div>
+
+    <figure class="instrument">
+      <svg viewBox="0 0 420 280" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="band" x1="0" x2="1">
+            <stop offset="0" stop-color="var(--accent)" stop-opacity=".34" />
+            <stop offset="1" stop-color="var(--accent)" stop-opacity=".05" />
+          </linearGradient>
+        </defs>
+        <g class="grid">
+          {[40, 80, 120, 160, 200, 240].map((y) => <line x1="16" x2="404" y1={y} y2={y} />)}
+          {[70, 130, 190, 250, 310, 370].map((x) => <line y1="20" y2="256" x1={x} x2={x} />)}
+        </g>
+        <line class="now" x1="232" x2="232" y1="20" y2="256" />
+        <path class="band" d="M232 150 L404 66 L404 236 Z" fill="url(#band)" />
+        <path class="band-q" d="M232 150 L404 104 M232 150 L404 198" />
+        <line class="target" x1="232" x2="404" y1="96" y2="96" />
+        <line class="stop" x1="232" x2="404" y1="184" y2="184" />
+        <path
+          class="price"
+          d="M16 214 L34 206 L52 211 L70 196 L88 200 L106 184 L124 190 L142 176 L160 181 L178 166 L196 170 L214 158 L232 150"
+        />
+        <circle class="entry" cx="232" cy="150" r="4.5" />
+        <g class="labels">
+          <text x="398" y="88" text-anchor="end">target +2R</text>
+          <text x="398" y="202" text-anchor="end">stop −1R</text>
+          <text x="238" y="34">now</text>
+          <text x="22" y="34">completed bars only</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="chip">P(target) 0.42 ±0.07 · shrunk n=64</span>
+        <span class="chip">gate 27 / 27 checks</span>
+        <small>An illustration of how a plan is shown, not a result.</small>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="notice" data-reveal aria-label="What this project is">
+    <p>
+      <strong>What this is.</strong> A research and paper-trading platform. Phase 1 runs entirely on a synthetic market
+      generated from a seed on your machine: no real market data, no broker connection, no live trading.
+    </p>
+    <p>
+      <strong>What it is not.</strong> Investment advice, or evidence about profit. A result measured on synthetic data
+      says nothing about any real market.
+    </p>
+  </section>
+
+  {
+    STATS.length > 0 && (
+      <>
+        <div class="stats">
+          {STATS.map((s, i) => (
+            <div class={`card stat t-${s.tint}`} data-reveal style={`--d:${i * 0.04}s`}>
+              <strong data-countup>{s.value}</strong>
+              <span>{s.label}</span>
+            </div>
+          ))}
+        </div>
+        <p class="hint stats-note">{STATS_NOTE}</p>
+      </>
+    )
+  }
+
+  <h2 data-reveal>The pipeline</h2>
+  <p class="muted section-lede">
+    Every minute close runs these stages in the same order, inside one deterministic kernel. Each links to its
+    specification page.
+  </p>
+  <ol class="pipeline">
+    {
+      PIPELINE.map((p, i) => (
+        <li data-reveal style={`--d:${Math.min(i * 0.03, 0.24)}s`}>
+          <a href={href(p.href)}>
+            <span class="step">{String(i + 1).padStart(2, "0")}</span>
+            <strong>{p.stage}</strong>
+            <small>{p.text}</small>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+
+  <h2 data-reveal>Principles</h2>
+  <div class="grid-cards">
+    {
+      FEATURES.map((f, i) => (
+        <a class={`card feature t-${f.tint}`} href={href(f.href)} data-reveal style={`--d:${Math.min(i * 0.04, 0.24)}s`}>
+          <strong>{f.title}</strong>
+          <p>{f.text}</p>
+        </a>
+      ))
+    }
+  </div>
+
+  <h2 data-reveal>Browse the documentation</h2>
+  <div class="grid-cards">
+    {
+      DOC_NAV.filter((s) => pages(s.items) > 0).map((section) => (
+        <section class={`card doc-card t-${section.tint}`} data-reveal>
+          <p class="sidebar-heading">
+            {section.section}
+            <span class="count">{pages(section.items)}</span>
+          </p>
+          <ul>
+            {section.items
+              .filter((id) => byId.has(id))
+              .slice(0, 8)
+              .map((id) => (
+                <li>
+                  <a href={docHref(base, id)}>{titleOf(id)}</a>
+                </li>
+              ))}
+            {pages(section.items) > 8 && (
+              <li class="more">
+                <a href={docHref(base, section.items[0]!)}>and {pages(section.items) - 8} more →</a>
+              </li>
+            )}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</Layout>

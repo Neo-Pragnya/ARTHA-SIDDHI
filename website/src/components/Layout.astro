@@ -1,0 +1,109 @@
+---
+import "../styles/global.css";
+import "../styles/artha.css";
+import Mark from "./Mark.astro";
+import { NAV, site } from "../lib/site";
+
+interface Props {
+  title: string;
+  description?: string;
+  wide?: boolean;
+}
+
+const { title, description = site.description, wide = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const path = Astro.url.pathname;
+const href = (h: string) => (/^https?:/.test(h) ? h : `${base}${h.replace(/^\//, "")}`);
+const current = NAV.filter((n) => n.match && path.startsWith(href(n.match)))
+  .sort((a, b) => (b.match?.length ?? 0) - (a.match?.length ?? 0))
+  .at(0);
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <title>{title === site.name ? `${site.name} — ${site.tagline}` : `${title} · ${site.name}`}</title>
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link rel="stylesheet" href={`${base}motion-kit/motion-kit.css`} />
+    <link rel="stylesheet" href={`${base}diagram-fx/diagram-fx.css`} />
+    <script is:inline>
+      // Dark by default, like the console; the toggle stores "light" or "dark".
+      (() => {
+        let theme = "dark";
+        try {
+          if (localStorage.getItem("site-theme") === "light") theme = "light";
+        } catch {}
+        document.documentElement.dataset.theme = theme;
+        if (new URLSearchParams(location.search).get("motion") === "static")
+          document.documentElement.classList.add("motion-static");
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href={base} aria-label={`${site.name} home`}>
+        <Mark class="brand-mark" />
+        <span class="brand-text">{site.name}<small>{site.tagline}</small></span>
+      </a>
+      <nav class="top-nav" aria-label="Main">
+        {
+          NAV.map((n) => (
+            <a href={href(n.href)} aria-current={n === current ? "page" : undefined}>
+              {n.label}
+            </a>
+          ))
+        }
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between dark and light theme">◐</button>
+      </nav>
+    </header>
+    <div class="synthetic-strip" role="note">
+      <span class="badge">SYNTHETIC</span> Phase 1 runs on a generated market. Research and paper trading only; not
+      investment advice.
+    </div>
+    <main id="main" class:list={{ wide }}>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <span>{site.footer}</span>
+      <span class="footer-links">
+        {site.footerLinks.map((l) => <a href={href(l.href)}>{l.label}</a>)}
+      </span>
+    </footer>
+    <script is:inline src={`${base}motion-kit/motion-kit.js`} defer></script>
+    <script is:inline src={`${base}diagram-fx/diagram-fx.js`} defer></script>
+    <script>
+      document.getElementById("theme-toggle")?.addEventListener("click", () => {
+        const root = document.documentElement;
+        const next = root.dataset.theme === "light" ? "dark" : "light";
+        root.dataset.theme = next;
+        try {
+          localStorage.setItem("site-theme", next);
+        } catch {}
+      });
+      for (const pre of document.querySelectorAll<HTMLPreElement>("pre")) {
+        if (pre.matches(".mermaid-src") || pre.closest(".mermaid-diagram")) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "copy";
+        btn.textContent = "Copy";
+        btn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(pre.innerText.replace(/\n?Cop(y|ied)$/, ""));
+            btn.textContent = "Copied";
+          } catch {
+            btn.textContent = "Select & copy";
+          }
+          setTimeout(() => (btn.textContent = "Copy"), 1500);
+        });
+        pre.classList.add("has-copy");
+        pre.append(btn);
+      }
+    </script>
+  </body>
+</html>

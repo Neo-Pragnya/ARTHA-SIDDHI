@@ -1,0 +1,22 @@
+---
+// The ARTHA SIDDHI mark: a path that meets an uncertainty band inside a framed instrument face.
+interface Props {
+  class?: string;
+}
+const { class: cls = "" } = Astro.props;
+---
+
+<svg class={cls} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+  <rect x="1.5" y="1.5" width="29" height="29" rx="6" fill="none" stroke="currentColor" stroke-opacity=".35" />
+  <path d="M17 16 L27 9 L27 23 Z" fill="var(--accent)" fill-opacity=".22" />
+  <path d="M17 16 L27 12.5 M17 16 L27 19.5" stroke="var(--accent)" stroke-opacity=".55" stroke-width="1" fill="none" />
+  <path
+    d="M5 22 L9 18.5 L12 20 L17 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="17" cy="16" r="2" fill="var(--accent)" />
+</svg>
