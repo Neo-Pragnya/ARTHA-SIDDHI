@@ -656,6 +656,11 @@ async fn every_endpoint_validates_against_the_schema() {
 
     // Settable keys, paging with offset and total, a sweep with keep_events and set, a comparison.
     let keys = s.get_ok("/api/v1/config/keys", "/api/v1/config/keys").await;
+    // Every list carries meta.total; the keys come in one answer, so it equals their count.
+    assert_eq!(
+        keys["meta"]["total"].as_u64(),
+        Some(keys["data"].as_array().unwrap().len() as u64)
+    );
     let keys = keys["data"].as_array().unwrap();
     assert!(keys.iter().any(|k| k["key"] == json!("policy.risk_per_trade")));
     assert!(

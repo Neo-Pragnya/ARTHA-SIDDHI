@@ -177,7 +177,7 @@
         "tags": [
           "backtests"
         ],
-        "summary": "The summary of a sweep (409 while a point is still queued or running).",
+        "summary": "The summary of a sweep once every point is done (404 before: its reports are listed by\n`GET /backtests` while they run).",
         "operationId": "get_sweep",
         "parameters": [
           {

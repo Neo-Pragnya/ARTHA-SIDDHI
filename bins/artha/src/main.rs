@@ -1,4 +1,4 @@
-//! `artha` — command-line entry of ARTHA SIDDHI: serve, backtest, gen, report, openapi.
+//! `artha` — command-line entry of ARTHA SIDDHI: serve, backtest, compare, reproduce, gen, report, case, openapi.
 //!
 //! Every result is on a synthetic market. There is no live trading and no outbound network call.
 

@@ -147,7 +147,8 @@ pub async fn compare(
     Ok(ok(c, Meta::system()))
 }
 
-/// The summary of a sweep (409 while a point is still queued or running).
+/// The summary of a sweep once every point is done (404 before: its reports are listed by
+/// `GET /backtests` while they run).
 #[utoipa::path(get, path = "/api/v1/backtests/sweeps/{sweep_id}", tag = "backtests",
     params(("sweep_id" = String, Path, description = "Sweep id")),
     responses((status = 200, description = "Sweep", body = Envelope<SweepSummary>), (status = "default", description = "Error", body = ErrorBody)))]

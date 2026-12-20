@@ -149,14 +149,16 @@ pub async fn config_keys(State(state): State<AppState>) -> crate::error::ApiResu
     )?;
     let keys = crate::methods::settable_keys(&cfg);
     let root = serde_json::to_value(&cfg).map_err(|e| crate::error::ApiError::internal(e.to_string()))?;
-    let items = keys
+    let items: Vec<ConfigKey> = keys
         .into_iter()
         .map(|k| {
             let value = crate::methods::default_of(&root, &k);
             ConfigKey { key: k, value }
         })
         .collect();
-    Ok(ok(items, Meta::system()))
+    // The whole list in one answer; `meta.total` says so, as on every other list (04 §1).
+    let total = items.len() as u64;
+    Ok(ok(items, Meta::system().total(total)))
 }
 
 /// One settable key.

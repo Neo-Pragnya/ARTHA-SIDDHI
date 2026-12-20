@@ -140,9 +140,12 @@ pub fn run(loaded: &Loaded, data_dir: &Path, cases: &Path, cmd: CaseCmd) -> Resu
             let t0 = std::time::Instant::now();
             let ex = runner::execute(&defaults, &entry.case).map_err(|e| anyhow!("{}", e.message))?;
             if let Some(kind) = dump {
+                let mut out = std::io::stdout().lock();
                 if let (Some(Value::Array(rows)), "unit") = (&ex.worked, kind.as_str()) {
                     for r in rows {
-                        println!("{}", serde_json::to_string(r)?);
+                        if !emit(&mut out, &serde_json::to_string(r)?)? {
+                            break;
+                        }
                     }
                     return Ok(ExitCode::SUCCESS);
                 }
@@ -154,8 +157,10 @@ pub fn run(loaded: &Loaded, data_dir: &Path, cases: &Path, cmd: CaseCmd) -> Resu
                     .rows(&kind)
                     .ok_or_else(|| anyhow!("unknown row kind {kind}"))?;
                 for r in rows {
-                    if symbol.is_none_or(|s| lookup(&r, "symbol").and_then(Value::as_u64) == Some(s)) {
-                        println!("{}", serde_json::to_string(&r)?);
+                    if symbol.is_none_or(|s| lookup(&r, "symbol").and_then(Value::as_u64) == Some(s))
+                        && !emit(&mut out, &serde_json::to_string(&r)?)?
+                    {
+                        break;
                     }
                 }
                 return Ok(ExitCode::SUCCESS);
@@ -514,4 +519,14 @@ fn doc_cmd(defaults: &artha_api::RunDefaults, cases: &Path, root: &Path, check: 
         });
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Writes one `--dump` line to stdout. `Ok(false)` when the reader has closed the pipe
+/// (`artha case run … --dump fill | head -1`): the caller stops quietly, where `println!` panics.
+fn emit(out: &mut impl std::io::Write, line: &str) -> Result<bool> {
+    match writeln!(out, "{line}").and_then(|()| out.flush()) {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(false),
+        Err(e) => Err(e.into()),
+    }
 }

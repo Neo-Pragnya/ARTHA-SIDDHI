@@ -2388,6 +2388,6 @@ Test modules and macro bodies are skipped.
 ### `src/logging.rs` — Structured logging (docs/02 §12): human-readable lines on standard error, and JSON lines in
 - fn `init(cfg: &LogConfig, data_dir: &Path) -> Result<()>` — Installs the global subscriber. `RUST_LOG` overrides `log.level`.
 
-### `src/main.rs` — `artha` — command-line entry of ARTHA SIDDHI: serve, backtest, gen, report, openapi.
+### `src/main.rs` — `artha` — command-line entry of ARTHA SIDDHI: serve, backtest, compare, reproduce, gen, report, case, openapi.
 - struct `Cli` — ARTHA SIDDHI: research and paper trading on a synthetic market. No live trading.
 - enum `Cmd` — Subcommands.

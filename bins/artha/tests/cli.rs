@@ -192,3 +192,29 @@ fn committed_openapi_document_is_current() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// `artha case run … --dump` stops quietly when its reader closes the pipe (`… | head -1`), where it
+/// used to panic with "failed printing to stdout: Broken pipe" (finding 164).
+#[test]
+fn case_dump_exits_cleanly_when_the_reader_closes_the_pipe() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut child = artha(dir.path())
+        .arg("--cases")
+        .arg(repo().join("cases"))
+        .args(["case", "run", "abstain.halted", "--dump", "bar"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut first = String::new();
+    {
+        let mut out = BufReader::new(child.stdout.take().unwrap());
+        out.read_line(&mut first).unwrap();
+    } // the reader is dropped here: the pipe closes with hundreds of rows still to write
+    let status = child.wait().unwrap();
+    let mut err = String::new();
+    child.stderr.take().unwrap().read_to_string(&mut err).unwrap();
+    assert!(first.starts_with('{'), "first row is JSON: {first}");
+    assert!(!err.contains("panicked"), "no panic on a closed pipe: {err}");
+    assert!(status.success(), "exit status {status:?}, stderr {err}");
+}

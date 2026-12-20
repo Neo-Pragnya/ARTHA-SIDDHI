@@ -45,7 +45,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The summary of a sweep (409 while a point is still queued or running). */
+        /**
+         * The summary of a sweep once every point is done (404 before: its reports are listed by
+         *     `GET /backtests` while they run).
+         */
         get: operations["get_sweep"];
         put?: never;
         post?: never;

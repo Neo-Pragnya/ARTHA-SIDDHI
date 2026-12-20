@@ -1,6 +1,6 @@
 [package]
 name = "artha"
-description = "Command-line entry of ARTHA SIDDHI: serve, backtest, gen, report, openapi."
+description = "Command-line entry of ARTHA SIDDHI: serve, backtest, compare, reproduce, gen, report, case, openapi."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
