@@ -132,6 +132,9 @@ pub struct CreateRunBody {
     /// First trading day (default 2025-01-02, or the next trading day after it).
     #[serde(default)]
     pub start_day: Option<TradingDay>,
+    /// Burn-in sessions stepped before `start_day` to fit the calibration maps (default 5; 0 = none).
+    #[serde(default)]
+    pub burn_in_sessions: Option<u32>,
     /// Market overrides (partial `MarketConfig`).
     #[serde(default)]
     #[schema(value_type = Option<Object>)]
@@ -452,6 +455,9 @@ pub struct CreateBacktestBody {
     /// First trading day.
     #[serde(default)]
     pub start_day: Option<TradingDay>,
+    /// Burn-in sessions per seed (default 5; 0 = none).
+    #[serde(default)]
+    pub burn_in_sessions: Option<u32>,
     /// Market overrides.
     #[serde(default)]
     #[schema(value_type = Option<Object>)]

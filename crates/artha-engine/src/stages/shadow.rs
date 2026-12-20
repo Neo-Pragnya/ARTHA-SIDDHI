@@ -133,6 +133,9 @@ impl Kernel {
             let mut plan = c.draft.into_plan(id, c.outcome);
             plan.status = PlanStatus::Shadow;
             plan.shadow_reason = Some(c.reason);
+            if c.reason == AbstainCode::BurnIn {
+                self.burn_in.plans += 1;
+            }
             self.emit.push(out, ts, OutputBody::PlanProposed(plan.clone()));
             if self.book.shadow.track(&plan, ts)
                 && let Some(d) = self.clock.day

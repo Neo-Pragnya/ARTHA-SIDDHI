@@ -87,10 +87,14 @@ pub struct RunConfig {
     pub siddhi: SiddhiConfig,
     /// Screener configuration (docs/06 §6).
     pub screener: ScreenerConfig,
-    /// First trading day after warm-up.
+    /// First reported trading day (after warm-up and burn-in).
     pub start_day: TradingDay,
-    /// Trading sessions to run after warm-up.
+    /// Reported trading sessions, from `start_day`.
     pub sessions: u32,
+    /// Burn-in sessions stepped before `start_day` to fit the calibration maps (docs/11 §8);
+    /// they trade nothing and are not reported. 0 turns burn-in off.
+    #[serde(default = "default_burn_in")]
+    pub burn_in_sessions: u32,
     /// Opening deposit.
     pub starting_cash: Money,
     /// Hex SHA-256 of the canonical JSON of everything except `id`, `label` and `config_hash`
@@ -98,6 +102,13 @@ pub struct RunConfig {
     pub config_hash: String,
     /// Optional label.
     pub label: Option<String>,
+}
+
+/// Default number of burn-in sessions.
+pub const DEFAULT_BURN_IN_SESSIONS: u32 = 5;
+
+fn default_burn_in() -> u32 {
+    DEFAULT_BURN_IN_SESSIONS
 }
 
 /// Top-level keys excluded from [`RunConfig::compute_hash`].
@@ -184,6 +195,9 @@ pub struct RunInfo {
     pub sessions_done: u32,
     /// Last output event sequence number.
     pub last_seq: u64,
+    /// What the burn-in sessions produced, once the first reported step has run (docs/11 §8).
+    #[serde(default)]
+    pub burn_in: Option<crate::events::BurnInSummary>,
 }
 
 #[cfg(test)]

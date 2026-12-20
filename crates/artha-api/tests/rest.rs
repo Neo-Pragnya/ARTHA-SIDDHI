@@ -595,7 +595,7 @@ async fn every_endpoint_validates_against_the_schema() {
     .await;
 
     // A headless run and a backtest on the worker pool.
-    let body = json!({ "mode": "backtest", "seed": 3, "sessions": 1, "market": { "universe_size": 6 } });
+    let body = json!({ "mode": "backtest", "seed": 3, "sessions": 1, "burn_in_sessions": 2, "market": { "universe_size": 6 } });
     let v = s
         .check(
             POST,
@@ -606,10 +606,14 @@ async fn every_endpoint_validates_against_the_schema() {
         )
         .await;
     let bt_run = v["data"]["config"]["id"].as_str().unwrap().to_owned();
-    s.wait_for(&format!("/api/v1/runs/{bt_run}"), 600, |i| {
-        i["status"] == json!("completed")
-    })
-    .await;
+    let done = s
+        .wait_for(&format!("/api/v1/runs/{bt_run}"), 600, |i| {
+            i["status"] == json!("completed")
+        })
+        .await;
+    assert_eq!(done["config"]["burn_in_sessions"], json!(2));
+    assert_eq!(done["burn_in"]["sessions"], json!(2), "{done}");
+    assert_eq!(done["sessions_done"], json!(1));
     let body = json!({ "seeds": { "from": 1, "count": 2 }, "sessions": 1, "label": "api-test", "market": { "universe_size": 6 } });
     let v = s
         .check(

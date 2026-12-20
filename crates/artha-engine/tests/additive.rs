@@ -49,7 +49,7 @@ fn pinned_hash(cfg: &RunConfig) -> (String, u64) {
 fn base(seed: u64) -> RunConfig {
     let mut cfg = common::forced_trend_config(seed, 30, 3);
     cfg.strategies.shadow_enabled = false;
-    // WP-32 part 2: cfg.burn_in_sessions = 0;
+    cfg.burn_in_sessions = 0;
     cfg.with_hash().expect("hash")
 }
 

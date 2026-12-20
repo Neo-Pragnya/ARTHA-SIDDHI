@@ -295,7 +295,7 @@ fn composite_page<T>(
 }
 
 /// Columns of `runs` read into [`RunInfo`].
-const RUN_COLS: &str = "status, label, config_json, created_wall, clock_ms, sessions_done, last_seq";
+const RUN_COLS: &str = "status, label, config_json, created_wall, clock_ms, sessions_done, last_seq, burn_in";
 
 /// A `runs` row before decoding.
 struct RawRun {
@@ -306,6 +306,7 @@ struct RawRun {
     clock_ms: Option<i64>,
     sessions_done: i64,
     last_seq: i64,
+    burn_in: Option<String>,
 }
 
 /// Reads [`RUN_COLS`] from a row.
@@ -318,6 +319,7 @@ fn raw_run(r: &Row<'_>) -> rusqlite::Result<RawRun> {
         clock_ms: r.get(4)?,
         sessions_done: r.get(5)?,
         last_seq: r.get(6)?,
+        burn_in: r.get(7)?,
     })
 }
 
@@ -333,6 +335,7 @@ impl RawRun {
             clock: self.clock_ms.map(Ts),
             sessions_done: uint32(self.sessions_done)?,
             last_seq: uint(self.last_seq)?,
+            burn_in: self.burn_in.as_deref().map(from_json).transpose()?,
         })
     }
 }

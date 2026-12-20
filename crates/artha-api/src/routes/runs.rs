@@ -74,6 +74,7 @@ pub async fn create_run(
         strategies: body.strategies.clone(),
         siddhi: body.siddhi.clone(),
         screener: body.screener.clone(),
+        burn_in_sessions: body.burn_in_sessions,
     };
     let cfg = state.0.defaults.config(
         state.next_run_id(),

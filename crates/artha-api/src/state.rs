@@ -13,7 +13,7 @@ use artha_core::config::{MarketConfig, Policy, ScreenerConfig, SiddhiConfig, Str
 use artha_core::eval::TruthReport;
 use artha_core::ids::RunId;
 use artha_core::money::Money;
-use artha_core::run::{Environment, RunConfig, RunInfo, RunMode, RunStatus};
+use artha_core::run::{DEFAULT_BURN_IN_SESSIONS, Environment, RunConfig, RunInfo, RunMode, RunStatus};
 use artha_core::time::TradingDay;
 use artha_store::{Page, RunFilter};
 use parking_lot::Mutex;
@@ -57,6 +57,8 @@ pub struct RunOverrides {
     pub siddhi: Option<serde_json::Value>,
     /// Partial `ScreenerConfig`.
     pub screener: Option<serde_json::Value>,
+    /// Burn-in sessions (default [`DEFAULT_BURN_IN_SESSIONS`]).
+    pub burn_in_sessions: Option<u32>,
 }
 
 impl RunDefaults {
@@ -120,6 +122,7 @@ impl RunDefaults {
             screener: merge(&self.screener, o.screener.as_ref(), "screener")?,
             start_day,
             sessions,
+            burn_in_sessions: o.burn_in_sessions.unwrap_or(DEFAULT_BURN_IN_SESSIONS),
             starting_cash,
             config_hash: String::new(),
             label,
@@ -326,5 +329,6 @@ pub fn new_run_info(config: RunConfig, status: RunStatus) -> RunInfo {
         clock: None,
         sessions_done: 0,
         last_seq: 0,
+        burn_in: None,
     }
 }

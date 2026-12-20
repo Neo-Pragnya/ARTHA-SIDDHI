@@ -133,6 +133,7 @@ pub fn run_config() -> RunConfig {
         screener: ScreenerConfig::default(),
         start_day: day(),
         sessions: 5,
+        burn_in_sessions: crate::run::DEFAULT_BURN_IN_SESSIONS,
         starting_cash: Money::from_dollars(100_000.0),
         config_hash: String::new(),
         label: Some("sample".into()),
@@ -150,6 +151,7 @@ pub fn run_info() -> RunInfo {
         clock: Some(ts()),
         sessions_done: 1,
         last_seq: 99,
+        burn_in: Some(burn_in()),
     }
 }
 
@@ -244,6 +246,7 @@ pub fn output_events() -> Vec<OutputEvent> {
             day: day(),
             summary: eval_summary(),
         },
+        OutputBody::BurnInDone(burn_in()),
     ];
     bodies
         .into_iter()
@@ -254,4 +257,24 @@ pub fn output_events() -> Vec<OutputEvent> {
             body,
         })
         .collect()
+}
+
+/// A burn-in summary with one strategy.
+pub fn burn_in() -> crate::events::BurnInSummary {
+    crate::events::BurnInSummary {
+        sessions: 5,
+        plans: 40,
+        entered: 22,
+        resolved: 40,
+        by_strategy: vec![crate::events::StrategyCases {
+            strategy: crate::plan::StrategyRef {
+                id: "orb_breakout".into(),
+                version: 1,
+            },
+            entered: 22,
+            target: 9,
+            stop: 10,
+            timeout: 3,
+        }],
+    }
 }

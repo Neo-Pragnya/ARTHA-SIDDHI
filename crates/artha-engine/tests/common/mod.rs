@@ -6,13 +6,21 @@ use artha_core::ids::RunId;
 use artha_core::run::RunConfig;
 use std::collections::BTreeMap;
 
-/// The sample run configuration with `seed`, `universe` symbols and `sessions` sessions.
+/// The sample run configuration with `seed`, `universe` symbols and `sessions` sessions, without
+/// burn-in (tests that need it use [`with_burn_in`]).
 pub fn config(seed: u64, universe: u32, sessions: u32) -> RunConfig {
     let mut cfg = artha_core::samples::run_config();
     cfg.id = RunId::from_u64(seed);
     cfg.seed = seed;
     cfg.market.universe_size = universe;
     cfg.sessions = sessions;
+    cfg.burn_in_sessions = 0;
+    cfg.with_hash().expect("hashable")
+}
+
+/// `cfg` with `n` burn-in sessions.
+pub fn with_burn_in(mut cfg: RunConfig, n: u32) -> RunConfig {
+    cfg.burn_in_sessions = n;
     cfg.with_hash().expect("hashable")
 }
 

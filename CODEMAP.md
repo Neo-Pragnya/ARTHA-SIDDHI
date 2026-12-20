@@ -353,7 +353,7 @@ Test modules and macro bodies are skipped.
 - enum `ClientFrame` — A frame from the client.
 - fn `handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response` — Upgrades `GET /ws`.
 
-## artha-core (`crates/artha-core`, 342 items)
+## artha-core (`crates/artha-core`, 346 items)
 
 ### `src/calendar.rs` — Trading calendar and clock: the `Calendar` and `Clock` traits and `UsEquityCalendar` (docs/03 §2, docs/02 §7).
 - struct `SessionBounds` — The four boundaries of a trading day as instants (early closes included).
@@ -461,6 +461,8 @@ Test modules and macro bodies are skipped.
 - enum `Command` — A user command.
 - struct `OutputEvent` — An event the kernel emits, with its position in the run's stream.
 - enum `OutputBody` — Payload of an output event.
+- struct `BurnInSummary` — What the burn-in sessions before the first reported session produced (docs/11 §8).
+- struct `StrategyCases` — Entered burn-in cases of one strategy and how they ended.
 - fn `OutputBody::kind(&self) -> &'static str` — The snake_case `type` tag of this body.
 
 ### `src/features.rs` — Feature types: `FeatureSet`, `IntradayFeatures`, `DailyFeatures`, `DataQuality` (docs/03 §4, docs/06 §3–4).
@@ -655,6 +657,7 @@ Test modules and macro bodies are skipped.
 - enum `RunMode` — Kind of run.
 - enum `RunStatus` — Life-cycle state of a run.
 - struct `RunConfig` — Everything that determines a run's output.
+- const `DEFAULT_BURN_IN_SESSIONS: u32` — Default number of burn-in sessions.
 - const `HASH_EXCLUDED_KEYS: [&str` — Top-level keys excluded from [`RunConfig::compute_hash`].
 - fn `RunConfig::compute_hash(&self) -> Result<String, CoreError>` — Hex SHA-256 over canonical JSON (keys sorted, no whitespace) of every field except
 - fn `RunConfig::with_hash(mut self) -> Result<Self, CoreError>` — Sets `config_hash` to [`RunConfig::compute_hash`] and returns the config.
@@ -712,6 +715,7 @@ Test modules and macro bodies are skipped.
 - fn `input_events_same_ts() -> Vec<InputEvent>` — One input event of each kind at the same `ts` (two catalysts), in tie order.
 - fn `commands() -> Vec<Command>` — Every command variant.
 - fn `output_events() -> Vec<OutputEvent>` — One output event per body variant, numbered from 1.
+- fn `burn_in() -> crate::events::BurnInSummary` — A burn-in summary with one strategy.
 
 ### `src/screener.rs` — Screener types: `Evidence`, `ScreenerCandidate`, `PumpRisk`, `RejectCode`, `Tag` (docs/03 §5, docs/06 §6).
 - struct `Evidence` — One named input to a score or decision, with its raw and normalised value.
@@ -765,14 +769,15 @@ Test modules and macro bodies are skipped.
 - struct `TruthSymbolDay` — The hidden labels of one symbol on one day.
 - struct `TruthSession` — The hidden labels of one session.
 
-## artha-engine (`crates/artha-engine`, 78 items)
+## artha-engine (`crates/artha-engine`, 80 items)
 
 ### `src/commands.rs` — Console commands, applied as input events at a step boundary (docs/02 §6, docs/03 §8).
 
 ### `src/drivers/backtest.rs` — The blocking backtest driver: one run of the synthetic market through the kernel, unpaced.
 - struct `RunOutcome` — Everything one finished run produced, for reports and stores. Truth was kept beside the kernel.
 - fn `RunOutcome::into_seed_run(self) -> SeedRun` — The per-seed input of `artha_eval::aggregate`.
-- fn `market_for(cfg: &RunConfig) -> Result<SyntheticMarket, CoreError>` — Builds the synthetic market of a run configuration.
+- fn `market_for(cfg: &RunConfig) -> Result<SyntheticMarket, CoreError>` — Builds the synthetic market of a run configuration: `burn_in_sessions` sessions before
+- fn `start_kernel(cfg: &RunConfig, market: &mut SyntheticMarket) -> Result<Kernel, CoreError>` — Builds the kernel on `market`'s warm-up and steps the burn-in sessions through it at full speed
 - fn `run_backtest(cfg: &RunConfig) -> Result<RunOutcome, CoreError>` — Runs `cfg` to the end on its synthetic market (blocking, unpaced).
 - fn `run_backtest_with(cfg: &RunConfig, sink: impl FnMut(&[OutputEvent])) -> Result<RunOutcome, CoreErro…` — Runs `cfg` to the end and hands the output events of every step to `sink` (e.g. a store writer).
 - fn `run_market(cfg: &RunConfig, mut market: SyntheticMarket, mut sink: impl FnMut(&[OutputEvent])) -> R…` — Runs `cfg` on a given market (tests switch its truth off or splice its future).
@@ -785,7 +790,7 @@ Test modules and macro bodies are skipped.
 - enum `StepUnit` — How far one call to [`PaperSession::advance`] goes.
 - struct `PaperSession` — A paper run: market, kernel, queued commands and the truth kept aside for the shell.
 - fn `PaperSession::new(cfg: &RunConfig) -> Result<Self, CoreError>` — A session on the configuration's synthetic market, warmed up and ready before its first event.
-- fn `PaperSession::from_market(cfg: &RunConfig, mut market: SyntheticMarket) -> Result<Self, CoreError>` — A session on a given market.
+- fn `PaperSession::from_market(cfg: &RunConfig, mut market: SyntheticMarket) -> Result<Self, CoreError>` — A session on a given market; its burn-in sessions are stepped here, before the first event.
 - fn `PaperSession::queue_command(&mut self, cmd: Command)` — Queues a command; it is applied before the next input event.
 - fn `PaperSession::peek_ts(&mut self) -> Option<Ts>` — Time of the next input event, if any (loads the next session when needed).
 - fn `PaperSession::is_finished(&mut self) -> bool` — True when every session has been stepped.
@@ -873,7 +878,8 @@ Test modules and macro bodies are skipped.
 - fn `KernelView::clock(&self) -> Option<Ts>` — Time of the last input event stepped.
 - fn `KernelView::day(&self) -> Option<TradingDay>` — The session in progress (or the last one).
 - fn `KernelView::in_session(&self) -> bool` — True between `SessionOpen` and `SessionClose`.
-- fn `KernelView::sessions_done(&self) -> u32` — Sessions closed so far.
+- fn `KernelView::in_burn_in(&self) -> bool` — True while burn-in sessions are being stepped (docs/11 §8).
+- fn `KernelView::sessions_done(&self) -> u32` — Reported sessions closed so far (burn-in sessions are not counted).
 - fn `KernelView::bucket(&self) -> Option<BucketId>` — The current bucket.
 - fn `KernelView::last_scan(&self) -> Option<Ts>` — Time of the latest focused scan.
 - fn `KernelView::status(&self) -> RunStatus` — `Running`, or `Halted` after an invariant failure.
@@ -1046,7 +1052,7 @@ Test modules and macro bodies are skipped.
 - fn `ShadowTracker::on_minute(&mut self, ts: Ts, bars: &[(SymbolId, Bar)], quotes: &[(SymbolId, Quote)],…` — Advances by one minute close and appends the plans resolved at `ts`.
 - fn `ShadowTracker::on_session_close(&mut self, ts: Ts, out: &mut Vec<PlanResolution>)` — Session close: entered plans time out at their last close, the others are not entered.
 
-## artha-market (`crates/artha-market`, 184 items)
+## artha-market (`crates/artha-market`, 186 items)
 
 ### `src/day.rs` — One generated day for the active symbols: market level, factors, then each symbol independently
 - struct `DayContext<'a>` — Where and how one day is generated.
@@ -1085,9 +1091,11 @@ Test modules and macro bodies are skipped.
 - fn `day_key(d: TradingDay) -> u64` — Stream key of a day: whole days from the Unix epoch to its noon (ET), as an unsigned number.
 - struct `SyntheticMarket` — The synthetic market: a seeded generator of sessions with truth labels.
 - fn `SyntheticMarket::new(cfg: &MarketConfig, seed: u64, start_day: TradingDay, sessions: u32, cal: &dyn…` — A market from `cfg` and `seed` whose first trading session is `start_day` (or the next trading
+- fn `SyntheticMarket::with_burn_in(cfg: &MarketConfig, seed: u64, start_day: TradingDay, burn_in: u32, s…` — A market that first yields `burn_in` sessions on the trading days before `start_day` (or the
 - fn `SyntheticMarket::set_truth_enabled(&mut self, on: bool)` — Turns truth labels on or off (off: `TruthSession.symbols` is empty). Events do not change.
 - fn `SyntheticMarket::seed(&self) -> u64` — The base seed.
-- fn `SyntheticMarket::session_days(&self) -> Vec<TradingDay>` — The trading days of the sessions this market yields.
+- fn `SyntheticMarket::burn_in_sessions(&self) -> u32` — Burn-in sessions yielded before the first reported session.
+- fn `SyntheticMarket::session_days(&self) -> Vec<TradingDay>` — The trading days of the sessions this market yields (burn-in first).
 - fn `catalyst_id(day_key: u64, sym: u32) -> u64` — Catalyst item id: unique per symbol-day (`day key × 100 000 + symbol + 1`).
 
 ### `src/path.rs` — The latent minute path of one symbol-day (docs/05 §1, §4, §5, §7), from the `Path` stream keyed

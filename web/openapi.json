@@ -3515,6 +3515,50 @@
         },
         "additionalProperties": false
       },
+      "BurnInSummary": {
+        "type": "object",
+        "description": "What the burn-in sessions before the first reported session produced (docs/11 §8).",
+        "required": [
+          "sessions",
+          "plans",
+          "entered",
+          "resolved",
+          "by_strategy"
+        ],
+        "properties": {
+          "by_strategy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StrategyCases"
+            },
+            "description": "Entered cases by strategy, sorted by strategy."
+          },
+          "entered": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Of those, plans whose entry condition was met.",
+            "minimum": 0
+          },
+          "plans": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Shadow plans made (all with `shadow_reason = burn_in`).",
+            "minimum": 0
+          },
+          "resolved": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Of those, plans resolved (entered or not).",
+            "minimum": 0
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Burn-in sessions stepped.",
+            "minimum": 0
+          }
+        }
+      },
       "CalendarBounds": {
         "type": "object",
         "description": "Calendar bounds of the built-in trading calendar.",
@@ -3953,6 +3997,15 @@
           "sessions"
         ],
         "properties": {
+          "burn_in_sessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Burn-in sessions per seed (default 5; 0 = none).",
+            "minimum": 0
+          },
           "label": {
             "type": [
               "string",
@@ -4039,6 +4092,15 @@
           "sessions"
         ],
         "properties": {
+          "burn_in_sessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Burn-in sessions stepped before `start_day` to fit the calibration maps (default 5; 0 = none).",
+            "minimum": 0
+          },
           "label": {
             "type": [
               "string",
@@ -6226,6 +6288,17 @@
               "last_seq"
             ],
             "properties": {
+              "burn_in": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BurnInSummary",
+                    "description": "What the burn-in sessions produced, once the first reported step has run (docs/11 §8)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "clock": {
                 "oneOf": [
                   {
@@ -7738,6 +7811,17 @@
                 "last_seq"
               ],
               "properties": {
+                "burn_in": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BurnInSummary",
+                      "description": "What the burn-in sessions produced, once the first reported step has run (docs/11 §8)."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "clock": {
                   "oneOf": [
                     {
@@ -10940,6 +11024,29 @@
                 ]
               }
             }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BurnInSummary",
+                "description": "The burn-in sessions are over (docs/11 §8); emitted first in the reported stream."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "burn_in_done"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "The burn-in sessions are over (docs/11 §8); emitted first in the reported stream."
           }
         ],
         "description": "Payload of an output event."
@@ -12130,6 +12237,12 @@
           "config_hash"
         ],
         "properties": {
+          "burn_in_sessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Burn-in sessions stepped before `start_day` to fit the calibration maps (docs/11 §8);\nthey trade nothing and are not reported. 0 turns burn-in off.",
+            "minimum": 0
+          },
           "config_hash": {
             "type": "string",
             "description": "Hex SHA-256 of the canonical JSON of everything except `id`, `label` and `config_hash`\n(plus the market model version); see [`RunConfig::compute_hash`]."
@@ -12174,7 +12287,7 @@
           "sessions": {
             "type": "integer",
             "format": "int32",
-            "description": "Trading sessions to run after warm-up.",
+            "description": "Reported trading sessions, from `start_day`.",
             "minimum": 0
           },
           "siddhi": {
@@ -12183,7 +12296,7 @@
           },
           "start_day": {
             "$ref": "#/components/schemas/TradingDay",
-            "description": "First trading day after warm-up."
+            "description": "First reported trading day (after warm-up and burn-in)."
           },
           "starting_cash": {
             "$ref": "#/components/schemas/Money",
@@ -12210,6 +12323,17 @@
           "last_seq"
         ],
         "properties": {
+          "burn_in": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BurnInSummary",
+                "description": "What the burn-in sessions produced, once the first reported step has run (docs/11 §8)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "clock": {
             "oneOf": [
               {
@@ -13358,6 +13482,47 @@
             "type": "integer",
             "format": "int32",
             "description": "Cases.",
+            "minimum": 0
+          }
+        }
+      },
+      "StrategyCases": {
+        "type": "object",
+        "description": "Entered burn-in cases of one strategy and how they ended.",
+        "required": [
+          "strategy",
+          "entered",
+          "target",
+          "stop",
+          "timeout"
+        ],
+        "properties": {
+          "entered": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Entered cases.",
+            "minimum": 0
+          },
+          "stop": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ended at the stop.",
+            "minimum": 0
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/StrategyRef",
+            "description": "Strategy."
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ended at the target.",
+            "minimum": 0
+          },
+          "timeout": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ended at the time stop.",
             "minimum": 0
           }
         }

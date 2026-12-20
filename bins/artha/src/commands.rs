@@ -36,6 +36,7 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
             label,
             workers,
             start_day,
+            burn_in_sessions,
             json,
         } => {
             logging::init(&loaded.app.log, &data_dir)?;
@@ -48,6 +49,7 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
                 label,
                 workers,
                 start_day.as_deref(),
+                burn_in_sessions,
                 json,
             )
         }
@@ -119,12 +121,14 @@ fn backtest(
     label: Option<String>,
     workers: Option<usize>,
     start_day: Option<&str>,
+    burn_in_sessions: Option<u32>,
     json: bool,
 ) -> Result<ExitCode> {
     let seeds = parse_seeds(seeds)?;
     let start_day = start_day.map(parse_day).transpose()?;
     let overrides = RunOverrides {
         market: universe.map(|u| serde_json::json!({ "universe_size": u })),
+        burn_in_sessions,
         ..RunOverrides::default()
     };
     let opts = ServerOptions::new(data_dir);

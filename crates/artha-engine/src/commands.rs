@@ -77,6 +77,15 @@ impl Kernel {
         stop_px: Option<f64>,
         out: &mut Vec<OutputEvent>,
     ) {
+        if self.in_burn_in() {
+            self.refuse(
+                ts,
+                Some(symbol),
+                "manual orders are refused during burn-in".into(),
+                out,
+            );
+            return;
+        }
         if symbol.index() >= self.inputs.n() {
             self.refuse(ts, Some(symbol), "unknown symbol".into(), out);
             return;

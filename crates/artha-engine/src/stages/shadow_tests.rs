@@ -19,6 +19,7 @@ fn opened() -> (Kernel, Ts) {
     let mut cfg = samples::run_config();
     cfg.market.universe_size = 6;
     cfg.sessions = 1;
+    cfg.burn_in_sessions = 0;
     let cfg = cfg.with_hash().unwrap();
     let mut m = market_for(&cfg).unwrap();
     let mut k = Kernel::new(cfg, m.universe().clone(), m.warmup()).unwrap();

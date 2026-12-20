@@ -54,9 +54,14 @@ impl<'a> KernelView<'a> {
         self.k.clock.in_session
     }
 
-    /// Sessions closed so far.
+    /// True while burn-in sessions are being stepped (docs/11 §8).
+    pub fn in_burn_in(&self) -> bool {
+        self.k.in_burn_in()
+    }
+
+    /// Reported sessions closed so far (burn-in sessions are not counted).
     pub fn sessions_done(&self) -> u32 {
-        self.k.clock.sessions_done
+        self.k.clock.sessions_done - self.k.burn_in.closed
     }
 
     /// The current bucket.

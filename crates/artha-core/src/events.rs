@@ -6,7 +6,7 @@ use crate::inference::{InferenceResult, MarketRegime};
 use crate::ledger::{KillState, LedgerEntry, PortfolioSnapshot, Position};
 use crate::market::{Bar, CatalystItem, Halt, Quote};
 use crate::order::{Fill, Order, OrderIntent, OrderKind, OrderSide};
-use crate::plan::{Abstention, PlanStatus, TradePlan};
+use crate::plan::{Abstention, PlanStatus, StrategyRef, TradePlan};
 use crate::risk::{AllocationDecision, RiskDecision};
 use crate::screener::ScreenerCandidate;
 use crate::time::{BucketId, TradingDay, Ts};
@@ -231,6 +231,40 @@ pub enum OutputBody {
         /// Summary.
         summary: EvalSummary,
     },
+    /// The burn-in sessions are over (docs/11 §8); emitted first in the reported stream.
+    BurnInDone(BurnInSummary),
+}
+
+/// What the burn-in sessions before the first reported session produced (docs/11 §8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct BurnInSummary {
+    /// Burn-in sessions stepped.
+    pub sessions: u32,
+    /// Shadow plans made (all with `shadow_reason = burn_in`).
+    pub plans: u32,
+    /// Of those, plans whose entry condition was met.
+    pub entered: u32,
+    /// Of those, plans resolved (entered or not).
+    pub resolved: u32,
+    /// Entered cases by strategy, sorted by strategy.
+    pub by_strategy: Vec<StrategyCases>,
+}
+
+/// Entered burn-in cases of one strategy and how they ended.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct StrategyCases {
+    /// Strategy.
+    pub strategy: StrategyRef,
+    /// Entered cases.
+    pub entered: u32,
+    /// Ended at the target.
+    pub target: u32,
+    /// Ended at the stop.
+    pub stop: u32,
+    /// Ended at the time stop.
+    pub timeout: u32,
 }
 
 impl OutputBody {
@@ -257,6 +291,7 @@ impl OutputBody {
             Self::BucketChanged { .. } => "bucket_changed",
             Self::KillSwitchChanged { .. } => "kill_switch_changed",
             Self::SessionSummary { .. } => "session_summary",
+            Self::BurnInDone(_) => "burn_in_done",
         }
     }
 }

@@ -54,6 +54,9 @@ pub enum Cmd {
         /// First trading day (YYYY-MM-DD).
         #[arg(long)]
         start_day: Option<String>,
+        /// Burn-in sessions before the first reported session (default 5; 0 = none).
+        #[arg(long)]
+        burn_in_sessions: Option<u32>,
         /// Print the whole report as JSON.
         #[arg(long)]
         json: bool,

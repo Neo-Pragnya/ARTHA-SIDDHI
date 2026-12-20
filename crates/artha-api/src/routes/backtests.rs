@@ -36,6 +36,7 @@ pub async fn create_backtest(
         strategies: body.strategies,
         siddhi: body.siddhi,
         screener: body.screener,
+        burn_in_sessions: body.burn_in_sessions,
     };
     let mut configs = Vec::with_capacity(seeds.len());
     for seed in seeds {
