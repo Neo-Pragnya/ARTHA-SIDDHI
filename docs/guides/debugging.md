@@ -146,6 +146,20 @@ An abstention whose setup was kept as a shadow plan has `plan` set (the console 
 
 It tells you that the machinery works: plans are sized, the gate decides, orders work and fill on the tick, brackets cancel each other, the ledger adds up and sales settle on the next day. It does **not** tell you anything about a strategy: it trades setups the model itself expects to lose on, so its returns, expectancy and Sharpe ratio are meaningless as measures of edge. Use a default run, and held-out seeds 1001–1100 only for a final report, for that.
 
+### The null market and the hard market
+
+`"market_preset": "null"` (or `artha serve --market-preset null`, `artha backtest --market-preset null`) sets `market.drift_scale = 0`: the generator keeps its volatility, regimes, day types, volume and timing but loses every directional term ([05 §4.1](../05-mock-market.md)). No rule can have an edge there, so it is the place to look for platform defects: a positive result before costs on the null market points at look-ahead, optimistic fills or a counting error, not at a strategy. `make null-market` runs the two checks of [13 §5](../13-testing-and-gates.md) rule 9 (about 90 s after the build on a many-core machine):
+
+```bash
+make null-market
+# prints, per check: trades, trades per session, mean R before costs (at quote mids) with its 90 % bootstrap
+# interval, mean R after costs, the cases' mean R at mids with its clustered SE and z, then PASS or the failure
+```
+
+How to read a failure: compare R at mids with R after costs trade by trade. A fill outside its bar, an entry at or before the plan's own bar, or a resolution that exits better than the broker would are the defects found so far (the shadow timeout exit, fixed in WP-44). Few trades make check 1 noisy: the exercise preset gives about 0.04 trades per seed-session on the null market, so 10 seeds × 60 sessions give some 20–25 trades.
+
+`"hard"` (0.35) keeps a weak drift; results there show how much of a playbook's result depends on the strength of the generator's edges.
+
 ## 6. Debug logging and per-stage timing
 
 **Log levels.** The server and the CLI read `RUST_LOG` (default `info`, or `log.level` of `artha.toml`). Each run's lines sit inside a `run` span with the run id and seed. Two targets are worth knowing:
@@ -233,7 +247,9 @@ Built from problems actually met while building and accepting Phase 1.
 | `make e2e` fails before any test | port 8797 in use, or a stale `e2e-data` folder under the build directory |
 | The console's clock frames arrive about ten per second at 600× | the `clock` channel is throttled to 10 per second by design; bar, plan and order frames go out right after each step |
 | Lists that stop at 500 rows | the server's page size; the console says so but cannot page yet (open defect) |
-| Peak memory over 400 MB on a 200-symbol run | known: about 470–500 MB, over the budget (open defect) |
+| Peak memory over 400 MB on a 200-symbol run | one backtest worker of 200 × 60 peaks at about 195 MB footprint since WP-44 (streamed warm-up); the budget is per worker, so `--workers 5` needs about 950 MB. `artha backtest` prints its expectation first |
+| An edge on the null market (`null market:` label, `NULL` mark) | a platform defect: look-ahead, optimistic fills or a counting error; run `make null-market` and see §5 |
+| A young playbook never trades although its `p` looks fine | its offset is not yet trusted: the interval is widened by `(1 − w)·|δ|` ([07 §7.2](../07-siddhi-inference.md)), so `exp_r_net_lo` is low and Kelly gives zero; the report's `offset_delta` and `offset_weight` show it |
 | Brier score above the base-rate baseline in a report | calibration has too few cases: most `p_target` values are `uncalibrated` or `shrunk` (open, acceptance item A9) |
 | The disk fills during builds | every clone and worktree has its own build directory of tens of gigabytes; share one `CARGO_TARGET_DIR` |
 
@@ -242,7 +258,7 @@ Built from problems actually met while building and accepting Phase 1.
 From the acceptance pass, the builders' reports and [14 — Roadmap](../14-roadmap.md):
 
 - **Calibration** of `P(target)` does not beat the base rate on held-out seeds (A9): stated probabilities are lower than observed ones (about 0.26 stated against 0.44–0.49 observed), and few cases reach `calibrated`. The regime filter's accuracy beats a uniform guess, but its log loss is far worse than uniform (overconfident).
-- **Memory**: a 200-symbol run peaks at about 470–500 MB against the 400 MB budget.
+- **Memory**: fixed in WP-44 (streamed warm-up): one 200-symbol backtest worker peaks at about 195 MB footprint, 280 MB resident.
 - **Paging**: the console stops at the server's 500-row page.
 - **`rv_pace`** is `null` for stored runs; only the active run has the day's forecast.
 - **`breakeven_at_r`** is not implemented (off by default).

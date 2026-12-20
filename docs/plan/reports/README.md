@@ -11,6 +11,6 @@ The first records (up to WP-41) were written by WP-43 from the builders' reports
 | 1, console | [wp-20](wp-20.md) Desk and Symbol · [wp-21](wp-21.md) Plans, Portfolio, Orders · [wp-22](wp-22.md) Evaluation, Lab, Settings · [console-integration](console-integration.md) |
 | 2 | [wp-30](wp-30.md) engine · [wp-31](wp-31.md) API and binary · [integration-2](integration-2.md) |
 | 2b | [wp-32](wp-32.md) how calibration starts (builder's report) · [wp-33](wp-33.md) console API needs |
-| 3 | [wp-40](wp-40.md) console on the real API · [wp-41](wp-41.md) documentation site · [wp-42](wp-42.md) acceptance |
+| 3 | [wp-40](wp-40.md) console on the real API · [wp-41](wp-41.md) documentation site · [wp-42](wp-42.md) acceptance · [wp-44](wp-44.md) null market, playbook offsets, warm-up memory |
 
 Records still to come from their builders: WP-40 (both passes), WP-42, WP-43.

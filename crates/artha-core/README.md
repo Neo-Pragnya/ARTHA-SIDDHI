@@ -14,8 +14,8 @@ See [CODEMAP.md](../../CODEMAP.md) for every item. Modules:
 | `screener`, `inference` | `Evidence`, `ScreenerCandidate`; `MarketRegime`, `Prob`, `DayTypePosterior`, `VolForecast`, `OutcomeEstimate` |
 | `plan`, `risk`, `order`, `ledger`, `trade` | `TradePlan`, `AllocationDecision`, `RiskDecision`, `OrderIntent`, `Fill`, `LedgerEntry`, `PortfolioSnapshot`, `Trade`, `PlanResolution` |
 | `events`, `run` | `InputEvent` (+ `order_key`), `Command`, `OutputEvent`/`OutputBody`; `RunConfig` (+ `compute_hash`), `RunInfo` |
-| `config`, `cost` | `MarketConfig`, `Policy`/`BucketWindow`, `StrategiesConfig`, `SiddhiConfig`, `ArthaConfig`; `ExecConfig`, `impact`, `fill_fees`, `estimate_round_trip` |
-| `eval`, `truth` | `EvalSummary`, `GroupStats`, `CalibrationReport`, `TruthReport`, `BacktestReport`; `TruthSession` |
+| `config`, `cost` | `MarketConfig` (with `drift_scale`), `MarketPreset` (`standard`, `hard`, `null`), `HARD_DRIFT_SCALE`, `market_label`, `Policy`/`BucketWindow`, `StrategiesConfig`, `SiddhiConfig`, `ArthaConfig`; `ExecConfig`, `impact`, `fill_fees`, `estimate_round_trip` |
+| `eval`, `truth` | `EvalSummary`, `GroupStats`, `CalibrationReport`, `TruthReport`, `BacktestReport`; `SYNTHETIC_NOTICE`, `NULL_MARKET_NOTICE`, `EXERCISE_NOTICE`, `notice_for(exercise, null_market)`; `TruthSession` |
 | `rng` | Addressed random streams: `stream_seed`, `stream_rng`, `hash_tag`, tag constants `rng::tag::*` |
 | `num`, `prelude`, `samples` | `NaN` guards; one-line import; builders of every type (feature `samples`) |
 

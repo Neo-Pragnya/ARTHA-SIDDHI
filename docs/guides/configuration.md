@@ -17,7 +17,7 @@ All default settings live in TOML files in the repository's `config/` folder. Th
 | [`policy.toml`](#policytoml-risk-capital-and-costs) | risk limits, buckets, sizing, execution costs | yes |
 
 - **Environment overrides.** Any key can be overridden with an environment variable named `ARTHA__SECTION__KEY`, for example `ARTHA__SERVER__BIND=127.0.0.1:9000` ([02 §9](../02-architecture.md#9-configuration)).
-- **Per run.** A new run takes the defaults; the console's *New paper run* form, and the body of `POST /api/v1/runs` or `POST /api/v1/backtests` can override sections or single values for that run only. The `artha backtest` command has flags for the seed, session, universe, start-day, burn-in and preset values; for any other value, edit a copy of `config/` and pass it with `--config <dir>`, or set an `ARTHA__SECTION__KEY` variable.
+- **Per run.** A new run takes the defaults; the console's *New paper run* form, and the body of `POST /api/v1/runs` or `POST /api/v1/backtests` can override sections or single values for that run only. The `artha backtest` command has flags for the seed, session, universe, start-day, burn-in, preset and market-preset values; for any other value, edit a copy of `config/` and pass it with `--config <dir>`, or set an `ARTHA__SECTION__KEY` variable.
 - **The configuration hash.** The full resolved configuration is stored with each run and hashed into `config_hash`. Changing any value gives a new hash, and results from different hashes are never merged silently. The console shows the hash in Lab and Settings.
 - **Versions.** Each file has a `version` key. It is reported with every output (for example `policy_version`, `model_version`) so a result can be traced to the settings that made it.
 
@@ -41,12 +41,13 @@ Detail: [05 §12](../05-mock-market.md#12-configuration-in-artha-core).
 | `universe_size` | 200 | number of synthetic symbols |
 | `warmup_days` | 80 | daily history generated before the first session, so features and models start warm |
 | `regime_history_days` | 500 | benchmark history available to the regime model |
-| `intraday_history_days` | 10 | minute-level history generated before the first session |
+| `intraday_history_days` | 22 | minute-level history generated before the first session (streamed through the models one session at a time, so it does not stay in memory) |
 | `premarket` | `true` | generate pre-market bars from 07:00 ET |
 | `regime_speed` | 1.0 | scales how quickly the market regime changes |
 | `catalyst_rate` | 0.015 | rate of news-like catalyst items |
 | `halts` | `true` | generate trading halts |
 | `scripts` | `[]` | scripted scenarios, for example `{ type = "regime_tour" }` or `{ type = "pump_classic", symbol = 7 }` |
+| `drift_scale` | 1.0 | multiplier on every directional term of the generator (day-type drift, factor and episode drift, the Range pull, catalyst and blow-off gaps), 0–2; 0 is the null market, on which nothing should find an edge ([05 §4.1](../05-mock-market.md)) |
 
 Optional keys left unset by default: `initial_regime` (`bull`, `chop`, `bear` or `stress`) and `future_splice`, which replaces the market from a given day and minute with a different seed (used to test that nothing looks ahead). The generator's internal tables are constants, not configuration; changing one changes the market model version, which is part of the hash.
 
@@ -82,6 +83,8 @@ Detail: [07 §9](../07-siddhi-inference.md#9-configuration-in-artha-core). `vers
 | `drift_shrink`, `drift_cap` | 0.5, 0.75 | how much of the day-type drift the outcome simulation trusts |
 | `cal_min_cases`, `cal_full_cases` | 20, 100 | resolved cases needed for the `Shrunk` and `Calibrated` statuses |
 | `cal_shrink_k` | 50 | strength of the pull towards the overall frequency while `Shrunk` |
+
+A playbook with fewer than `cal_full_cases` cases of its own uses the pooled map moved by its own offset, weighted `n / (n + 50)`; the 50 is a constant (`OFFSET_PRIOR_CASES`), not configuration ([07 §7.2](../07-siddhi-inference.md)).
 
 ## `strategies.toml`: playbooks
 
@@ -147,10 +150,12 @@ Detail: [09 §6](../09-portfolio-and-risk.md#6-policy-in-artha-core), buckets [0
 
 **Execution costs (`[exec]`).** `max_participation` (0.1 of a bar's volume per fill), `impact_coeff` (0.7, the square-root impact model), `stop_slippage_bps` (5), `commission_per_share` (0), the illustrative regulatory fees `sec_fee_per_million`, `taf_per_share` and `taf_cap`, and `same_bar_stop` (`true`: when an entry fills in a bar whose low reaches the plan's stop, the stop is taken to have been hit in that same bar; separately, when one bar reaches both stop and target, the stop always wins, [10 §3.5](../10-paper-execution.md#35-same-bar-ambiguity)).
 
-## Shadow plans, burn-in and the exercise preset
+## Shadow plans, burn-in, the exercise preset and the market presets
 
 **Shadow plans (`strategies.toml`).** `shadow_enabled` (`true`) keeps a well-formed setup that fails only the edge rule or the per-scan cap as a shadow plan: tracked to its outcome for calibration, never sized, gated or filled. `shadow_cooldown_min` (30) is how long after a shadow plan for a (strategy, symbol) resolves before another may be made; `max_shadow_per_scan` (12) caps new shadow plans per scan, highest `p_raw` first; `max_live_shadow` (400) caps live shadow plans in total. Shadow plans are listed with `GET /api/v1/runs/{id}/plans?shadow=only` (or `shadow=include`); each carries `shadow_reason`.
 
 **Burn-in sessions (per run, not in a file).** `burn_in_sessions` (default 5; 0 = none) is part of the run configuration: the `burn_in_sessions` field of `POST /api/v1/runs`, or `artha backtest --burn-in-sessions N`. Burn-in sessions come before the first reported session; the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled.
 
 **The `exercise` preset (per run).** `"preset": "exercise"` in `POST /api/v1/runs`, `artha serve --preset exercise` (the default for new runs that name none) or `artha backtest --preset exercise`. It sets `strategies.min_edge_r = -1`, `policy.kelly_enabled = false` and `policy.risk_per_trade = 0.0025`, and changes nothing else. Its run labels start `exercise: ` and its reports say the results are not about a strategy. `GET /api/v1/config/defaults` shows `burn_in_sessions` and `preset`; `GET /api/v1/meta` shows `exercise`.
+
+**Market presets (per run).** `"market_preset": "standard" | "hard" | "null"` in `POST /api/v1/runs` and `POST /api/v1/backtests`, `artha serve --market-preset …` (the default for new runs that name none) or `artha backtest --market-preset …`. They set `market.drift_scale` to 1, 0.35 or 0 before the request's own `market` values, which win. A null-market run's label starts `null market: `, its notice says no rule has an edge there, and the console shows `NULL`. `GET /api/v1/config/defaults` shows `market_preset`.
