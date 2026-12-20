@@ -150,6 +150,7 @@ function report(s: FixtureSession, st: LabState, bt: Backtest): BacktestReport {
   const all = runs.flatMap((r) => r.trades);
   const pooled = storedSummary(all, BT_DAYS.slice(0, bt.sessions), 100_000 * Math.max(1, runs.length));
   pooled.sessions = bt.sessions * runs.length;
+  if (pooled.sharpe !== null) pooled.sharpe_note = `daily returns, ${pooled.sessions} seed-sessions, risk-free rate 0`;
   const metric = (f: (x: SeedResult) => number | null) => spread(seeds.map(f).filter((x): x is number => x !== null));
   return {
     report_id: bt.item.report_id,

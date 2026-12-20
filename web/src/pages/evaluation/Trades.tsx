@@ -55,7 +55,15 @@ function columns(ticker: (id: number) => string): Column<Trade>[] {
         <span className={t.net > 0 ? 'text-up' : t.net < 0 ? 'text-down' : ''}>{moneySigned(t.net, 2)}</span>
       ),
     },
-    { id: 'r', header: 'R', numeric: true, firstDir: 'desc', sortValue: (t) => t.r, cell: (t) => rMultiple(t.r), className: 'w-20' },
+    {
+      id: 'r',
+      header: 'R',
+      numeric: true,
+      firstDir: 'desc',
+      sortValue: (t) => t.r,
+      cell: (t) => rMultiple(t.r),
+      className: 'w-20',
+    },
     { id: 'mae', header: 'MAE', numeric: true, sortValue: (t) => t.mae_r, cell: (t) => rMultiple(t.mae_r) },
     { id: 'mfe', header: 'MFE', numeric: true, sortValue: (t) => t.mfe_r, cell: (t) => rMultiple(t.mfe_r) },
     {
