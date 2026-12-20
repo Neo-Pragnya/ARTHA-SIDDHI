@@ -38,7 +38,7 @@ The console has its own check (it runs `npm ci` in `web/` on first use):
 make web-check   # Biome, TypeScript, Vitest inside web/
 ```
 
-`make gate` runs every check: `check`, `cases` (the case library and its example pages), `web-check`, `contracts`, `determinism`, `e2e` (the browser tests, on port 8797) and `docs-site`, and prints one line per target with its time. From a fresh clone with a fresh build folder it takes tens of minutes, most of it compiling; the time of the closing pass's clean-clone run is in [wp-45](../plan/reports/wp-45.md#final-gate-from-a-clean-clone). The slow checks `make null-market` and `make market-stats` are separate.
+`make gate` runs every check: `check`, `cases` (the case library and its example pages), `web-check`, `contracts`, `determinism`, `e2e` (the browser tests, on port 8797) and `docs-site`, and prints one line per target with its time. From a fresh clone with a fresh build folder it took 25 minutes in the closing pass, most of it compiling ([wp-45](../plan/reports/wp-45.md#final-gate-from-a-clean-clone)). The slow checks `make null-market` and `make market-stats` are separate.
 
 ## 3. Start the server and open the console
 
