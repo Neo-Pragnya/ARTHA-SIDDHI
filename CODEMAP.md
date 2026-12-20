@@ -819,13 +819,14 @@ Test modules and macro bodies are skipped.
 - struct `TruthSymbolDay` — The hidden labels of one symbol on one day.
 - struct `TruthSession` — The hidden labels of one session.
 
-## artha-engine (`crates/artha-engine`, 84 items)
+## artha-engine (`crates/artha-engine`, 86 items)
 
 ### `src/commands.rs` — Console commands, applied as input events at a step boundary (docs/02 §6, docs/03 §8).
 
 ### `src/drivers/backtest.rs` — The blocking backtest driver: one run of the synthetic market through the kernel, unpaced.
 - struct `RunOutcome` — Everything one finished run produced, for reports and stores. Truth was kept beside the kernel.
 - fn `RunOutcome::into_seed_run(self) -> SeedRun` — The per-seed input of `artha_eval::aggregate`.
+- fn `expected_worker_memory_mb(symbols: u32) -> u32` — Expected peak memory of one backtest worker in MB (10⁶ bytes), for a universe of `symbols`
 - fn `market_for(cfg: &RunConfig) -> Result<SyntheticMarket, CoreError>` — Builds the synthetic market of a run configuration: `burn_in_sessions` sessions before
 - fn `start_kernel(cfg: &RunConfig, market: &mut SyntheticMarket) -> Result<Kernel, CoreError>` — Builds the kernel on `market`'s warm-up and steps the burn-in sessions through it at full speed
 - fn `run_backtest(cfg: &RunConfig) -> Result<RunOutcome, CoreError>` — Runs `cfg` to the end on its synthetic market (blocking, unpaced).
@@ -866,6 +867,7 @@ Test modules and macro bodies are skipped.
 ### `src/kernel/mod.rs` — The kernel: all run state and `step`, which runs the stages of docs/02 §4 in pipeline order.
 - struct `Kernel` — The deterministic kernel of one run (docs/02 §3): no I/O, no clock, no unseeded randomness.
 - fn `Kernel::new(cfg: RunConfig, universe: Universe, warmup: WarmupData) -> Result<Self, CoreError>` — Builds the kernel from the run configuration, the universe and the warm-up history.
+- fn `Kernel::from_streamed_warmup(cfg: RunConfig, universe: Universe, warm_up: impl FnOnce(&mut dyn FnMu…` — Builds the kernel on a streamed warm-up (docs/02 §10): `warm_up` is handed a sink, calls it
 - fn `Kernel::step(&mut self, input: &InputEvent, out: &mut Vec<OutputEvent>)` — Advances by one input event; output events are appended to `out` in a fixed order.
 - fn `Kernel::view(&self) -> KernelView<'_>` — Read-only view for queries (API snapshots, tests).
 
@@ -1108,7 +1110,7 @@ Test modules and macro bodies are skipped.
 - fn `ShadowTracker::on_minute(&mut self, ts: Ts, bars: &[(SymbolId, Bar)], quotes: &[(SymbolId, Quote)],…` — Advances by one minute close and appends the plans resolved at `ts`.
 - fn `ShadowTracker::on_session_close(&mut self, ts: Ts, out: &mut Vec<PlanResolution>)` — Session close: entered plans time out at their last close, the others are not entered.
 
-## artha-market (`crates/artha-market`, 186 items)
+## artha-market (`crates/artha-market`, 188 items)
 
 ### `src/day.rs` — One generated day for the active symbols: market level, factors, then each symbol independently
 - struct `DayContext<'a>` — Where and how one day is generated.
@@ -1152,6 +1154,7 @@ Test modules and macro bodies are skipped.
 - fn `SyntheticMarket::seed(&self) -> u64` — The base seed.
 - fn `SyntheticMarket::burn_in_sessions(&self) -> u32` — Burn-in sessions yielded before the first reported session.
 - fn `SyntheticMarket::session_days(&self) -> Vec<TradingDay>` — The trading days of the sessions this market yields (burn-in first).
+- fn `SyntheticMarket::warmup_streamed(&mut self, on_session: &mut WarmupSink<'_>) -> WarmupData` — The warm-up streamed (docs/02 §10, WP-44): like [`MarketProvider::warmup`], but each warm-up
 - fn `catalyst_id(day_key: u64, sym: u32) -> u64` — Catalyst item id: unique per symbol-day (`day key × 100 000 + symbol + 1`).
 
 ### `src/path.rs` — The latent minute path of one symbol-day (docs/05 §1, §4, §5, §7), from the `Path` stream keyed
@@ -1181,6 +1184,7 @@ Test modules and macro bodies are skipped.
 
 ### `src/provider.rs` — The market provider trait and the data it hands to the engine (docs/05 §9).
 - trait `MarketProvider` — A source of market sessions: the synthetic market in Phase 1, recorded or live data later.
+- type `WarmupSink<'a> = dyn FnMut(&[Vec<Bar>]) + 'a` — A receiver of streamed warm-up sessions: one call per session with `rows[i]`, symbol `i`'s
 - struct `WarmupData` — History delivered before the first trading session.
 - struct `SessionData` — One trading session.
 
@@ -1711,7 +1715,7 @@ Test modules and macro bodies are skipped.
 
 ### `src/tests/rules.rs` — Table-driven cases for every row of docs/08 §3.
 
-## siddhi-features (`crates/siddhi-features`, 149 items)
+## siddhi-features (`crates/siddhi-features`, 151 items)
 
 ### `src/aggregator.rs` — `Aggregator`: builds 5-minute, 15-minute and daily bars from one-minute bars (docs/06 §2).
 - struct `Emitted` — Up to two bars completed by one input: a bucket left incomplete by missing minutes (`late`)
@@ -1856,6 +1860,8 @@ Test modules and macro bodies are skipped.
 - struct `SymbolState` — Feature state of one symbol. Feed it completed bars in time order; it never reads a bar in progress.
 - fn `SymbolState::new(info: &SymbolInfo, cfg: &FeatureConfig) -> Self` — Fresh state for `info`.
 - fn `SymbolState::warm_up(&mut self, daily: &[Bar], minute_sessions: &[Vec<Bar>], benchmark_daily: &[Bar…` — Loads history: completed daily bars (oldest first), past sessions of one-minute bars (oldest
+- fn `SymbolState::warm_up_session(&mut self, session: &[Bar])` — Streams one past session of one-minute bars into the warm-up (oldest session first; an
+- fn `SymbolState::warm_up_daily(&mut self, daily: &[Bar], benchmark_daily: &[Bar])` — Completes the warm-up with the daily bars (oldest first) and the benchmark's daily bars
 - fn `SymbolState::on_session_open(&mut self, day: TradingDay)` — Starts trading day `day`: clears today's state; call before the day's first bar.
 - fn `SymbolState::set_vol_context(&mut self, sigma_day: f64, cum_share: &[f64])` — Sets the day's volatility context for `rv_pace`: `sigma_day` is the forecast session standard
 - fn `SymbolState::set_halted(&mut self, halted: bool)` — Marks the symbol halted or resumed (`quality.halted`).

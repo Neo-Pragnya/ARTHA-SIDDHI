@@ -11,7 +11,7 @@
 
 use crate::day::{DayContext, DayResult, Generator};
 use crate::faults;
-use crate::provider::{MarketProvider, SessionData, WarmupData};
+use crate::provider::{MarketProvider, SessionData, WarmupData, WarmupSink};
 use crate::regime::{Chain, MarketState};
 use crate::scripts::ScriptPlan;
 use crate::seasonal::DayShape;
@@ -240,6 +240,30 @@ impl SyntheticMarket {
         self.days[self.first_session..].iter().map(|d| d.day).collect()
     }
 
+    /// The warm-up streamed (docs/02 §10, WP-44): like [`MarketProvider::warmup`], but each warm-up
+    /// session's minute rows are handed to `on_session` (one `Vec<Bar>` per symbol, universe order,
+    /// oldest session first) as soon as they are generated and are dropped before the next session is
+    /// generated. The returned `minute` holds an empty list per symbol; everything else is as
+    /// `warmup` returns it. Only the last `intraday_history_days` sessions have rows. A second call,
+    /// or a call after `next_session`, hands nothing to `on_session` and returns empty history.
+    pub fn warmup_streamed(&mut self, on_session: &mut WarmupSink<'_>) -> WarmupData {
+        if self.warm_done {
+            return self.empty_warmup();
+        }
+        self.warm_done = true;
+        self.run_warmup(Some(on_session))
+    }
+
+    fn empty_warmup(&self) -> WarmupData {
+        WarmupData {
+            daily: Vec::new(),
+            daily_rv: Vec::new(),
+            minute: Vec::new(),
+            benchmark_history: Vec::new(),
+            first_day: self.first_day,
+        }
+    }
+
     fn gen_day(&mut self, idx: usize, keep_rows: bool, want_truth: bool) -> (DayInfo, u64, Ts, DayResult) {
         let info = self.days[idx];
         let (seed, splice) = match (self.cfg.future_splice, self.splice_idx) {
@@ -299,14 +323,18 @@ impl SyntheticMarket {
             .collect()
     }
 
-    fn run_warmup(&mut self) -> WarmupData {
+    /// Generates the warm-up. With a `sink`, each session's minute rows (one `Vec<Bar>` per symbol,
+    /// in universe order) are handed to it as soon as the session is generated and then dropped, so
+    /// the returned `minute` is empty per symbol; without one they are kept in `minute`.
+    fn run_warmup(&mut self, mut sink: Option<&mut WarmupSink<'_>>) -> WarmupData {
         let n_sym = self.universe.len();
         let wd = self.cfg.warmup_days as usize;
         let ih = self.cfg.intraday_history_days as usize;
         let rh = self.cfg.regime_history_days as usize;
         let mut daily = vec![Vec::with_capacity(wd); n_sym];
         let mut daily_rv = vec![Vec::with_capacity(wd); n_sym];
-        let mut minute: Vec<Vec<Vec<Bar>>> = vec![Vec::with_capacity(ih); n_sym];
+        let keep = if sink.is_some() { 0 } else { ih };
+        let mut minute: Vec<Vec<Vec<Bar>>> = vec![Vec::with_capacity(keep); n_sym];
         let mut bench = Vec::with_capacity(rh);
         let bench_from = self.first_session - rh;
         let rows_from = self.first_session - ih;
@@ -322,8 +350,14 @@ impl SyntheticMarket {
                     daily[s].push(st.daily);
                     daily_rv[s].push(st.rv);
                 }
-                for (s, row) in res.rows.drain(..).enumerate() {
-                    minute[s].push(row);
+                if let Some(f) = sink.as_mut() {
+                    if !res.rows.is_empty() {
+                        f(&res.rows);
+                    }
+                } else {
+                    for (s, row) in res.rows.drain(..).enumerate() {
+                        minute[s].push(row);
+                    }
                 }
             }
         }
@@ -351,22 +385,16 @@ impl MarketProvider for SyntheticMarket {
     /// after `next_session`, which runs the warm-up itself) return empty history with `first_day`.
     fn warmup(&mut self) -> WarmupData {
         if self.warm_done {
-            return WarmupData {
-                daily: Vec::new(),
-                daily_rv: Vec::new(),
-                minute: Vec::new(),
-                benchmark_history: Vec::new(),
-                first_day: self.first_day,
-            };
+            return self.empty_warmup();
         }
         self.warm_done = true;
-        self.run_warmup()
+        self.run_warmup(None)
     }
 
     fn next_session(&mut self) -> Option<SessionData> {
         if !self.warm_done {
             self.warm_done = true;
-            self.run_warmup();
+            self.run_warmup(Some(&mut |_| {}));
         }
         if self.next_idx >= self.days.len() {
             return None;

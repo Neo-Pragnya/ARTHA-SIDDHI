@@ -68,6 +68,16 @@ impl RunOutcome {
     }
 }
 
+/// Expected peak memory of one backtest worker in MB (10⁶ bytes), for a universe of `symbols`
+/// symbols with the streamed warm-up: about 60 MB plus 0.8 MB per symbol (feature retention, model
+/// state, one session of minute bars at a time). An estimate fitted to the macOS peak memory
+/// footprint measured in WP-44 (50 → 101 MB, 100 → 146, 200 → 195, 400 → 355); maximum RSS runs
+/// about 1.3 times higher. Workers run whole seeds side by side, so a backtest with `w` workers
+/// needs about `w` times this.
+pub fn expected_worker_memory_mb(symbols: u32) -> u32 {
+    60 + symbols * 4 / 5
+}
+
 /// Builds the synthetic market of a run configuration: `burn_in_sessions` sessions before
 /// `start_day`, then `sessions` reported sessions.
 pub fn market_for(cfg: &RunConfig) -> Result<SyntheticMarket, CoreError> {
@@ -93,8 +103,10 @@ pub fn start_kernel(cfg: &RunConfig, market: &mut SyntheticMarket) -> Result<Ker
         )));
     }
     let universe = market.universe().clone();
-    let warm = market.warmup();
-    let mut kernel = Kernel::new(cfg.clone(), universe, warm)?;
+    // The warm-up is streamed: each session's minute bars are fed to the models and dropped
+    // before the next session is generated (docs/02 §10, WP-44).
+    let mut kernel =
+        Kernel::from_streamed_warmup(cfg.clone(), universe, |sink| market.warmup_streamed(sink))?;
     let mut buf = Vec::new();
     for _ in 0..cfg.burn_in_sessions {
         let Some(session) = market.next_session() else {

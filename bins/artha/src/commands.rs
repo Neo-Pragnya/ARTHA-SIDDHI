@@ -177,6 +177,16 @@ fn backtest(
         configs,
         keep_events,
     };
+    let threads = workers
+        .unwrap_or(opts.backtest_workers)
+        .clamp(1, plan.configs.len().max(1));
+    let symbols = plan.configs.first().map_or(0, |c| c.market.universe_size);
+    let per = artha_engine::expected_worker_memory_mb(symbols);
+    eprintln!(
+        "artha: expected peak memory about {} MB ({threads} worker{} x {per} MB for {symbols} symbols)",
+        per.saturating_mul(u32::try_from(threads).unwrap_or(u32::MAX)),
+        if threads == 1 { "" } else { "s" }
+    );
     let done = AtomicU32::new(0);
     let t0 = std::time::Instant::now();
     let report = run_report(

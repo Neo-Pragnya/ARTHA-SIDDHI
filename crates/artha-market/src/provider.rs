@@ -16,6 +16,10 @@ pub trait MarketProvider {
     fn next_session(&mut self) -> Option<SessionData>;
 }
 
+/// A receiver of streamed warm-up sessions: one call per session with `rows[i]`, symbol `i`'s
+/// minute bars (see `SyntheticMarket::warmup_streamed`).
+pub type WarmupSink<'a> = dyn FnMut(&[Vec<Bar>]) + 'a;
+
 /// History delivered before the first trading session.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WarmupData {
