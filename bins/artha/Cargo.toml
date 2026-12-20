@@ -21,8 +21,6 @@ artha-core.workspace = true
 artha-engine.workspace = true
 artha-store.workspace = true
 artha-api = { workspace = true, default-features = false }
-artha-eval.workspace = true
-artha-market.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 figment.workspace = true

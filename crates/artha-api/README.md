@@ -1,17 +1,55 @@
 # artha-api
 
-axum REST and WebSocket server, the OpenAPI document and the embedded console.
+axum REST and WebSocket server over the run driver, the OpenAPI document and the embedded console. Every
+body carries `meta.synthetic = true`: Phase 1 runs on the synthetic market only, with no live trading.
 
 ## Public surface
 
-To be filled by its work package. See [CODEMAP.md](../../CODEMAP.md) for the generated list of public items.
+- `AppState::new(ServerOptions, RunDefaults)`, `router(state)`, `serve(listener, state, shutdown)`,
+  `check_bind(addr, &ServerConfig)` (loopback only unless `allow_remote` and a non-empty `access_token`).
+- `routes::*`: every endpoint of docs/04 under `/api/v1`, wrapped in `Envelope { data, meta }`; errors
+  as `ErrorBody` with the codes of docs/04 §1 (`error::ApiError`). The extractors in `extract` answer
+  malformed bodies (422), queries and paths (400) with the same envelope.
+- `driver`: one `ActiveRun` per paper run. A thread owns the `PaperSession`, applies clock commands
+  (pause, step minute/scan/bucket/session, play at 1/10/60/300/600×, unpaced), queues kernel commands,
+  publishes an `ArcSwap<Snapshot>` every 50 ms and batches events to the store writer.
+- `hub`: broadcast task with per-channel `seq`, throttles (clock 100 ms, portfolio and quotes 250 ms,
+  symbol 500 ms), snapshot on subscribe, and a bounded queue per client; a full queue drops the client.
+- `ws`: `/ws` with `subscribe`, `unsubscribe`, `ping`; heartbeat every 15 s.
+- `backtest::BacktestPool` (worker threads, progress, `report.json` under `data_dir/runs/<id>/`),
+  `regen::RegenCache` (bars of stored runs regenerated from seed and config), `store::StoreHandle`.
+- `openapi::document()`: the utoipa document committed as `web/openapi.json` (`artha openapi --check`).
+- `console` (feature `console`, default): web/dist embedded with SPA fallback; `assets/` cached as
+  immutable, the rest `no-cache`; a plain "console not built" page when web/dist is absent.
 
 ## Dependencies
 
-`artha-core`, `artha-engine`, `artha-store` (dependency rule: `docs/02-architecture.md` §2).
+`artha-core`, `artha-engine`, `artha-store`, `artha-eval`, `artha-strategy`, `siddhi-features`, and
+`artha-market` at run time (bar regeneration for stored runs); tokio, axum, tower-http, utoipa,
+arc-swap, parking_lot; rust-embed and mime_guess behind `console`.
 
 ## Invariants
 
-- Only shell crates (`artha-store`, `artha-api`, `bins/artha`) may use tokio, files, sockets or the wall clock.
-- Cross-crate types live in `artha-core`; this crate does not re-export other crates' types.
+- Handlers never lock the kernel: they read the latest snapshot, the bar cache or the store, and send
+  commands to the driver over a channel (`202` with `applies_after`).
+- No bar, halt end or truth is served beyond the run's virtual clock; truth of an open day needs
+  `reveal=true`, which is recorded in the run's meta (in memory only).
+- A client's `seq` on a channel increases by one per frame; a snapshot repeats the current number.
+- Only shell crates use tokio, sockets, files or the wall clock; the driver's pacing is the only sleep.
+- Cross-crate types live in `artha-core`; store types are mirrored as DTOs only for the schema.
 - Every public item has a one-line doc comment.
+
+## Readings of the spec
+
+- The backtest `config_hash` is the run config hash with `seed = 0`, shared by every seed.
+- Stopping a paper run marks it `interrupted`; a finished one is `completed` or `halted`.
+- Metrics carry per-step timings (p50/p99) and events per second; per-stage timings are not split out.
+
+## How to test
+
+```bash
+cargo test -p artha-api   # unit tests; tests/rest.rs (every endpoint validated against the schema),
+                          # clock.rs, ws.rs (order, gap recovery, slow client), determinism.rs
+cargo test -p artha       # CLI: backtest report, start-up < 3 s, bind refusal, openapi --check
+make contracts determinism
+```

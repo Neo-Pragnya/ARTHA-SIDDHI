@@ -123,8 +123,6 @@ dependencies = [
  "artha-api",
  "artha-core",
  "artha-engine",
- "artha-eval",
- "artha-market",
  "artha-store",
  "chrono",
  "clap",
