@@ -4,10 +4,12 @@
  * `shadow` (`shadow` or `all`; Real by default), `status`, `strategy`, `bucket`, `day` (`all` for every session),
  * `plan` (selection), and the table's `sort`/`q`/`n`. The server filters by `shadow=` and `day=`.
  */
+
 import { useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { codeText, int } from '../../lib/format.ts';
 import { useChannels } from '../../lib/live.ts';
+import { pagingOf } from '../../lib/paged.ts';
 import { parseId } from '../../lib/plan.ts';
 import { usePolicy, useSymbolIndex } from '../../lib/queries.ts';
 import { formatDay } from '../../lib/time.ts';
@@ -143,6 +145,7 @@ function PlansScreen() {
           fetching={abstQ.isFetching}
           error={abstQ.error}
           onRetry={() => void abstQ.refetch()}
+          paging={pagingOf(abstQ)}
         />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
@@ -185,6 +188,7 @@ function PlansScreen() {
               fetching={plansQ.isFetching}
               error={plansQ.error}
               onRetry={() => void plansQ.refetch()}
+              paging={pagingOf(plansQ)}
               selected={sel}
               onSelect={(k) => {
                 setSel(k);

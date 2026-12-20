@@ -67,9 +67,8 @@ function RegimeBar({ regime }: { regime: MarketRegime | null }) {
         ))}
       </ul>
       <p className="m-0 text-meta text-muted">
-        Filtered model posterior (no calibration status in the contract) ·{' '}
-        {regime.warm ? 'warm' : 'not warm — strategies ignore it'} · model v{regime.model_version} ·{' '}
-        {formatTime(regime.as_of)}
+        Soft regime labels: model posterior, not calibrated · {regime.warm ? 'warm' : 'not warm — strategies ignore it'}{' '}
+        · model v{regime.model_version} · {formatTime(regime.as_of)}
       </p>
     </div>
   );

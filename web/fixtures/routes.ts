@@ -67,7 +67,19 @@ export function fail(code: ApiErrorCode, message: string): FixtureResponse {
   return { status: STATUS[code], body };
 }
 
+/** A page of a list with the whole filtered list's size, for `meta.total` (docs/04 §1). */
+export class Paged<T> extends Array<T> {
+  total = 0;
+  static paged<T>(items: readonly T[], total: number): Paged<T> {
+    const p = new Paged<T>();
+    p.push(...items);
+    p.total = total;
+    return p;
+  }
+}
+
 function ok<T>(s: FixtureSession, data: T, status = 200, changed = false): FixtureResponse {
+  const total = data instanceof Paged ? data.total : Array.isArray(data) ? data.length : null;
   const env: Envelope<T> = {
     data,
     meta: {
@@ -77,19 +89,23 @@ function ok<T>(s: FixtureSession, data: T, status = 200, changed = false): Fixtu
       as_of: toTs(s.market.now),
       synthetic: true,
       next_cursor: null,
-      total: null,
+      total,
     },
   };
+  // A plain array, not the subclass, goes on the wire.
+  if (data instanceof Paged) (env as { data: unknown }).data = [...data];
   return { status, body: env, changed };
 }
 
 const accepted = (s: FixtureSession, changed = true) =>
   ok(s, { accepted: true as const, applies_after: toTs(s.market.now) }, 202, changed);
 
-/** Newest first, `?limit=` (default 50, at most 500). */
-function page<T>(xs: readonly T[], q: URLSearchParams): T[] {
+/** Newest first, `?limit=` (default 50, at most 500) after `?offset=`, with the whole list's size. */
+export function page<T>(xs: readonly T[], q: URLSearchParams, newestFirst = true): Paged<T> {
   const limit = Math.min(500, Math.max(1, Number(q.get('limit') ?? 50) || 50));
-  return [...xs].reverse().slice(0, limit);
+  const offset = Math.max(0, Number(q.get('offset') ?? 0) || 0);
+  const ordered = newestFirst ? [...xs].reverse() : [...xs];
+  return Paged.paged(ordered.slice(offset, offset + limit), xs.length);
 }
 
 type Handler = (s: FixtureSession, m: Record<string, string>, r: FixtureRequest) => FixtureResponse;

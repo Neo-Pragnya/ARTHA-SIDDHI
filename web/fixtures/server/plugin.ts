@@ -6,9 +6,11 @@
  * Variants: header `x-fixture: empty|norun|error|slow` (the console forwards `?fixture=` from its URL) or
  * `?fixture=` on the API URL. `POST /api/v1/__fixture/reset` restarts the session (end-to-end tests).
  */
+
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin, ViteDevServer } from 'vite';
 import { WebSocketServer } from 'ws';
+import { resetCases } from '../cases.ts';
 import { Hub, type HubClient } from '../hub.ts';
 import { route, type Variant } from '../routes.ts';
 import { FixtureSession } from '../session.ts';
@@ -51,6 +53,7 @@ export function fixtureServer(opts: { seed?: number } = {}): Plugin {
   };
 
   const reset = () => {
+    resetCases();
     const clients = hub.clients;
     session = new FixtureSession(opts.seed ?? 7);
     hub = new Hub(session);

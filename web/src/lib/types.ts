@@ -221,6 +221,51 @@ export type BacktestReport = Omit<Wire<S['BacktestReport']>, 'status'> & { statu
 /** One day of the across-seed equity band (5th, 50th and 95th percentile of equity). */
 export type EquityBandPoint = Wire<S['EquityBandPoint']>;
 
+// ─────────────────────────── backtest methods and the case library (docs/04 §8a, WP-46) ───────────────────────────
+
+/** The market presets of docs/05 §12 (`null` switches every directional term of the generator off). */
+export type MarketPreset = S['MarketPreset'];
+/** One dotted configuration key and its default value (`GET /config/keys`). */
+export type ConfigKey = Wire<S['ConfigKey']>;
+/** A key and value of a sweep grid point. */
+export type SetEntry = Wire<S['SetEntry']>;
+export type SweepPoint = Wire<S['SweepPoint']>;
+export type SweepSummary = Wire<S['SweepSummary']>;
+/** One seed of a paired comparison: `diff = b − a` (paired only). */
+export type SeedValue = Wire<S['SeedValue']>;
+export type ComparedMetric = Wire<S['ComparedMetric']>;
+export type Comparison = Wire<S['Comparison']>;
+export type CaseLevel = S['Level'];
+export type CaseListItem = Wire<S['CaseListItem']>;
+/**
+ * One expectation as written in the case file: `kind`, `note`, optional `run` and `count`, and field matchers (any
+ * other key). The document types the matchers as an empty object, so they are read as a record here.
+ */
+export type CaseExpect = { kind: string; note: string; run?: string | null; count?: unknown } & Record<string, unknown>;
+/** The parsed case file. `run` is the `[run]` overlay (the document's `RunSpec`). */
+export type CaseFile = Omit<Wire<S['CaseFile']>, 'expect' | 'control'> & {
+  expect: CaseExpect[];
+  control: Record<string, unknown> | null;
+};
+export type CaseRunSpec = Wire<S['RunSpec']>;
+/** One expectation's result; `expected` and `observed` hold the matched keys (observed: of the best row). */
+export type ExpectResult = Omit<Wire<S['ExpectResult']>, 'expected'> & { expected: Record<string, unknown> };
+export type CaseResult = Omit<Wire<S['CaseResult']>, 'expectations'> & { expectations: ExpectResult[] };
+/**
+ * `GET /cases/{id}` as the document types it (matchers as `Record<string, never>`); `lib/adapt/cases.ts` reads it as
+ * `CaseDetail`.
+ */
+export type CaseDetailWire = Wire<S['CaseDetail']>;
+export type CaseDetail = Omit<Wire<S['CaseDetail']>, 'case' | 'expectations' | 'last'> & {
+  case: CaseFile;
+  expectations: CaseExpect[];
+  last: CaseResult | null;
+};
+export type CaseRunBody = S['CaseRunBody'];
+/** `POST /cases/{id}/run` as the document types it; read as `CaseRunResult` by `lib/adapt/cases.ts`. */
+export type CaseRunResultWire = Wire<S['CaseRunResult']>;
+export type CaseRunResult = Omit<Wire<S['CaseRunResult']>, 'result'> & { result: CaseResult | null };
+
 // ─────────────────────────── API envelope and errors (docs/04 §1) ───────────────────────────
 
 export type Meta = Wire<S['Meta']>;

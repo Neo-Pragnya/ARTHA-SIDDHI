@@ -32,7 +32,8 @@ test('typical: the pipeline table, status filter and counts', async ({ page }) =
   await page.goto('/plans');
   await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
   const rows = plansTable(page).locator('tbody tr');
-  await expect(rows.first()).toBeVisible();
+  // Wait for the first page: while it loads the table shows eight placeholder rows.
+  await expect(plansTable(page).locator('tbody tr:not([data-placeholder])').first()).toBeVisible();
   const total = await rows.count();
   expect(total).toBeGreaterThan(5);
   const filters = page.getByRole('group', { name: 'Filter plans by status' });
@@ -52,7 +53,7 @@ test('typical: the pipeline table, status filter and counts', async ({ page }) =
 
 test('keyboard: j moves the selection, Enter moves focus to the trail', async ({ page }) => {
   await page.goto('/plans');
-  const first = plansTable(page).locator('tbody tr').first();
+  const first = plansTable(page).locator('tbody tr:not([data-placeholder])').first();
   await expect(first).toBeVisible();
   await first.focus();
   await page.keyboard.press('j');
@@ -108,13 +109,13 @@ test('abstentions tab answers why nothing was proposed', async ({ page }) => {
   await expect(page).toHaveURL(/tab=abstentions/);
   await expect(page.getByTestId('abstention-headline')).toContainText(/abstentions? against \d+ plans?/);
   const table = page.getByRole('table', { name: 'Abstentions' });
-  await expect(table.locator('tbody tr').first()).toBeVisible();
+  await expect(table.locator('tbody tr:not([data-placeholder])').first()).toBeVisible();
   const codes = page.getByRole('group', { name: 'Filter abstentions by code' });
   const second = codes.getByRole('button').nth(1);
   const code = await second.getAttribute('data-filter');
   await second.click();
   await expect(page).toHaveURL(new RegExp(`code=${code}`));
-  await table.locator('tbody tr').first().click();
+  await table.locator('tbody tr:not([data-placeholder])').first().click();
   await expect(page.getByRole('list', { name: 'Abstention evidence' })).toBeVisible();
 });
 

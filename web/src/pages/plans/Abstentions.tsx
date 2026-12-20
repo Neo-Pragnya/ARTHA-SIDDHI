@@ -12,7 +12,7 @@ import { EvidenceList } from '../../ui/evidence/EvidenceList.tsx';
 import { FilterBar } from '../../ui/filters.tsx';
 import { Facts, InspectorSection as Section } from '../../ui/inspector.tsx';
 import { Badge, Empty } from '../../ui/kit.tsx';
-import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
+import { type Column, DataTable, type DataTableProps, useUrlSelection } from '../../ui/table/DataTable.tsx';
 import {
   ABSTAIN_MEANING,
   abstentionHeadline,
@@ -22,7 +22,6 @@ import {
   hrefWithRun,
   parseAbstainCode,
 } from './model.ts';
-import { LIST_LIMIT } from './queries.ts';
 
 interface Row {
   a: Abstention;
@@ -114,7 +113,9 @@ export function AbstentionsView({
   fetching,
   error,
   onRetry,
+  paging,
 }: {
+  paging?: DataTableProps<unknown>['paging'];
   list: readonly Abstention[] | undefined;
   planCount: number;
   symbols: Map<number, SymbolInfo>;
@@ -146,7 +147,7 @@ export function AbstentionsView({
       <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-3 xl:overflow-y-auto">
         {list && (
           <p className="m-0 text-body" data-testid="abstention-headline">
-            {abstentionHeadline(planCount, list, LIST_LIMIT)}
+            {abstentionHeadline(planCount, list, paging?.total ?? null)}
           </p>
         )}
         {summary.length > 0 && (
@@ -170,6 +171,7 @@ export function AbstentionsView({
           onSelect={setSel}
           defaultSort="time:desc"
           filterable
+          paging={paging}
           loading={loading}
           fetching={fetching}
           error={error ?? undefined}

@@ -4,19 +4,20 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isStillRunning } from '../../lib/adapt/backtests.ts';
-import { api, errorText, refreshAfterChange, unwrap } from '../../lib/api.ts';
+import { api, errorText, refreshAfterChange, unwrap, unwrapEnvelope } from '../../lib/api.ts';
 import { globalKeys, runScope } from '../../lib/keys.ts';
+import { usePagedList } from '../../lib/paged.ts';
 import type { CreateBacktestBody, CreateRunBody, RunId } from '../../lib/types.ts';
 import { announce } from '../../ui/store.ts';
 
 /** Poll interval while a backtest runs (ms). */
 export const POLL_MS = 1000;
 
+/** Every stored run, page by page (`meta.total` counts them all). */
 export function useRuns() {
-  return useQuery({
-    queryKey: globalKeys.runs(),
-    queryFn: async () => unwrap(await api.GET('/runs')),
-  });
+  return usePagedList(globalKeys.runs(), async (offset, limit) =>
+    unwrapEnvelope(await api.GET('/runs', { params: { query: { offset, limit } } })),
+  );
 }
 
 export function useSummary(run: RunId | null) {
@@ -67,13 +68,16 @@ export function useDeleteRun() {
   });
 }
 
+/** Backtests page by page, polled while one is queued or running. */
 export function useBacktests() {
-  return useQuery({
-    queryKey: globalKeys.backtests,
-    queryFn: async () => unwrap(await api.GET('/backtests')),
-    refetchInterval: (q) =>
-      q.state.data?.some((b) => b.status === 'running' || b.status === 'queued') ? POLL_MS * 2 : false,
-  });
+  return usePagedList(
+    globalKeys.backtests,
+    async (offset, limit) => unwrapEnvelope(await api.GET('/backtests', { params: { query: { offset, limit } } })),
+    {
+      refetchInterval: (items) =>
+        items?.some((b) => b.status === 'running' || b.status === 'queued') ? POLL_MS * 2 : false,
+    },
+  );
 }
 
 /**
@@ -94,7 +98,11 @@ export function useStartBacktest() {
   return useMutation({
     mutationFn: async (body: CreateBacktestBody) => unwrap(await api.POST('/backtests', { body })),
     onSuccess: (r) => {
-      announce(`Backtest ${r.report_id} started.`);
+      announce(
+        r.sweep_id
+          ? `Sweep ${r.sweep_id} started: ${r.report_ids.length} reports, one per grid point.`
+          : `Backtest ${r.report_id} started.`,
+      );
       void refreshAfterChange(qc, [globalKeys.backtests]);
     },
   });

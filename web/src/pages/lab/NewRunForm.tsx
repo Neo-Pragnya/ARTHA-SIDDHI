@@ -1,6 +1,6 @@
 /**
  * "New paper run" (docs/12 §6.7): seed, sessions, starting cash, universe size, label, burn-in sessions, the
- * exercise preset and policy overrides, shown as a diff against `GET /config/defaults`. Submitting creates the run (it becomes the active run) and opens the Desk.
+ * exercise preset, the market preset (with the null-market notice) and policy overrides, shown as a diff against `GET /config/defaults`. Submitting creates the run (it becomes the active run) and opens the Desk.
  */
 import { type FormEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -8,6 +8,7 @@ import { ApiError } from '../../lib/api.ts';
 import { codeText } from '../../lib/format.ts';
 import type { ConfigDefaults } from '../../lib/types.ts';
 import { Button, Card, ErrorBox, Field, focusFirstInvalid, Skeleton } from '../../ui/kit.tsx';
+import { MarketPresetField, NullMarketNote } from './MarketPresetField.tsx';
 import {
   type DraftErrors,
   emptyDraft,
@@ -88,7 +89,13 @@ function Form({ defaults, onCancel }: { defaults: ConfigDefaults; onCancel: () =
             <option value="exercise">Exercise (machinery test)</option>
           </select>
         </Field>
+        <MarketPresetField
+          value={d.marketPreset ?? ''}
+          onChange={(v) => setD((x) => ({ ...x, marketPreset: v }))}
+          testId="market-preset-select"
+        />
       </div>
+      <NullMarketNote value={d.marketPreset ?? ''} />
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 rounded-2 border border-border p-3">
         <legend className="px-1 text-meta font-semibold text-muted">Policy overrides</legend>
         <div className="flex flex-wrap items-center gap-2">

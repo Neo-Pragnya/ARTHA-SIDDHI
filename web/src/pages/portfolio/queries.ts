@@ -2,21 +2,19 @@
  * Portfolio screen queries and the close command (docs/04 §7). The snapshot comes live from the `portfolio`
  * channel (`usePortfolio` in the shell); positions and the ledger refresh on the `orders` and `trades` channels.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorText, refreshAfterChange, unwrap, useRunId } from '../../lib/api.ts';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { api, errorText, refreshAfterChange, unwrap, unwrapEnvelope, useRunId } from '../../lib/api.ts';
 import { runScope } from '../../lib/keys.ts';
+import { usePagedList } from '../../lib/paged.ts';
 import { announce } from '../../ui/store.ts';
-import { LIST_LIMIT } from '../plans/queries.ts';
 
 export function useLedger() {
   const run = useRunId();
-  return useQuery({
-    queryKey: runScope(run, 'ledger', { limit: LIST_LIMIT }),
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/runs/{run_id}/ledger', { params: { path: { run_id: run }, query: { limit: LIST_LIMIT } } }),
-      ),
-  });
+  return usePagedList(runScope(run, 'ledger'), async (offset, limit) =>
+    unwrapEnvelope(
+      await api.GET('/runs/{run_id}/ledger', { params: { path: { run_id: run }, query: { offset, limit } } }),
+    ),
+  );
 }
 
 /** Close a position at market through the gate; the fill arrives by event. */

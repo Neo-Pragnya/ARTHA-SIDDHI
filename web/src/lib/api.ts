@@ -6,6 +6,7 @@
  */
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
+import { isCurrentRunRead, knowledge, NO_RUN_BODY, noteActive, noteMeta, noteNone, startsRun } from './active-run.ts';
 import { runFromSearch } from './keys.ts';
 import type { paths as GeneratedPaths } from './schema';
 import type {
@@ -16,11 +17,17 @@ import type {
   BacktestReport,
   Bar,
   CalibrationReport,
+  CaseDetailWire,
+  CaseListItem,
+  CaseRunBody,
+  CaseRunResultWire,
   CatalystItem,
   ClockCommand,
   ClockState,
   CommandAck,
+  Comparison,
   ConfigDefaults,
+  ConfigKey,
   CreateBacktestBody,
   CreateRunBody,
   Deleted,
@@ -55,6 +62,7 @@ import type {
   ScreenerSnapshot,
   StrategyInfo,
   StrategyToggleBody,
+  SweepSummary,
   SymbolDetail,
   SymbolInfo,
   TradeItem,
@@ -120,6 +128,12 @@ export interface Paths {
   '/runs/{run_id}/truth/symbols/{ticker}': { get: Op<TruthSymbolDay> };
   '/backtests': { get: Op<BacktestListItem[]>; post: Op<BacktestCreated, CreateBacktestBody> };
   '/backtests/{report_id}': { get: Op<BacktestReport>; delete: Op<Deleted> };
+  '/backtests/compare': { get: Op<Comparison> };
+  '/backtests/sweeps/{sweep_id}': { get: Op<SweepSummary> };
+  '/config/keys': { get: Op<ConfigKey[]> };
+  '/cases': { get: Op<CaseListItem[]> };
+  '/cases/{case_id}': { get: Op<CaseDetailWire> };
+  '/cases/{case_id}/run': { post: Op<CaseRunResultWire, CaseRunBody> };
 }
 
 type Method = 'get' | 'post' | 'delete';
@@ -218,7 +232,37 @@ function fixtureHeader(): Record<string, string> {
   return f ? { 'x-fixture': f } : {};
 }
 
+/** One `/meta` request shared by every run-scoped read that waits for it (see `lib/active-run.ts`). */
+let metaInFlight: Promise<unknown> | null = null;
+
+/**
+ * Asks `/meta` once (shared) and records whether a run is active. A failure leaves the gate unknown, so the read is
+ * sent and fails or succeeds on its own.
+ */
+function learnActiveRun(): Promise<unknown> {
+  metaInFlight ??= send('GET', `${BASE}/meta`, undefined).finally(() => {
+    metaInFlight = null;
+  });
+  return metaInFlight;
+}
+
 async function call<T>(method: string, url: string, body: unknown, signal?: AbortSignal): Promise<FetchResult<T>> {
+  if (isCurrentRunRead(method, url, BASE)) {
+    if (knowledge(Date.now()) === 'unknown') await learnActiveRun();
+    if (knowledge(Date.now()) === 'none')
+      return { error: NO_RUN_BODY, response: new Response(null, { status: 404, statusText: 'Not Found' }) };
+  }
+  const r = await send<T>(method, url, body, signal);
+  const now = Date.now();
+  if (url === `${BASE}/meta` && r.data) noteMeta((r.data.data as { active_run?: unknown }).active_run ?? null, now);
+  else if (isCurrentRunRead(method, url, BASE)) {
+    if (r.data) noteActive(now);
+    else if (r.response.status === 404) noteNone(now);
+  } else if (startsRun(method, url, BASE) && r.data) noteActive(now);
+  return r;
+}
+
+async function send<T>(method: string, url: string, body: unknown, signal?: AbortSignal): Promise<FetchResult<T>> {
   let response: Response;
   try {
     response = await fetch(url, {

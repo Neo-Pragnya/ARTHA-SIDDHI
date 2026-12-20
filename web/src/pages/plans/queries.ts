@@ -4,8 +4,9 @@
  */
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { api, unwrap, useRunId } from '../../lib/api.ts';
+import { api, unwrap, unwrapEnvelope, useRunId } from '../../lib/api.ts';
 import { runScope } from '../../lib/keys.ts';
+import { usePagedList } from '../../lib/paged.ts';
 import { MAX_PAGE } from '../../lib/queries.ts';
 import type { PlanTrailResponse, TradingDay } from '../../lib/types.ts';
 
@@ -17,11 +18,12 @@ export const LIST_LIMIT = MAX_PAGE;
  */
 export function usePlans(shadow: 'exclude' | 'only' | 'include' = 'exclude', day: TradingDay | null = null) {
   const run = useRunId();
-  const query = { limit: LIST_LIMIT, shadow, ...(day ? { day } : {}) };
-  return useQuery({
-    queryKey: runScope(run, 'plans', query),
-    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/plans', { params: { path: { run_id: run }, query } })),
-  });
+  const query = { shadow, ...(day ? { day } : {}) };
+  return usePagedList(runScope(run, 'plans', query), async (offset, limit) =>
+    unwrapEnvelope(
+      await api.GET('/runs/{run_id}/plans', { params: { path: { run_id: run }, query: { ...query, offset, limit } } }),
+    ),
+  );
 }
 
 const trailQuery = (run: string, id: number) => ({
@@ -52,10 +54,12 @@ export function usePlanTrails(ids: readonly number[]): Map<number, PlanTrailResp
 /** Abstentions of the run, `day=` when one session is in view. */
 export function useAbstentions(day: TradingDay | null = null) {
   const run = useRunId();
-  const query = { limit: LIST_LIMIT, ...(day ? { day } : {}) };
-  return useQuery({
-    queryKey: runScope(run, 'abstentions', query),
-    queryFn: async () =>
-      unwrap(await api.GET('/runs/{run_id}/abstentions', { params: { path: { run_id: run }, query } })),
-  });
+  const query = day ? { day } : {};
+  return usePagedList(runScope(run, 'abstentions', query), async (offset, limit) =>
+    unwrapEnvelope(
+      await api.GET('/runs/{run_id}/abstentions', {
+        params: { path: { run_id: run }, query: { ...query, offset, limit } },
+      }),
+    ),
+  );
 }

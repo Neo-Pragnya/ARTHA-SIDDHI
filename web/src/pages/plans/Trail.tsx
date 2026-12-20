@@ -5,6 +5,7 @@
  */
 import { forwardRef } from 'react';
 import { Link, useLocation } from 'react-router';
+import { useRunId } from '../../lib/api.ts';
 import { codeText, int, money, moneySigned, num, price, prob as probText, rMultiple } from '../../lib/format.ts';
 import { entryPrice } from '../../lib/plan.ts';
 import { formatDateTime, formatDuration, formatTime } from '../../lib/time.ts';
@@ -12,11 +13,13 @@ import type { PlanTrailResponse, Policy, SymbolInfo } from '../../lib/types.ts';
 import { BucketMark } from '../../ui/BucketMark.tsx';
 import { ProbBar } from '../../ui/charts/svg.tsx';
 import { CheckList } from '../../ui/evidence/CheckList.tsx';
+import { calibrationFacts } from '../../ui/evidence/calibration.ts';
 import { EvidenceList } from '../../ui/evidence/EvidenceList.tsx';
 import { checkLabel, RISK_CODE_MEANING } from '../../ui/evidence/model.ts';
 import { PlanTrail } from '../../ui/evidence/PlanTrail.tsx';
 import { type Fact, Facts, InspectorSection as Section } from '../../ui/inspector.tsx';
 import { Badge, Empty, ErrorBox, Skeleton, StateBadge } from '../../ui/kit.tsx';
+import { useCalibration } from '../evaluation/queries.ts';
 import { orderKindText, relationText } from '../orders/model.ts';
 import {
   ABSTAIN_MEANING,
@@ -43,6 +46,9 @@ function Note({ tone, children }: { tone: 'muted' | 'warn'; children: string }) 
 
 function PlanSection({ t, sym }: { t: PlanTrailResponse; sym: SymbolInfo | undefined }) {
   const p = t.plan;
+  const calibration = useCalibration(useRunId());
+  const offset = calibration.data?.by_strategy.find((x) => x.id === p.strategy.id) ?? null;
+  const calib = calibrationFacts(p, offset);
   const o = p.outcome;
   const pt = probText(o.p_target);
   const tick = sym?.tick;
@@ -84,6 +90,17 @@ function PlanSection({ t, sym }: { t: PlanTrailResponse; sym: SymbolInfo | undef
         <ProbBar prob={o.p_target} width={120} label={`P(target) of plan ${p.id}`} />
       </div>
       <Facts items={outcome} />
+      <Facts
+        items={calib.map((c) => ({
+          label: c.label,
+          value: (
+            <span title={c.note}>
+              {c.value}
+              {c.note && <span className="block text-meta text-muted">{c.note}</span>}
+            </span>
+          ),
+        }))}
+      />
       {p.invalidation.length > 0 && (
         <p className="m-0 text-meta text-muted">
           Invalidation:{' '}

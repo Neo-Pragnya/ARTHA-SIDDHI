@@ -42,7 +42,7 @@ test('typical: cash split, settle dates, available = settled − reserved', asyn
     // A sale on Tue 14 Jan settles T+1, on Wed 15 Jan.
     await expect(page.getByTestId('settlements')).toContainText('15 Jan 2025');
   }
-  await expect(page.getByTestId('limits').locator('tbody tr').first()).toBeVisible();
+  await expect(page.getByTestId('limits').locator('tbody tr:not([data-placeholder])').first()).toBeVisible();
 });
 
 test('buckets: the current one marked, disabled ones explained, envelopes do not refill', async ({ page }) => {
@@ -79,7 +79,7 @@ test('keyboard: close a position through the confirm dialog', async ({ page }) =
 
 test('ledger kind filter lives in the URL', async ({ page }) => {
   await page.goto('/portfolio');
-  await expect(ledger(page).locator('tbody tr').first()).toBeVisible();
+  await expect(ledger(page).locator('tbody tr:not([data-placeholder])').first()).toBeVisible();
   await page.getByRole('group', { name: 'Filter the ledger by kind' }).getByRole('button', { name: /^buy/i }).click();
   await expect(page).toHaveURL(/kind=buy/);
   await expect

@@ -2,18 +2,20 @@
  * Portfolio (docs/12 §6.4): cash with its settlement rules, exposure against the policy limits, bucket envelopes,
  * positions and the cash ledger. Query string: `kind` (ledger filter) and the tables' `psort`/`pn`, `lsort`/`lq`/`ln`.
  */
+
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useRunId } from '../../lib/api.ts';
 import { moneySigned, pctSigned } from '../../lib/format.ts';
 import { runScope } from '../../lib/keys.ts';
 import { useChannels } from '../../lib/live.ts';
+import { pagingOf } from '../../lib/paged.ts';
 import { usePolicy, usePositions, useSymbolIndex } from '../../lib/queries.ts';
 import { formatTime } from '../../lib/time.ts';
 import { Badge, Card, PageHeader } from '../../ui/kit.tsx';
 import { useClock, usePortfolio, useReadOnly } from '../../ui/shell/queries.ts';
 import { RunGate } from '../../ui/shell/RunGate.tsx';
-import { LIST_LIMIT, usePlans } from '../plans/queries.ts';
+import { usePlans } from '../plans/queries.ts';
 import { BucketsCard } from './Buckets.tsx';
 import { equityAtOpen, ledgerRows, positionRows } from './model.ts';
 import { useClosePosition, useLedger } from './queries.ts';
@@ -103,7 +105,7 @@ function PortfolioScreen() {
             fetching={ledgerQ.isFetching}
             error={ledgerQ.error}
             onRetry={() => void ledgerQ.refetch()}
-            limit={LIST_LIMIT}
+            paging={pagingOf(ledgerQ)}
           />
         </Card>
       </div>

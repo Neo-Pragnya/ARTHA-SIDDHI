@@ -10,7 +10,7 @@ test('runs: keyboard selection opens a stored run in Evaluation', async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: 'Lab' })).toBeVisible();
   const table = page.getByRole('table', { name: 'Runs' });
   await expect(table.locator('tbody tr')).toHaveCount(26);
-  await table.locator('tbody tr').first().focus();
+  await table.locator('tbody tr:not([data-placeholder])').first().focus();
   await page.keyboard.press('j');
   await expect(page).toHaveURL(/sel=run_bt0000000021/);
   await page.keyboard.press('Enter');

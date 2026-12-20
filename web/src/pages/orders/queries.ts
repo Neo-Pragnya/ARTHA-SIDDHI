@@ -3,20 +3,18 @@
  * `fills` (lib/live-core.ts INVALIDATIONS).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorText, refreshAfterChange, unwrap, useRunId } from '../../lib/api.ts';
+import { api, errorText, refreshAfterChange, unwrap, unwrapEnvelope, useRunId } from '../../lib/api.ts';
 import { runScope } from '../../lib/keys.ts';
+import { usePagedList } from '../../lib/paged.ts';
 import { announce } from '../../ui/store.ts';
-import { LIST_LIMIT } from '../plans/queries.ts';
 
 export function useOrders() {
   const run = useRunId();
-  return useQuery({
-    queryKey: runScope(run, 'orders', { limit: LIST_LIMIT }),
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/runs/{run_id}/orders', { params: { path: { run_id: run }, query: { limit: LIST_LIMIT } } }),
-      ),
-  });
+  return usePagedList(runScope(run, 'orders'), async (offset, limit) =>
+    unwrapEnvelope(
+      await api.GET('/runs/{run_id}/orders', { params: { path: { run_id: run }, query: { offset, limit } } }),
+    ),
+  );
 }
 
 /** One order with its fills. */

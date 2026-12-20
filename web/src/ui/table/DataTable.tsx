@@ -15,6 +15,7 @@ import {
   type ColumnModel,
   changedCells,
   deriveView,
+  footerText,
   parseShown,
   parseSort,
   serializeSort,
@@ -54,6 +55,12 @@ export interface DataTableProps<R> {
   live?: boolean;
   /** Extra classes for a row (for example a marker for shadow plans); the row must also say it in words. */
   rowClassName?: (row: R) => string | undefined;
+  /**
+   * Server-paged lists (`lib/paged.ts`): the whole list's size from `meta.total`, whether the server has another
+   * page, and how to load it. The footer then counts against the whole list and "Load more" asks for the next page
+   * once every loaded row is shown.
+   */
+  paging?: { total: number | null; hasMore: boolean; loadMore: () => void; loadingMore: boolean };
 }
 
 export function DataTable<R>(p: DataTableProps<R>) {
@@ -238,7 +245,7 @@ export function DataTable<R>(p: DataTableProps<R>) {
               {p.loading && noRows
                 ? Array.from({ length: 8 }, (_, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows
-                    <tr key={i}>
+                    <tr key={i} data-placeholder="">
                       {columns.map((c) => (
                         <td key={c.id}>
                           <div className="as-skeleton h-3" />
@@ -282,13 +289,25 @@ export function DataTable<R>(p: DataTableProps<R>) {
       )}
       {!noRows && (
         <div className="flex flex-wrap items-center gap-2 text-meta text-muted">
-          <span className="tabular">
-            Showing {Math.min(shown, view.total)} of {view.total}
-            {view.total !== view.all ? ` (filtered from ${view.all})` : ''}
+          <span className="tabular" data-testid="table-count">
+            {footerText(Math.min(shown, view.total), view.total, view.all, p.paging?.total ?? null)}
           </span>
           {view.hasMore && (
             <Button variant="ghost" onClick={() => setParam(nParam, String(view.next))}>
               Show {view.moreCount} more
+            </Button>
+          )}
+          {!view.hasMore && p.paging?.hasMore && (
+            <Button
+              variant="ghost"
+              busy={p.paging.loadingMore}
+              busyLabel="Loading…"
+              onClick={() => {
+                p.paging?.loadMore();
+                setParam(nParam, String(view.next));
+              }}
+            >
+              Load more
             </Button>
           )}
         </div>

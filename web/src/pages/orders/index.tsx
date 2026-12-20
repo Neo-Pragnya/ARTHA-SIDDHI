@@ -3,10 +3,12 @@
  * slippage in basis points) and parent / child / OCO relations in the inspector. Query string: `status`, `plan`,
  * `order` (selection), and the table's `sort`/`q`/`n`.
  */
+
 import { useMemo, useRef } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { codeText, int, price } from '../../lib/format.ts';
 import { useChannels } from '../../lib/live.ts';
+import { pagingOf } from '../../lib/paged.ts';
 import { parseId } from '../../lib/plan.ts';
 import { useSymbolIndex } from '../../lib/queries.ts';
 import { formatTime } from '../../lib/time.ts';
@@ -232,6 +234,7 @@ function OrdersScreen() {
             )}
           </div>
           <DataTable
+            paging={pagingOf(q)}
             caption="Orders"
             rows={rows}
             columns={columns}
