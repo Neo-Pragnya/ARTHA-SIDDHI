@@ -77,6 +77,8 @@ mime_guess = "2.0.5"
 arc-swap = "1.9.5"
 parking_lot = "0.13.0"
 futures = "0.3.34"
+# WebSocket client for the API integration tests (the version axum's `ws` feature uses).
+tokio-tungstenite = "0.29.0"
 # testing
 proptest = "1.12.0"
 insta = { version = "1.49.0", features = ["json"] }

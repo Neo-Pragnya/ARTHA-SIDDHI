@@ -1,51 +1,104 @@
 //! `artha` — command-line entry of ARTHA SIDDHI: serve, backtest, gen, report, openapi.
 //!
-//! Phase 1 skeleton: every subcommand reports which work package will provide it and exits non-zero.
+//! Every result is on a synthetic market. There is no live trading and no outbound network call.
+
+mod commands;
+mod config;
+mod logging;
 
 use clap::{Parser, Subcommand};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 /// ARTHA SIDDHI: research and paper trading on a synthetic market. No live trading.
 #[derive(Debug, Parser)]
 #[command(name = "artha", version, about, long_about = None)]
-struct Cli {
+pub struct Cli {
+    /// Configuration directory (`artha.toml`, `market.toml`, `policy.toml`, …).
+    #[arg(long, global = true, default_value = "config")]
+    pub config: PathBuf,
+    /// Data directory (database, run artefacts, logs); overrides `data_dir` of `artha.toml`.
+    #[arg(long, global = true)]
+    pub data_dir: Option<PathBuf>,
+    /// Subcommand.
     #[command(subcommand)]
-    command: Cmd,
+    pub command: Cmd,
 }
 
 /// Subcommands.
 #[derive(Debug, Subcommand)]
-enum Cmd {
-    /// Start the API server and the console.
-    Serve,
-    /// Run a headless backtest over seeds and sessions.
-    Backtest,
-    /// Generate a synthetic market day and print it.
-    Gen,
-    /// Print a stored backtest or run report.
-    Report,
-    /// Print the OpenAPI document.
-    Openapi,
-}
-
-impl Cmd {
-    /// Which part of the plan provides the subcommand.
-    fn provider(&self) -> &'static str {
-        match self {
-            Self::Serve | Self::Openapi => "the API work package (artha-api)",
-            Self::Backtest => "the engine work package (artha-engine)",
-            Self::Gen => "the synthetic market work package (artha-market)",
-            Self::Report => "the evaluation work package (artha-eval)",
-        }
-    }
+pub enum Cmd {
+    /// Start the API server and the console (default 127.0.0.1:8787).
+    Serve {
+        /// Bind address; overrides `server.bind`.
+        #[arg(long)]
+        bind: Option<String>,
+    },
+    /// Run a headless multi-seed backtest and store its report.
+    Backtest {
+        /// Seeds: `1..3` (inclusive), `1,2,3` or `7`.
+        #[arg(long, default_value = "1..3")]
+        seeds: String,
+        /// Sessions per seed.
+        #[arg(long, default_value_t = 20)]
+        sessions: u32,
+        /// Universe size (symbols, benchmark included); overrides `market.universe_size`.
+        #[arg(long)]
+        universe: Option<u32>,
+        /// Report label.
+        #[arg(long)]
+        label: Option<String>,
+        /// Worker threads (default: cores − 1).
+        #[arg(long)]
+        workers: Option<usize>,
+        /// First trading day (YYYY-MM-DD).
+        #[arg(long)]
+        start_day: Option<String>,
+        /// Print the whole report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Generate synthetic sessions and print a summary, or one symbol's minute bars as CSV.
+    Gen {
+        /// Seed.
+        #[arg(long, default_value_t = 7)]
+        seed: u64,
+        /// Sessions.
+        #[arg(long, default_value_t = 1)]
+        sessions: u32,
+        /// Universe size; overrides `market.universe_size`.
+        #[arg(long)]
+        universe: Option<u32>,
+        /// Print this ticker's one-minute bars as CSV.
+        #[arg(long)]
+        symbol: Option<String>,
+    },
+    /// List stored backtest reports, or print one.
+    Report {
+        /// Report id; omit to list.
+        id: Option<String>,
+        /// Print the whole report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Print the OpenAPI document, write it, or check the committed copy.
+    Openapi {
+        /// Fail when the file at `--out` differs from the generated document.
+        #[arg(long)]
+        check: bool,
+        /// File to write (or check); without it the document goes to standard output.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    eprintln!(
-        "artha {:?}: not implemented yet (provided by {})",
-        cli.command,
-        cli.command.provider()
-    );
-    ExitCode::from(2)
+    match commands::run(cli) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("artha: {e:#}");
+            ExitCode::FAILURE
+        }
+    }
 }
