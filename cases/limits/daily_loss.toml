@@ -1,0 +1,53 @@
+id = "limits.daily_loss"
+title = "The daily loss limit trips: working entries are cancelled and new entries refused for the rest of the session"
+shows = "docs/09-portfolio-and-risk.md#kill-switch-and-loss-limits"
+level = "run"
+covers = ["topic:limits:daily_loss"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_daily_loss" = 0.0005 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 50.0], [90, 47.0], [390, 47.0]] },
+  { type = "path", symbol = 4, day_offset = 0, waypoints = [[0, 40.0], [390, 40.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 40, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "limit", px = 39.0 }, stop_px = 38.0 } },
+  { day_offset = 0, minute = 150, command = { type = "manual_order", symbol = 4, side = "buy", qty = 50, kind = { type = "market" }, stop_px = 39.0 } },
+]
+
+[[expect]]
+kind = "trade"
+symbol = 3
+exit = "stop"
+minute = 70
+net = -100.15282
+note = "the stop-out on symbol 3 loses about 0.1 % of the day's starting equity"
+
+[[expect]]
+kind = "order"
+symbol = 4
+role = "entry"
+order_kind = "limit"
+statuses = ["new", "cancelled"]
+reason = "limit: cancel working entries"
+note = "the working limit entry on symbol 4 is cancelled when the block trips"
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+symbol = 4
+minute = 150
+approved = false
+failed = ["daily_loss_limit"]
+"check.daily_loss_limit.value" = 0.001001528
+"check.daily_loss_limit.limit" = 0.0005
+note = "a later entry is refused by DailyLossLimit"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 for an hour, then falls to $47.00 by 11:00; symbol 4 is flat at $40.00. At 10:00 100 shares of symbol 3 are bought (stop $49.00); at 10:10 a limit buy of 100 symbol 4 at $39.00 rests; at 12:00 a market buy of 50 symbol 4 is sent. max_daily_loss is 0.05 %."
+text = "When -day_pnl exceeds max_daily_loss x equity at the open, working entries are cancelled and no entry is approved for the rest of the session; positions keep their stops."

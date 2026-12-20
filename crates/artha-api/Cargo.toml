@@ -14,7 +14,7 @@ default = ["console"]
 console = ["dep:rust-embed", "dep:mime_guess"]
 
 [dependencies]
-artha-core.workspace = true
+artha-core = { workspace = true, features = ["samples"] }
 artha-engine.workspace = true
 artha-store.workspace = true
 artha-eval.workspace = true

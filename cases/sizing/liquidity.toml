@@ -1,0 +1,35 @@
+id = "sizing.liquidity"
+title = "The liquidity bound binds: min(max_adv_frac x adv20, participation x minute volume x fill minutes)"
+shows = "docs/09-portfolio-and-risk.md#41-size-of-one-plan"
+level = "run"
+covers = ["sizing:liquidity"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+] }
+set = { "policy.max_position_frac" = 1.0, "policy.buckets.afternoon.weight_num" = 1000, "policy.max_adv_frac" = 1e-05 }
+
+[[expect]]
+kind = "allocation"
+symbol = 3
+strategy = "range_break_long"
+binding = "liquidity"
+qty = 99
+qty_by_risk = 1753
+qty_by_cash = 1942
+qty_by_position_cap = 1952
+qty_by_liquidity = 99
+qty_by_bucket = 17660
+kelly_scale = 1.0
+notional = 5070.78
+risk = 14.111361
+note = "the first allocation of the range_break_long plan on symbol 3: all bounds, liquidity binds"
+
+[explain]
+setup = "The range_break_long plan of playbook.range_break_target (seed 7, symbol 3, a scripted afternoon range break). max_adv_frac is lowered to 0.001 % of ADV and the position and bucket limits widened."
+text = "qty_by_liquidity = min(max_adv_frac x adv20, max_participation x average minute volume x fill_minutes) is the smallest bound."

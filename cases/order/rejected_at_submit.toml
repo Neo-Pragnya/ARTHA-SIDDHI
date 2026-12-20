@@ -1,0 +1,53 @@
+id = "order.rejected_at_submit"
+title = "Orders that fail validation at submit are rejected with a reason"
+shows = "docs/10-paper-execution.md#2-order-life-cycle"
+level = "run"
+covers = ["topic:order:rejected_at_submit", "order_status:rejected"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "limit", px = 49.555 }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 40, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "stop_limit", stop = 50.6, limit = 50.5 }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 50, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "stop", px = 50.5 }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+minute = 30
+order_kind = "limit"
+statuses = ["rejected"]
+reason = "price 49.555 not positive and tick-aligned"
+note = "a limit price off the tick is rejected"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+minute = 40
+order_kind = "stop_limit"
+statuses = ["rejected"]
+reason = "stop-limit trigger above its limit"
+note = "a stop-limit buy whose trigger is above its limit is rejected"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+minute = 50
+order_kind = "stop"
+statuses = ["rejected"]
+reason = "buy stop not supported in Phase 1"
+note = "a buy stop is not supported in Phase 1 and is rejected"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. Three manual buys of 100 shares: at 10:00 a limit at $49.555, at 10:10 a stop-limit with trigger $50.60 and limit $50.50, at 10:20 a buy stop at $50.50."
+text = "The broker validates every intent at submit (docs/10 §2): positive quantity, positive tick-aligned prices, a buy stop-limit's trigger at or below its limit, and only the order kinds Phase 1 supports. A failure is Rejected with the reason."

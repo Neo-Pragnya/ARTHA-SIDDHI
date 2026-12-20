@@ -1,0 +1,44 @@
+id = "sizing.min_notional"
+title = "Below min_notional the quantity is zero: binding MinNotional"
+shows = "docs/09-portfolio-and-risk.md#41-size-of-one-plan"
+level = "run"
+covers = ["sizing:min_notional"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+] }
+set = { "policy.min_notional" = 1000000.0 }
+
+[[expect]]
+kind = "allocation"
+symbol = 3
+strategy = "range_break_long"
+binding = "min_notional"
+qty = 0
+qty_by_risk = 1753
+qty_by_cash = 1942
+qty_by_position_cap = 195
+qty_by_liquidity = 10604
+qty_by_bucket = 264
+kelly_scale = 1.0
+notional = 0.0
+risk = 0.0
+note = "the first allocation of the range_break_long plan on symbol 3: all bounds, min_notional binds"
+
+[[expect]]
+kind = "decision"
+subject_kind = "plan"
+symbol = 3
+approved = false
+failed = ["zero_quantity"]
+"check.zero_quantity.binding" = "min_notional"
+note = "the ZeroQuantity check carries the binding bound as its evidence"
+
+[explain]
+setup = "The range_break_long plan of playbook.range_break_target (seed 7, symbol 3, a scripted afternoon range break). min_notional is raised to $1,000,000."
+text = "The sized quantity times E is below min_notional, so qty = 0 and the binding bound is MinNotional; the plan is then rejected by ZeroQuantity."

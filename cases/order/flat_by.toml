@@ -1,0 +1,50 @@
+id = "order.flat_by"
+title = "A position still open at flat_by is closed at market and unfilled entries are cancelled"
+shows = "docs/08-strategies-and-plans.md#5-managing-an-open-position"
+level = "run"
+covers = ["topic:order:flat_by"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 300, command = { type = "manual_order", symbol = 3, side = "buy", qty = 50, kind = { type = "limit", px = 40.0 }, stop_px = 39.0 } },
+]
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "exit"
+order_kind = "market"
+qty = 100
+statuses = ["new", "filled"]
+minute = 380
+note = "a market exit order is created at 15:50"
+
+[[expect]]
+kind = "trade"
+symbol = 3
+exit = "session_end"
+minute = 381
+exit_px = 53.0
+qty = 100
+note = "the trade closes with exit reason session_end"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+order_kind = "limit"
+statuses = ["new", "cancelled"]
+reason = "flat by"
+note = "the second, unfilled entry is cancelled with reason flat by"
+
+[explain]
+setup = "Symbol 3 rises from $50.00 at 10:00 to $53.00 at 11:00. 100 shares are bought at 10:00 (stop $49.00); a limit buy of 50 at $40.00 is placed at 14:30 and never fills."
+text = "flat_by is 15:50: working entries are cancelled and every open position is sold at market."

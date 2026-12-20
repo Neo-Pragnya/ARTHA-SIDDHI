@@ -1,0 +1,38 @@
+id = "order.kill"
+title = "Engaging the kill switch flattens open positions with exit reason kill"
+shows = "docs/09-portfolio-and-risk.md#7-kill-switch"
+level = "run"
+covers = ["exit:kill"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 120, command = { type = "kill_switch", engage = true, reason = "case" } },
+]
+
+[[expect]]
+kind = "trade"
+symbol = 3
+exit = "kill"
+entry_minute = 31
+minute = 121
+exit_px = 53.0
+qty = 100
+note = "the position is sold at market with exit reason kill"
+
+[[expect]]
+kind = "kill"
+reason = "case"
+minute = 120
+note = "the kill switch is engaged by the command"
+
+[explain]
+setup = "Symbol 3 rises from $50.00 at 10:00 to $53.00 at 11:00. 100 shares are bought at 10:00; the kill switch is engaged by command at 11:30."
+text = "Engaging the kill switch cancels working entries and sends a market exit for every position; the trades close with exit reason kill."

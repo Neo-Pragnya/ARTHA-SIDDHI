@@ -1,0 +1,54 @@
+id = "order.bracket"
+title = "A plan's bracket: the entry, then a held stop and target that become working when it fills; the target fills and the stop is cancelled"
+shows = "docs/10-paper-execution.md#2-order-life-cycle"
+level = "run"
+covers = ["topic:order:bracket", "order_role:entry", "order_status:held", "order_status:new", "order_status:filled", "order_status:cancelled"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+] }
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+id = 1
+order_kind = "stop_limit"
+qty = 195
+statuses = ["new", "filled"]
+filled_qty = 195
+note = "the entry order goes new -> filled"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "take_profit"
+id = 3
+parent = 1
+oco = 1
+px = 51.4
+statuses = ["held", "new", "filled"]
+filled_qty = 195
+note = "the target is a child: held until the entry fills, then new, then filled"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "stop_loss"
+id = 2
+parent = 1
+oco = 1
+px = 51.13
+statuses = ["held", "new", "cancelled"]
+filled_qty = 0
+reason = "oco"
+note = "the stop is the target's OCO sibling: held, new, then cancelled when the target fills"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.39 (found by a search over dev-seed paths): a morning rise, a tight afternoon range and a break upward (the path of playbook.range_break_target)."
+text = "An approved plan produces three intents at once. The stop and target share an OCO group and are held until the entry fills; they then work for the filled quantity. When the target fills completely the stop is cancelled with reason oco."

@@ -1,0 +1,95 @@
+id = "ledger.round_trip"
+title = "A round trip writes every ledger entry: deposit, reserve, release, buy, fee, sell"
+shows = "docs/09-portfolio-and-risk.md#2-ledger"
+level = "run"
+covers = ["topic:ledger:round_trip", "ledger:deposit", "ledger:reserve", "ledger:release", "ledger:buy", "ledger:fee", "ledger:sell"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.exec.commission_per_share" = 0.005 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "deposit"
+minute = -150
+d_settled = 100000.0
+d_unsettled = 0.0
+d_reserved = 0.0
+after = { reserved = 0.0, settled = 100000.0, unsettled = 0.0 }
+note = "the run starts with a deposit of the starting cash into settled cash"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "reserve"
+minute = 30
+d_settled = 0.0
+d_unsettled = 0.0
+d_reserved = 5026.505
+after = { reserved = 5026.505, settled = 100000.0, unsettled = 0.0 }
+note = "the accepted entry reserves qty x ask x (1 + market_buffer) plus estimated fees"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "release"
+fill = 1
+minute = 31
+d_settled = 0.0
+d_unsettled = 0.0
+d_reserved = -5026.505
+after = { reserved = 0.0, settled = 100000.0, unsettled = 0.0 }
+note = "the buy fill releases the reservation for the filled quantity"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "buy"
+minute = 31
+d_settled = -5003.0
+d_unsettled = 0.0
+d_reserved = 0.0
+after = { reserved = 0.0, settled = 94997.0, unsettled = 0.0 }
+fill = 1
+note = "the buy takes qty x px from settled cash"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "fee"
+fill = 1
+minute = 31
+d_settled = -0.5
+d_unsettled = 0.0
+d_reserved = 0.0
+after = { reserved = 0.0, settled = 94996.5, unsettled = 0.0 }
+note = "the commission on the buy is paid from settled cash (a Fee entry)"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "sell"
+minute = 381
+d_settled = 0.0
+d_unsettled = 5299.33606
+d_reserved = 0.0
+after = { reserved = 0.0, settled = 94996.5, unsettled = 5299.33606 }
+settles_on = "2025-01-03"
+note = "the sell credits qty x px less fees to unsettled cash, due the next trading day"
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "exit"
+px = 53.0
+qty = 100
+fees = 0.66394
+note = "the sell's fees: commission, the regulatory fee on the notional and the per-share activity fee"
+
+[explain]
+setup = "As fill.market, with commission_per_share = $0.005 so that the buy also pays a fee: 100 shares of symbol 3 bought at 10:00 and sold at flat_by."
+text = "Each entry stores the resulting cash state; replaying them from the deposit reproduces the state (an invariant checked every step)."

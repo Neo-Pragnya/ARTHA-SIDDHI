@@ -1,0 +1,70 @@
+id = "limits.kill_switch"
+title = "The kill switch by command: entries refused, exits allowed, then disarmed"
+shows = "docs/09-portfolio-and-risk.md#kill-switch-and-loss-limits"
+level = "run"
+covers = ["topic:limits:kill_switch"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.flatten_on_kill" = false }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+  { type = "path", symbol = 4, day_offset = 0, waypoints = [[0, 40.0], [390, 40.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 20, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 39.0 } },
+  { day_offset = 0, minute = 30, command = { type = "kill_switch", engage = true, reason = "case" } },
+  { day_offset = 0, minute = 40, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 60, command = { type = "kill_switch", engage = false, reason = "case" } },
+  { day_offset = 0, minute = 70, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+symbol = 3
+minute = 40
+approved = false
+failed = ["kill_switch"]
+note = "while engaged an entry is refused by KillSwitch"
+
+[[expect]]
+kind = "position"
+symbol = 4
+qty = 100
+note = "with flatten_on_kill = false the position on symbol 4 is kept"
+
+[[expect]]
+kind = "kill"
+minute = 30
+reason = "case"
+note = "the switch is engaged at 10:00"
+
+[[expect]]
+kind = "kill"
+minute = 60
+reason = { absent = true }
+note = "and disarmed (armed again) at 10:30"
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+symbol = 3
+minute = 70
+approved = true
+note = "after the disarm the same entry is approved"
+
+[[expect]]
+kind = "decision"
+subject_kind = "exit"
+symbol = 4
+approved = true
+minute = 380
+note = "the exit at flat_by passes the gate"
+
+[explain]
+setup = "Symbols 3 and 4 are flat at $50.00 and $40.00. 100 symbol 4 are bought at 09:50; the kill switch is engaged by command at 10:00 (flatten_on_kill is false, so the position stays); a buy of symbol 3 is sent at 10:10; the switch is disarmed at 10:30 and the same buy is sent again at 10:40."
+text = "An engaged kill switch fails the KillSwitch check of every entry. Exits are never blocked by it. Disarming by command restores entries."

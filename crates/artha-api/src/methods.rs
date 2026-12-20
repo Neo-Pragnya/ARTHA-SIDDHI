@@ -270,6 +270,14 @@ fn leaves(v: &Value, prefix: &str, out: &mut Vec<String>, skip: &[&str]) {
                 }
             }
         }
+        // An array of objects with ids (the buckets): the whole array, and each element's fields by id.
+        Value::Array(a) if !a.is_empty() && a.iter().all(|e| e.get("id").is_some_and(Value::is_string)) => {
+            out.push(prefix.to_owned());
+            for e in a {
+                let id = e.get("id").and_then(Value::as_str).unwrap_or("?");
+                leaves(e, &format!("{prefix}.{id}"), out, &["id"]);
+            }
+        }
         _ => out.push(prefix.to_owned()),
     }
 }
@@ -382,6 +390,17 @@ mod tests {
             .map(|i| (format!("k{i}"), vec![json!(0), json!(1)]))
             .collect();
         assert!(grid(&big).is_err(), "128 points is over the limit");
+    }
+
+    #[test]
+    fn arrays_with_ids_have_settable_fields() {
+        let mut out = Vec::new();
+        let v = json!({"buckets": [{"id": "open", "weight_num": 5}, {"id": "midday", "weight_num": 2}], "xs": [1, 2]});
+        leaves(&v, "policy", &mut out, &[]);
+        for k in ["policy.buckets", "policy.buckets.open.weight_num", "policy.buckets.midday.weight_num", "policy.xs"] {
+            assert!(out.iter().any(|x| x == k), "{k} missing from {out:?}");
+        }
+        assert!(!out.iter().any(|x| x == "policy.buckets.open.id"));
     }
 
     #[test]

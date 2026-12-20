@@ -312,7 +312,14 @@ impl RunRecord {
         let mut rows = Vec::new();
         match kind {
             "ledger" => self.each(&mut rows, |e| match &e.body {
-                OutputBody::Ledger(l) => Some((serde_json::to_value(l).ok()?, l.ts)),
+                OutputBody::Ledger(l) => {
+                    // `kind` names the row kind in an expectation, so the entry kind is also `ledger_kind`.
+                    let mut v = serde_json::to_value(l).ok()?;
+                    if let Value::Object(m) = &mut v {
+                        m.insert("ledger_kind".into(), json!(wire(&l.kind)));
+                    }
+                    Some((v, l.ts))
+                }
                 _ => None,
             }),
             "portfolio" => self.each(&mut rows, |e| match &e.body {

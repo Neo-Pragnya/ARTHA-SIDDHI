@@ -25,6 +25,7 @@ pub const REGISTRY: &[(&str, UnitFn)] = &[
     ("environment_refused", environment_refused),
     ("duplicate_intent", duplicate_intent),
     ("same_bar", same_bar),
+    ("sizing_zero", sizing_zero),
 ];
 
 /// The function registered under `name`.
@@ -222,4 +223,36 @@ fn same_bar() -> Vec<Row> {
     }
     out.push(row(json!({ "step": "final", "event": "position", "qty": br.position(sym) })));
     out
+}
+
+/// `SizingBound::Zero`: the sample plan of `artha-core` sized as it is, with no loss per share, and as
+/// a market entry with no ask, on a $100,000 flat account.
+fn sizing_zero() -> Vec<Row> {
+    use artha_core::plan::EntrySpec;
+    use artha_portfolio::{Liquidity, size_plan};
+    let policy = Policy::default();
+    let base = artha_core::samples::plan();
+    let pf = Portfolio::open(Money::from_dollars(100_000.0), base.created, &policy);
+    let liq = |ask: Option<f64>| Liquidity { symbol: base.symbol, adv20: 1_000_000.0, avg_minute_volume: 2_000.0, ask };
+    let mut no_loss = base.clone();
+    no_loss.r_per_share = 0.0;
+    no_loss.est_cost_per_share = 0.0;
+    let mut no_price = base.clone();
+    no_price.entry = EntrySpec::Market;
+    [("normal", &base, Some(10.61)), ("no loss", &no_loss, Some(10.61)), ("no price", &no_price, None)]
+        .into_iter()
+        .map(|(step, plan, ask)| {
+            let d = size_plan(plan, &pf.view(plan.created), &liq(ask), &policy);
+            row(json!({
+                "step": step,
+                "binding": super::rows::wire(&d.binding),
+                "qty": d.qty,
+                "qty_by_risk": d.qty_by_risk,
+                "qty_by_cash": d.qty_by_cash,
+                "qty_by_position_cap": d.qty_by_position_cap,
+                "qty_by_liquidity": d.qty_by_liquidity,
+                "qty_by_bucket": d.qty_by_bucket,
+            }))
+        })
+        .collect()
 }

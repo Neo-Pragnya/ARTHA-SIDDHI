@@ -1,0 +1,42 @@
+id = "limits.stress_gap"
+title = "A stress_gap day: the market opens about 4 sigma down and the regime is forced to Stress"
+shows = "docs/05-mock-market.md#8-scripts"
+level = "run"
+covers = ["topic:limits:stress_gap", "regime:stress"]
+
+[run]
+seed = 7
+sessions = 2
+preset = "exercise"
+market = { universe_size = 12, scripts = [
+  { type = "stress_gap", day_offset = 1 },
+] }
+
+[[expect]]
+kind = "truth"
+day_offset = 1
+symbol = 3
+regime = "stress"
+note = "the truth regime of the gap day is stress"
+
+[[expect]]
+kind = "regime"
+day_offset = 1
+minute = 5
+p = { bear = 0.33559023879718947, bull = 0.40393313766399175, chop = 0.24628152152195532, stress = 0.014195102016863314 }
+truth = "stress"
+note = "the regime posterior at the first scan of the gap day (09:35) against the truth label: the daily regime model has not yet seen the gap day, so Stress is still unlikely"
+
+[[expect]]
+kind = "summary"
+day_offset = 1
+net_return = 0.0
+equity = 100000.0
+abstentions = [
+  { code = "no_setup", count = 155 },
+]
+note = "the gap day's summary: no trade, no loss"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, two sessions, the exercise preset with the default playbooks; a stress_gap script on the second session (offset 1)."
+text = "The script forces a market gap of -4 sigma at the open and the Stress regime for the day. The risk gate and the kill switch are what such a day tests; positions are flat overnight under the Phase 1 policy, so the gap itself costs nothing."

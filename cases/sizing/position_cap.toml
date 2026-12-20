@@ -1,0 +1,35 @@
+id = "sizing.position_cap"
+title = "The position cap binds: max_position_frac x equity / E is the smallest bound"
+shows = "docs/09-portfolio-and-risk.md#41-size-of-one-plan"
+level = "run"
+covers = ["sizing:position_cap"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+] }
+set = {  }
+
+[[expect]]
+kind = "allocation"
+symbol = 3
+strategy = "range_break_long"
+binding = "position_cap"
+qty = 195
+qty_by_risk = 1753
+qty_by_cash = 1942
+qty_by_position_cap = 195
+qty_by_liquidity = 10604
+qty_by_bucket = 264
+kelly_scale = 1.0
+notional = 9987.9
+risk = 27.795105
+note = "the first allocation of the range_break_long plan on symbol 3: all bounds, position_cap binds"
+
+[explain]
+setup = "The range_break_long plan of playbook.range_break_target (seed 7, symbol 3, a scripted afternoon range break). The exercise preset's defaults (risk_per_trade 0.25 %, max_position_frac 10 %)."
+text = "qty_by_position_cap = 0.1 x $100,000 / E is below the risk, cash, liquidity and bucket bounds."
