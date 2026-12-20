@@ -22,6 +22,8 @@ const UNIVERSE: u32 = 100;
 
 #[test]
 #[ignore = "slow: 20 seeds × 20 sessions with debug assertions; see the module comment for the command"]
+// `cfg!` is constant per build; the assertion stops a run in a build that would check nothing.
+#[allow(clippy::assertions_on_constants)]
 fn ledger_properties_hold_over_20_seeds_by_20_sessions() {
     assert!(
         cfg!(debug_assertions),
