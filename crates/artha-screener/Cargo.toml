@@ -9,6 +9,12 @@ publish.workspace = true
 
 [dependencies]
 artha-core.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+artha-core = { workspace = true, features = ["samples"] }
+serde_json.workspace = true
+proptest.workspace = true
 
 [lints]
 workspace = true

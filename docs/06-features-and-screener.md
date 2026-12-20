@@ -200,7 +200,23 @@ The full detector is designed in [research/03](research/03-pump-and-dump-detecti
 The wording everywhere is "pump-pattern risk". The platform never asserts that anyone is committing fraud.
 
 ```rust
-pub struct ScreenerConfig { /* thresholds, weights, max_candidates, version */ }
-pub fn scan(cfg: &ScreenerConfig, as_of: Ts, features: &[&FeatureSet], vol: &[Option<VolForecast>],
-            recent_catalysts: &[bool], held: &[bool], universe: &Universe) -> Vec<ScreenerCandidate>;
+pub struct ScreenerConfig { /* version, the §6.1 thresholds, pump_block, pump_tag, max_candidates, max_rejected,
+                               early_session_min, tag levels, excluded tickers, weights */ }
+pub struct ScanInput<'a> {
+    pub features: &'a FeatureSet,
+    pub vol: Option<&'a VolForecast>,
+    pub pump: Option<&'a PumpRisk>,      // from siddhi-patterns::pump_risk; the screener may not depend on it
+    pub recent_catalyst: bool,
+    pub held: bool,
+}
+pub fn scan(cfg: &ScreenerConfig, inputs: &[ScanInput<'_>], universe: &Universe) -> Vec<ScreenerCandidate>;
+pub fn evaluate(cfg: &ScreenerConfig, input: &ScanInput<'_>, universe: &Universe) -> ScreenerCandidate;
 ```
+
+### 6.5 Implementation notes (WP-18)
+
+- One `ScanInput` per symbol replaces the parallel slices; pump-pattern risk is an input because `artha-screener` may not depend on `siddhi-patterns` (02 §2). `ScreenerCandidate.as_of` is the features' `as_of`.
+- Output order: eligible symbols by rank (rank is 1-based among **all** eligible), the top `max_candidates` plus every held one; then rejected symbols by score, the best `max_rejected` (default 30) plus every held one. Benchmark and excluded symbols appear among the rejected.
+- A rule whose input is missing fails with its low-side code (`PriceBelowMin`, `DollarVolumeLow`, `AtrPctLow`, `SpreadWide`); a missing pump estimate does not reject. `Excluded` is set for tickers in `excluded` and for a symbol absent from the universe; it is evaluated right after `Benchmark`.
+- `sigma_day` is the forecast's; without one, `daily.ewma_vol / √252` (noted in the evidence).
+- Early session (`minute_of_session < 15` or outside the session): Movement uses `|gap_pct|`, and Structure drops out (it has no pre-market equivalent) and is renormalised away.

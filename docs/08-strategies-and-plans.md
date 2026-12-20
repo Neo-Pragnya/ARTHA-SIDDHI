@@ -19,6 +19,8 @@ pub struct StrategyContext<'a> {
     pub day_type: &'a DayTypePosterior,      // probabilities plus the mean drift path (doc 07 §4.3)
     pub session: &'a SessionBounds,
     pub cost: &'a ExecConfig,                // for the cost estimate (doc 10 §5)
+    pub flat_by: Ts,                         // Policy::flat_by on this day; caps every time stop
+    pub qty_hint: f64,                       // shares the risk budget buys at a one-ATR stop (doc 10 §5); from the kernel
     pub has_position: bool,
     pub has_live_plan: bool,                 // this strategy already has a plan working on this symbol
     pub last_stop_out: Option<Ts>,           // most recent stop-out on this symbol today
@@ -48,6 +50,8 @@ impl Registry {
 `Skip` against `Abstain`: an abstention is recorded only when a setup was **forming** — the playbook's precondition held — and something specific stopped it. That keeps the abstention list meaningful.
 
 The kernel, not the strategy, then: assigns the id, asks `siddhi-models` for the `OutcomeEstimate`, applies the common rules of §3, and emits `PlanProposed` or `Abstained`.
+
+In `artha-strategy`: `PlanDraft::into_plan(id, outcome)` makes the `TradePlan`; `PlanDraft::horizon_min()` is the outcome horizon (creation to time stop). `Proposal::Abstain` from a playbook is always `NoSetup` with the evidence of every forming and setup check.
 
 ## 2. Time buckets
 
@@ -87,6 +91,8 @@ Rules:
 | At most `max_plans_per_scan` new plans per scan, best `exp_r_net_lo` first | 6 | the rest `Abstain(LowConfidence)` |
 
 Prices in a plan are rounded to the tick, the stop downward and the target downward for a long.
+
+In `artha-strategy` the rows are `pre_checks` (rows 1–4, no plan needed, so the kernel can run them before the outcome estimate), `plan_checks` (5–6), `edge_check` (7), all three in order as `common_rules`, and `cap_per_scan` (8; ties by input position). Readings: row 1 abstains with `NotWarm`, `StaleData` or `Halted` when the candidate's rejections include one (in that order), skips an ineligible candidate rejected for any other reason, and passes an inference abstention through with its code (including `LowConfidence`). A missing `atr_5m` or `spread_bps` fails row 5. Entry triggers and stop-limit limits are rounded up to the tick; limit prices to the nearest tick. `r_per_share` is the planned entry (limit, or stop trigger) minus the rounded stop. Expiry is `min(created + expiry, time_stop − 1 min)`; with no minute left before `flat_by` a playbook skips.
 
 ## 4. Playbooks
 
@@ -184,7 +190,11 @@ Hypothesis: strong trend days continue into the close.
 | Invalidation | `close_below_ema20_5m` |
 | Thesis | TrendUp |
 
-### 4.7 Not built in Phase 1
+### 4.7 Stateless readings of the invalidation rules
+
+Strategies hold no state, and `invalidated` is called at a 5-minute close, so: `close_below_vwap_2bars` reads the previous 5-minute close as `last·e^(−ret_5m)` and the previous VWAP as `vwap·(1 − 5·vwap_slope/1e4)`; `new_low_of_day` is `lod_age_min < minutes since the plan was created`; `adx_rising_above_25` is `adx_5m > invalidation_adx`; `close_below_or_mid` and `close_below_ema20_5m` compare `last`. `power_hour_long`'s active window keeps its distance from the close on an early close (330–370 of 390 becomes 150–190 of 210).
+
+### 4.8 Not built in Phase 1
 
 `premarket_gap_long` and `overnight_drift_long` are listed in the registry as `unavailable` with the policy switch each needs. Short-side playbooks (spike fade, trend down, first red day) are designed in the pattern registry and wait for the short-selling switch.
 

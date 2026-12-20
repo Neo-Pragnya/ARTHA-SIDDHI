@@ -1,0 +1,727 @@
+---
+source: crates/artha-strategy/src/tests/playbooks.rs
+expression: snap
+---
+[
+  [
+    "orb_long",
+    {
+      "Plan": {
+        "symbol": 1,
+        "created": "2025-01-02T14:50:00.000Z",
+        "strategy": {
+          "id": "orb_long",
+          "version": 1
+        },
+        "bucket": "open",
+        "side": "long",
+        "thesis": "trend_up",
+        "entry": {
+          "type": "stop_limit",
+          "trigger": 50.01,
+          "limit": 50.06
+        },
+        "ref_px": 50.1,
+        "stop_px": 49.5,
+        "targets": [
+          {
+            "px": 51.03,
+            "frac": 1.0
+          }
+        ],
+        "expiry": "2025-01-02T15:10:00.000Z",
+        "time_stop": "2025-01-02T16:50:00.000Z",
+        "r_per_share": 0.51,
+        "est_cost_per_share": 0.05537199067533405,
+        "invalidation": [
+          "close_below_or_mid"
+        ],
+        "evidence": [
+          {
+            "key": "intraday.last_vs_or_high_atr",
+            "value": 0.20000000000000284,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= -0.25: pass"
+          },
+          {
+            "key": "intraday.rvol_tod",
+            "value": 2.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 1.2: pass"
+          },
+          {
+            "key": "intraday.rvol_tod",
+            "value": 2.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 1.5: pass"
+          },
+          {
+            "key": "intraday.last_minus_vwap",
+            "value": 0.30000000000000426,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "> 0: pass"
+          },
+          {
+            "key": "day_type.p_trend_up",
+            "value": 0.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.35: pass"
+          },
+          {
+            "key": "day_type.p_spike_fade",
+            "value": 0.1,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "<= 0.35: pass"
+          },
+          {
+            "key": "intraday.gap_sigma",
+            "value": 0.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "<= 3: pass"
+          },
+          {
+            "key": "plan.entry_px",
+            "value": 50.01,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.stop_px",
+            "value": 49.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.target_px",
+            "value": 51.03,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "vwap_pullback_long",
+    {
+      "Plan": {
+        "symbol": 1,
+        "created": "2025-01-02T16:00:00.000Z",
+        "strategy": {
+          "id": "vwap_pullback_long",
+          "version": 1
+        },
+        "bucket": "late_morning",
+        "side": "long",
+        "thesis": "trend_up",
+        "entry": {
+          "type": "limit",
+          "px": 51.0
+        },
+        "ref_px": 51.0,
+        "stop_px": 50.55,
+        "targets": [
+          {
+            "px": 52.0,
+            "frac": 1.0
+          }
+        ],
+        "expiry": "2025-01-02T16:10:00.000Z",
+        "time_stop": "2025-01-02T18:30:00.000Z",
+        "r_per_share": 0.45,
+        "est_cost_per_share": 0.05646485071869699,
+        "invalidation": [
+          "close_below_vwap_2bars"
+        ],
+        "evidence": [
+          {
+            "key": "intraday.ret_open_sigma",
+            "value": 1.25,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.6: pass"
+          },
+          {
+            "key": "intraday.above_vwap_frac",
+            "value": 0.8,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.6: pass"
+          },
+          {
+            "key": "intraday.ret_open_sigma",
+            "value": 1.25,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.8: pass"
+          },
+          {
+            "key": "intraday.above_vwap_frac",
+            "value": 0.8,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.7: pass"
+          },
+          {
+            "key": "intraday.higher_lows",
+            "value": 2.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 2: pass"
+          },
+          {
+            "key": "day_type.p_trend_up",
+            "value": 0.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.4: pass"
+          },
+          {
+            "key": "intraday.vwap_dist_atr",
+            "value": 0.4,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "in [-0.3, 0.8]: pass"
+          },
+          {
+            "key": "intraday.pullback_depth",
+            "value": 0.4,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "in [0.25, 0.6]: pass"
+          },
+          {
+            "key": "intraday.ret_5m",
+            "value": 0.001,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "> 0: pass"
+          },
+          {
+            "key": "plan.entry_px",
+            "value": 51.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.stop_px",
+            "value": 50.55,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.target_px",
+            "value": 52.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "plunge_reclaim_long",
+    {
+      "Plan": {
+        "symbol": 1,
+        "created": "2025-01-02T15:45:00.000Z",
+        "strategy": {
+          "id": "plunge_reclaim_long",
+          "version": 1
+        },
+        "bucket": "late_morning",
+        "side": "long",
+        "thesis": "plunge_recover",
+        "entry": {
+          "type": "stop_limit",
+          "trigger": 49.61,
+          "limit": 49.66
+        },
+        "ref_px": 49.5,
+        "stop_px": 48.9,
+        "targets": [
+          {
+            "px": 51.03,
+            "frac": 1.0
+          }
+        ],
+        "expiry": "2025-01-02T16:00:00.000Z",
+        "time_stop": "2025-01-02T17:45:00.000Z",
+        "r_per_share": 0.71,
+        "est_cost_per_share": 0.05493043106185407,
+        "invalidation": [
+          "new_low_of_day"
+        ],
+        "evidence": [
+          {
+            "key": "intraday.day_low_vs_open_sigma",
+            "value": -1.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "<= -0.8: pass"
+          },
+          {
+            "key": "intraday.lod_age_min",
+            "value": 30.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 15: pass"
+          },
+          {
+            "key": "day_type.p_plunge_recover",
+            "value": 0.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.4: pass"
+          },
+          {
+            "key": "intraday.lod_age_min",
+            "value": 30.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 20: pass"
+          },
+          {
+            "key": "intraday.higher_lows",
+            "value": 1.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 1: pass"
+          },
+          {
+            "key": "intraday.vwap_dist_atr",
+            "value": 0.3,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "in [0, 0.8]: pass"
+          },
+          {
+            "key": "intraday.vwap_cross_count",
+            "value": 2.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "<= 3: pass"
+          },
+          {
+            "key": "plan.entry_px",
+            "value": 49.61,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.stop_px",
+            "value": 48.9,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.target_px",
+            "value": 51.03,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "range_revert_long",
+    {
+      "Plan": {
+        "symbol": 1,
+        "created": "2025-01-02T17:00:00.000Z",
+        "strategy": {
+          "id": "range_revert_long",
+          "version": 1
+        },
+        "bucket": "midday",
+        "side": "long",
+        "thesis": "range",
+        "entry": {
+          "type": "limit",
+          "px": 49.0
+        },
+        "ref_px": 49.0,
+        "stop_px": 48.56,
+        "targets": [
+          {
+            "px": 49.6,
+            "frac": 1.0
+          }
+        ],
+        "expiry": "2025-01-02T17:10:00.000Z",
+        "time_stop": "2025-01-02T18:30:00.000Z",
+        "r_per_share": 0.44,
+        "est_cost_per_share": 0.05425705265129711,
+        "invalidation": [
+          "adx_rising_above_25"
+        ],
+        "evidence": [
+          {
+            "key": "day_type.p_range",
+            "value": 0.6,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.45: pass"
+          },
+          {
+            "key": "intraday.range_pos",
+            "value": 0.15,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "<= 0.3: pass"
+          },
+          {
+            "key": "day_type.p_range",
+            "value": 0.6,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.55: pass"
+          },
+          {
+            "key": "intraday.adx_5m",
+            "value": 15.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "< 18: pass"
+          },
+          {
+            "key": "intraday.range_pos",
+            "value": 0.15,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "<= 0.2: pass"
+          },
+          {
+            "key": "plan.vwap_room_cost_multiple",
+            "value": 11.05847020213431,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 4: pass"
+          },
+          {
+            "key": "plan.entry_px",
+            "value": 49.0,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.stop_px",
+            "value": 48.56,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.target_px",
+            "value": 49.6,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "range_break_long",
+    {
+      "Plan": {
+        "symbol": 1,
+        "created": "2025-01-02T19:10:00.000Z",
+        "strategy": {
+          "id": "range_break_long",
+          "version": 1
+        },
+        "bucket": "afternoon",
+        "side": "long",
+        "thesis": "trend_up",
+        "entry": {
+          "type": "stop_limit",
+          "trigger": 51.01,
+          "limit": 51.05
+        },
+        "ref_px": 50.9,
+        "stop_px": 50.32,
+        "targets": [
+          {
+            "px": 52.39,
+            "frac": 1.0
+          }
+        ],
+        "expiry": "2025-01-02T19:30:00.000Z",
+        "time_stop": "2025-01-02T20:50:00.000Z",
+        "r_per_share": 0.69,
+        "est_cost_per_share": 0.056475889709033986,
+        "invalidation": [
+          "close_below_vwap_2bars"
+        ],
+        "evidence": [
+          {
+            "key": "intraday.ret_open_sigma",
+            "value": 0.75,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.4: pass"
+          },
+          {
+            "key": "intraday.last_minus_vwap",
+            "value": 0.3999999999999986,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "> 0: pass"
+          },
+          {
+            "key": "intraday.range_30m_atr",
+            "value": 1.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "<= 2.5: pass"
+          },
+          {
+            "key": "intraday.ret_open_sigma",
+            "value": 0.75,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.5: pass"
+          },
+          {
+            "key": "intraday.last_minus_vwap",
+            "value": 0.3999999999999986,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "> 0: pass"
+          },
+          {
+            "key": "intraday.range_30m_atr",
+            "value": 1.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": "<= 2: pass"
+          },
+          {
+            "key": "day_type.p_trend_up",
+            "value": 0.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.35: pass"
+          },
+          {
+            "key": "intraday.last_vs_high_30m_atr",
+            "value": -0.25000000000000355,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= -0.3: pass"
+          },
+          {
+            "key": "plan.entry_px",
+            "value": 51.01,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.stop_px",
+            "value": 50.32,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.target_px",
+            "value": 52.39,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "power_hour_long",
+    {
+      "Plan": {
+        "symbol": 1,
+        "created": "2025-01-02T20:10:00.000Z",
+        "strategy": {
+          "id": "power_hour_long",
+          "version": 1
+        },
+        "bucket": "power_hour",
+        "side": "long",
+        "thesis": "trend_up",
+        "entry": {
+          "type": "limit",
+          "px": 52.01
+        },
+        "ref_px": 52.0,
+        "stop_px": 51.4,
+        "targets": [
+          {
+            "px": 52.92,
+            "frac": 1.0
+          }
+        ],
+        "expiry": "2025-01-02T20:15:00.000Z",
+        "time_stop": "2025-01-02T20:50:00.000Z",
+        "r_per_share": 0.61,
+        "est_cost_per_share": 0.05757978874273393,
+        "invalidation": [
+          "close_below_ema20_5m"
+        ],
+        "evidence": [
+          {
+            "key": "intraday.ret_open_sigma",
+            "value": 1.25,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.8: pass"
+          },
+          {
+            "key": "intraday.range_pos",
+            "value": 0.85,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.65: pass"
+          },
+          {
+            "key": "intraday.ret_open_sigma",
+            "value": 1.25,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 1: pass"
+          },
+          {
+            "key": "intraday.efficiency_30m",
+            "value": 0.5,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.4: pass"
+          },
+          {
+            "key": "intraday.range_pos",
+            "value": 0.85,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.75: pass"
+          },
+          {
+            "key": "day_type.p_trend_up",
+            "value": 0.6,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 0.5: pass"
+          },
+          {
+            "key": "intraday.rvol_tod",
+            "value": 1.2,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": ">= 1: pass"
+          },
+          {
+            "key": "plan.entry_px",
+            "value": 52.01,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.stop_px",
+            "value": 51.4,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          },
+          {
+            "key": "plan.target_px",
+            "value": 52.92,
+            "norm": null,
+            "weight": 0.0,
+            "missing": false,
+            "note": null
+          }
+        ]
+      }
+    }
+  ]
+]
