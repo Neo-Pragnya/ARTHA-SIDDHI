@@ -16,6 +16,7 @@ pub mod driver;
 pub mod dto;
 pub mod envelope;
 pub mod error;
+pub mod extract;
 pub mod hub;
 pub mod openapi;
 pub mod regen;

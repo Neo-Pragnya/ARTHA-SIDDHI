@@ -4,13 +4,14 @@ use super::{Ok200, ok, resolve, symbol_of, universe};
 use crate::dto::{ScreenerRow, ScreenerSnapshot};
 use crate::envelope::Envelope;
 use crate::error::{ApiError, ApiResult, ErrorBody};
+use crate::extract::{Path, Query};
 use crate::rows::{RowSource, screener_rows};
 use crate::state::AppState;
 use artha_core::inference::{InferenceResult, MarketRegime};
 use artha_core::screener::Tag;
 use artha_core::time::Ts;
 use artha_store::TimeRange;
-use axum::extract::{Path, Query, State};
+use axum::extract::State;
 use serde::Deserialize;
 use std::collections::BTreeSet;
 

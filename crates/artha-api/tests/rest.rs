@@ -364,6 +364,38 @@ async fn every_endpoint_validates_against_the_schema() {
         StatusCode::UNPROCESSABLE_ENTITY,
     )
     .await;
+    // Malformed input answers with the error envelope too.
+    let bad_step = json!({ "action": "step", "step": "fortnight" });
+    let e = s
+        .check(
+            POST,
+            &r("/clock"),
+            &clock_path,
+            Some(bad_step),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        )
+        .await;
+    assert_eq!(e["error"]["code"], json!("unprocessable"), "{e}");
+    let e = s
+        .check(
+            GET,
+            &r("/orders/{order_id}"),
+            &format!("{base}/orders/abc"),
+            None,
+            StatusCode::BAD_REQUEST,
+        )
+        .await;
+    assert_eq!(e["error"]["code"], json!("bad_request"), "{e}");
+    let e = s
+        .check(
+            GET,
+            &r("/orders"),
+            &format!("{base}/orders?limit=x"),
+            None,
+            StatusCode::BAD_REQUEST,
+        )
+        .await;
+    assert_eq!(e["error"]["code"], json!("bad_request"), "{e}");
     for _ in 0..2 {
         s.clock(&run, json!({ "action": "step", "step": "minute" })).await;
     }
