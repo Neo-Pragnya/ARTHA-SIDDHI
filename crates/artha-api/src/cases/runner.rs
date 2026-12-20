@@ -94,6 +94,7 @@ pub fn build_config(
         burn_in_sessions: Some(spec.burn_in_sessions),
         preset: spec.preset,
         market_preset: spec.market_preset,
+        sets: Vec::new(),
     };
     case_defaults(defaults).config(
         id,

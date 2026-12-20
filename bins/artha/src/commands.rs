@@ -3,7 +3,10 @@
 use crate::config::{Loaded, load};
 use crate::{Cli, Cmd, logging};
 use anyhow::{Context, Result, anyhow, bail};
-use artha_api::backtest::{BacktestPlan, report_id, run_report};
+use artha_api::backtest::{
+    BacktestPlan, SweepHead, SweepSummary, compare_reports, report_id, run_sweep, sweep_id, write_sweep_file,
+};
+use artha_api::methods;
 use artha_api::state::RunOverrides;
 use artha_api::{AppState, ServerOptions, StoreHandle, check_bind};
 use artha_core::config::MarketPreset;
@@ -53,22 +56,30 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
             json,
             timing,
             keep_events,
+            set,
+            sweep,
+            strategies,
         } => {
             logging::init(&loaded.app.log, &data_dir)?;
             let code = backtest(
                 &loaded,
                 &data_dir,
-                &seeds,
-                sessions,
-                universe,
-                label,
-                workers,
-                start_day.as_deref(),
-                burn_in_sessions,
-                preset.as_deref(),
-                market_preset.as_deref(),
-                json,
-                keep_events,
+                &BacktestArgs {
+                    seeds: &seeds,
+                    sessions,
+                    universe,
+                    label,
+                    workers,
+                    start_day: start_day.as_deref(),
+                    burn_in_sessions,
+                    preset: preset.as_deref(),
+                    market_preset: market_preset.as_deref(),
+                    json,
+                    keep_events,
+                    set: &set,
+                    sweep: &sweep,
+                    strategies: strategies.as_deref(),
+                },
             )?;
             if timing {
                 print_stage_times();
@@ -82,6 +93,13 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
             symbol,
         } => gen_market(&loaded, seed, sessions, universe, symbol.as_deref()),
         Cmd::Report { id, json } => report(&data_dir, id.as_deref(), json),
+        Cmd::Compare {
+            report_a,
+            report_b,
+            unpaired,
+            json,
+        } => compare(&data_dir, &report_a, &report_b, !unpaired, json),
+        Cmd::Reproduce { report_id, workers } => reproduce(&data_dir, &report_id, workers),
         Cmd::Case { cmd } => crate::case_cmd::run(&loaded, &data_dir, &cli.cases, cmd),
         Cmd::Openapi { .. } => Ok(ExitCode::SUCCESS),
     }
@@ -157,92 +175,257 @@ pub fn parse_seeds(s: &str) -> Result<Vec<u64>> {
         .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
-fn backtest(
-    loaded: &Loaded,
-    data_dir: &Path,
-    seeds: &str,
+/// The flags of `artha backtest`.
+#[derive(Debug)]
+struct BacktestArgs<'a> {
+    seeds: &'a str,
     sessions: u32,
     universe: Option<u32>,
     label: Option<String>,
     workers: Option<usize>,
-    start_day: Option<&str>,
+    start_day: Option<&'a str>,
     burn_in_sessions: Option<u32>,
-    preset: Option<&str>,
-    market_preset: Option<&str>,
+    preset: Option<&'a str>,
+    market_preset: Option<&'a str>,
     json: bool,
     keep_events: bool,
-) -> Result<ExitCode> {
-    let preset = preset.map(Preset::parse).transpose().map_err(|e| anyhow!(e))?;
-    let market_preset = market_preset
+    set: &'a [String],
+    sweep: &'a [String],
+    strategies: Option<&'a [String]>,
+}
+
+fn backtest(loaded: &Loaded, data_dir: &Path, a: &BacktestArgs<'_>) -> Result<ExitCode> {
+    let api = |e: artha_api::ApiError| anyhow!(e.message);
+    let preset = a.preset.map(Preset::parse).transpose().map_err(|e| anyhow!(e))?;
+    let market_preset = a
+        .market_preset
         .map(MarketPreset::parse)
         .transpose()
         .map_err(|e| anyhow!(e))?;
-    let seeds = parse_seeds(seeds)?;
-    let start_day = start_day.map(parse_day).transpose()?;
-    let overrides = RunOverrides {
-        market: universe.map(|u| serde_json::json!({ "universe_size": u })),
-        burn_in_sessions,
-        preset,
-        market_preset,
-        ..RunOverrides::default()
-    };
+    let seeds = parse_seeds(a.seeds)?;
+    let start_day = a.start_day.map(parse_day).transpose()?;
+    let mut sets = Vec::new();
+    if let Some(ids) = a.strategies {
+        sets.extend(methods::only_strategies(&loaded.defaults, ids).map_err(api)?);
+    }
+    for s in a.set {
+        sets.push(methods::parse_set(s).map_err(api)?);
+    }
+    let sweeps = a
+        .sweep
+        .iter()
+        .map(|s| methods::parse_sweep(s))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(api)?;
+    let points = methods::grid(&sweeps).map_err(api)?;
     let opts = ServerOptions::new(data_dir);
     let store = StoreHandle::open(opts.db_path()).map_err(|e| anyhow!("opening the store: {e}"))?;
-    let stamp = u64::try_from(artha_api::envelope::wall_now().0).unwrap_or(0) << 8;
-    let mut configs = Vec::new();
-    for (i, seed) in seeds.iter().enumerate() {
-        let id = artha_core::ids::RunId::from_u64(stamp | (i as u64 & 0xff));
-        let cfg = loaded
-            .defaults
-            .config(
-                id,
-                RunMode::Backtest,
-                *seed,
-                sessions,
-                start_day,
-                None,
-                label.clone(),
-                &overrides,
-            )
-            .map_err(|e| anyhow!(e))?;
-        configs.push(cfg);
+    let stamp = u64::try_from(artha_api::envelope::wall_now().0).unwrap_or(0) << 16;
+    let mut plans = Vec::with_capacity(points.len());
+    for (p, point) in points.iter().enumerate() {
+        let mut all = sets.clone();
+        all.extend(point.iter().cloned());
+        let overrides = RunOverrides {
+            market: a.universe.map(|u| serde_json::json!({ "universe_size": u })),
+            burn_in_sessions: a.burn_in_sessions,
+            preset,
+            market_preset,
+            sets: all,
+            ..RunOverrides::default()
+        };
+        let base = stamp | ((p as u64 & 0xff) << 8);
+        let mut configs = Vec::new();
+        for (i, seed) in seeds.iter().enumerate() {
+            let id = artha_core::ids::RunId::from_u64(base | (i as u64 & 0xff));
+            let cfg = loaded
+                .defaults
+                .config(
+                    id,
+                    RunMode::Backtest,
+                    *seed,
+                    a.sessions,
+                    start_day,
+                    None,
+                    a.label.clone(),
+                    &overrides,
+                )
+                .map_err(api)?;
+            configs.push(cfg);
+        }
+        plans.push(BacktestPlan {
+            report_id: report_id(base | 0xff),
+            label: a.label.clone(),
+            configs,
+            keep_events: a.keep_events,
+        });
     }
-    let plan = BacktestPlan {
-        report_id: report_id(stamp | 0xff),
-        label,
-        configs,
-        keep_events,
-    };
-    let threads = workers
+    let threads = a
+        .workers
         .unwrap_or(opts.backtest_workers)
-        .clamp(1, plan.configs.len().max(1));
-    let symbols = plan.configs.first().map_or(0, |c| c.market.universe_size);
+        .clamp(1, seeds.len().max(1));
+    let symbols = plans
+        .first()
+        .and_then(|p| p.configs.first())
+        .map_or(0, |c| c.market.universe_size);
     let per = artha_engine::expected_worker_memory_mb(symbols);
     eprintln!(
         "artha: expected peak memory about {} MB ({threads} worker{} x {per} MB for {symbols} symbols)",
         per.saturating_mul(u32::try_from(threads).unwrap_or(u32::MAX)),
         if threads == 1 { "" } else { "s" }
     );
-    let done = AtomicU32::new(0);
+    let dones: Vec<AtomicU32> = plans.iter().map(|_| AtomicU32::new(0)).collect();
+    let refs: Vec<&AtomicU32> = dones.iter().collect();
     let t0 = std::time::Instant::now();
-    let report = run_report(
+    let reports = run_sweep(
         &store,
-        &plan,
-        workers.unwrap_or(opts.backtest_workers),
-        &done,
+        &plans,
+        a.workers.unwrap_or(opts.backtest_workers),
+        &refs,
         Some(data_dir),
     )
-    .map_err(|e| anyhow!(e))?;
-    let path = data_dir.join("runs").join(&report.report_id).join("report.json");
-    if json {
-        println!("{}", serde_json::to_string_pretty(&report)?);
+    .map_err(api)?;
+    if sweeps.is_empty() {
+        let report = &reports[0];
+        let path = data_dir.join("runs").join(&report.report_id).join("report.json");
+        if a.json {
+            println!("{}", serde_json::to_string_pretty(report)?);
+        } else {
+            print_headline(report);
+            println!("seconds   {:.1}", t0.elapsed().as_secs_f64());
+            println!("file      {}", path.display());
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    let head = SweepHead {
+        sweep_id: sweep_id(stamp | 0xffff),
+        label: a.label.clone(),
+        keys: sweeps.iter().map(|(k, _)| k.clone()).collect(),
+        points,
+    };
+    let summary = head.summary(&reports);
+    let path = write_sweep_file(data_dir, &summary).map_err(api)?;
+    if a.json {
+        println!("{}", serde_json::to_string_pretty(&summary)?);
     } else {
-        print_headline(&report);
+        print_sweep(&summary);
         println!("seconds   {:.1}", t0.elapsed().as_secs_f64());
         println!("file      {}", path.display());
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn print_sweep(s: &SweepSummary) {
+    println!("sweep     {}", s.sweep_id);
+    println!("label     {}", s.label.as_deref().unwrap_or("-"));
+    println!("keys      {}", s.keys.join(", "));
+    println!();
+    println!(
+        "point  report               trades   net median   expectancy   sharpe   trials   dsr     values"
+    );
+    for (i, p) in s.points.iter().enumerate() {
+        println!(
+            "{:<6} {:<20} {:>6}   {:>+9.2}%   {:>10}   {:>6}   {:>6}   {:>5}   {}",
+            i + 1,
+            p.report_id,
+            p.trades,
+            p.net_median * 100.0,
+            p.expectancy_r
+                .map_or_else(|| "n<30".to_owned(), |e| format!("{e:+.3} R")),
+            p.sharpe.map_or_else(|| "-".to_owned(), |x| format!("{x:+.2}")),
+            p.trials,
+            p.dsr.map_or_else(|| "-".to_owned(), |x| format!("{x:.2}")),
+            p.set
+                .iter()
+                .map(|e| format!("{}={}", e.key, e.value))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+    }
+    println!();
+    println!("notice    {}", s.notice);
+}
+
+fn open_reader(data_dir: &Path) -> Result<artha_store::Reader> {
+    let db = ServerOptions::new(data_dir).db_path();
+    if !db.exists() {
+        bail!(
+            "no database at {} (nothing has been run with this data directory yet; `artha backtest` creates it)",
+            db.display()
+        );
+    }
+    artha_store::Reader::open(&db).map_err(|e| anyhow!("{e}"))
+}
+
+fn compare(data_dir: &Path, a: &str, b: &str, paired: bool, json: bool) -> Result<ExitCode> {
+    let reader = open_reader(data_dir)?;
+    let c = compare_reports(&reader, a, b, paired).map_err(|e| anyhow!(e.message))?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&c)?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    println!(
+        "compare   {} (A) and {} (B), {}",
+        c.report_a,
+        c.report_b,
+        if c.paired { "paired by seed" } else { "unpaired" }
+    );
+    for m in &c.metrics {
+        println!();
+        println!("{}", m.metric);
+        if c.paired {
+            println!("  seed         A            B            B - A");
+            for s in &m.per_seed {
+                let f = |x: Option<f64>| x.map_or_else(|| "-".to_owned(), |v| format!("{v:+.6}"));
+                println!("  {:<10} {:>12} {:>12} {:>12}", s.seed, f(s.a), f(s.b), f(s.diff));
+            }
+        }
+        match (m.mean_diff, m.lo, m.hi) {
+            (Some(d), Some(lo), Some(hi)) => {
+                println!(
+                    "  mean difference {d:+.6}, 90 % interval {lo:+.6} to {hi:+.6} (n = {})",
+                    m.n
+                );
+            }
+            (Some(d), _, _) => println!(
+                "  mean difference {d:+.6} (n = {}; too few seeds for an interval)",
+                m.n
+            ),
+            _ => println!("  no difference (the metric is undefined on one side)"),
+        }
+    }
+    println!();
+    println!("notice    {}", c.notice);
+    Ok(ExitCode::SUCCESS)
+}
+
+fn reproduce(data_dir: &Path, report_id: &str, workers: Option<usize>) -> Result<ExitCode> {
+    let reader = open_reader(data_dir)?;
+    let w = workers.unwrap_or_else(|| ServerOptions::new(data_dir).backtest_workers);
+    let rows = artha_api::backtest::reproduce(&reader, report_id, w).map_err(|e| anyhow!(e.message))?;
+    println!("seed      config hash        output hash        result");
+    let mut all = true;
+    for r in &rows {
+        all &= r.same;
+        println!(
+            "{:<9} {:<18} {:<18} {}",
+            r.seed,
+            &r.config_hash_now[..16.min(r.config_hash_now.len())],
+            &r.output_hash_now[..16.min(r.output_hash_now.len())],
+            if r.same { "same" } else { "DIFFERENT" }
+        );
+        if !r.same {
+            println!(
+                "          stored config {}  output {}",
+                r.config_hash, r.output_hash
+            );
+        }
+    }
+    println!(
+        "{} of {} seeds reproduced exactly",
+        rows.iter().filter(|r| r.same).count(),
+        rows.len()
+    );
+    Ok(if all { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
 /// The per-stage wall-time table of this process (`--timing`).

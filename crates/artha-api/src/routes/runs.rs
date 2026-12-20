@@ -100,6 +100,7 @@ pub async fn create_run(
         burn_in_sessions: body.burn_in_sessions,
         preset: body.preset,
         market_preset: body.market_preset,
+        sets: Vec::new(),
     };
     let cfg = state.0.defaults.config(
         state.next_run_id(),

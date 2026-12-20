@@ -20,6 +20,7 @@ pub mod error;
 pub mod extract;
 pub mod hub;
 pub mod items;
+pub mod methods;
 pub mod openapi;
 pub mod regen;
 pub mod routes;

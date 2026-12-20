@@ -84,6 +84,38 @@ pub enum Cmd {
         /// Store every event of each seed's run (plans, decisions, orders, …), not only trades and summaries.
         #[arg(long)]
         keep_events: bool,
+        /// Override one configuration key by dotted path (repeatable), e.g. `policy.kelly_enabled=false`,
+        /// `strategies.orb_long.target_r=2.5`, `sessions=5`. Values are JSON or plain text.
+        #[arg(long = "set", value_name = "KEY=VALUE")]
+        set: Vec<String>,
+        /// Sweep one key over values (repeatable; several form a grid), e.g.
+        /// `policy.risk_per_trade=0.0025,0.005`. One report per point; every point counts as a trial.
+        #[arg(long, value_name = "KEY=V1,V2,…")]
+        sweep: Vec<String>,
+        /// Enable only these playbooks (comma-separated ids); every other playbook is disabled.
+        #[arg(long, value_delimiter = ',')]
+        strategies: Option<Vec<String>>,
+    },
+    /// Compare two stored reports seed by seed: per-seed differences, mean and 90 % interval.
+    Compare {
+        /// Report A (the baseline).
+        report_a: String,
+        /// Report B (differences are B − A).
+        report_b: String,
+        /// Compare as two independent samples (reports with different seeds or markets).
+        #[arg(long)]
+        unpaired: bool,
+        /// Print the comparison as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Rerun a stored report's seeds from their stored configurations and check the config and output hashes.
+    Reproduce {
+        /// Report id.
+        report_id: String,
+        /// Worker threads (default: cores − 1).
+        #[arg(long)]
+        workers: Option<usize>,
     },
     /// Generate synthetic sessions and print a summary, or one symbol's minute bars as CSV.
     Gen {

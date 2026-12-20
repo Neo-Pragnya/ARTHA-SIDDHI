@@ -72,6 +72,9 @@ pub struct RunOverrides {
     /// Market preset (`standard`, `hard`, `null`) applied to the market section before its
     /// overrides (default: the server's).
     pub market_preset: Option<MarketPreset>,
+    /// `--set` overrides by dotted key, applied after the presets and the section overrides, in
+    /// order (see [`crate::methods`]).
+    pub sets: Vec<crate::methods::Set>,
 }
 
 impl RunDefaults {
@@ -102,6 +105,55 @@ impl RunDefaults {
         label: Option<String>,
         o: &RunOverrides,
     ) -> ApiResult<RunConfig> {
+        let top = |k: &str| o.sets.iter().rev().find(|(key, _)| key == k).map(|(_, v)| v);
+        let all_keys = if o.sets.is_empty() {
+            Vec::new()
+        } else {
+            let mut plain = o.clone();
+            plain.sets.clear();
+            let base = self.config(
+                id.clone(),
+                mode,
+                seed,
+                sessions.max(1),
+                start_day,
+                starting_cash,
+                None,
+                &plain,
+            )?;
+            let keys = crate::methods::settable_keys(&base);
+            for (k, _) in &o.sets {
+                crate::methods::check_head(k, &keys)?;
+            }
+            keys
+        };
+        let field = |k: &str| top(k).cloned();
+        let sessions = match field("sessions") {
+            Some(v) => serde_json::from_value(v)
+                .map_err(|e| ApiError::unprocessable(format!("--set sessions: {e}")))?,
+            None => sessions,
+        };
+        let start_day = match field("start_day") {
+            Some(v) => Some(
+                serde_json::from_value(v)
+                    .map_err(|e| ApiError::unprocessable(format!("--set start_day: {e}")))?,
+            ),
+            None => start_day,
+        };
+        let starting_cash = match field("starting_cash") {
+            Some(v) => Some(
+                serde_json::from_value(v)
+                    .map_err(|e| ApiError::unprocessable(format!("--set starting_cash: {e}")))?,
+            ),
+            None => starting_cash,
+        };
+        let burn_in = match field("burn_in_sessions") {
+            Some(v) => Some(
+                serde_json::from_value(v)
+                    .map_err(|e| ApiError::unprocessable(format!("--set burn_in_sessions: {e}")))?,
+            ),
+            None => o.burn_in_sessions,
+        };
         if sessions == 0 {
             return Err(ApiError::unprocessable("sessions must be at least 1"));
         }
@@ -136,7 +188,7 @@ impl RunDefaults {
         if let Some(mp) = o.market_preset.or(self.market_preset) {
             mp.apply(&mut market);
         }
-        let market: MarketConfig = merge(&market, o.market.as_ref(), "market")?;
+        let market: MarketConfig = section(&market, o.market.as_ref(), "market", &o.sets, &all_keys)?;
         if !(0.0..=2.0).contains(&market.drift_scale) {
             return Err(ApiError::unprocessable(format!(
                 "market.drift_scale {} outside [0, 2]",
@@ -153,13 +205,25 @@ impl RunDefaults {
             },
             seed,
             market,
-            policy: merge(&policy, o.policy.as_ref(), "policy")?,
-            strategies: merge(&strategies, o.strategies.as_ref(), "strategies")?,
-            siddhi: merge(&self.siddhi, o.siddhi.as_ref(), "siddhi")?,
-            screener: merge(&self.screener, o.screener.as_ref(), "screener")?,
+            policy: section(&policy, o.policy.as_ref(), "policy", &o.sets, &all_keys)?,
+            strategies: section(
+                &strategies,
+                o.strategies.as_ref(),
+                "strategies",
+                &o.sets,
+                &all_keys,
+            )?,
+            siddhi: section(&self.siddhi, o.siddhi.as_ref(), "siddhi", &o.sets, &all_keys)?,
+            screener: section(
+                &self.screener,
+                o.screener.as_ref(),
+                "screener",
+                &o.sets,
+                &all_keys,
+            )?,
             start_day,
             sessions,
-            burn_in_sessions: o.burn_in_sessions.unwrap_or(DEFAULT_BURN_IN_SESSIONS),
+            burn_in_sessions: burn_in.unwrap_or(DEFAULT_BURN_IN_SESSIONS),
             starting_cash,
             config_hash: String::new(),
             label,
@@ -173,6 +237,27 @@ pub fn default_start_day() -> TradingDay {
     let (y, m, d) = DEFAULT_START_DAY;
     TradingDay::from_ymd(y, m, d)
         .unwrap_or_else(|| UsEquityCalendar.trading_day_of(artha_core::time::Ts::EPOCH))
+}
+
+/// A section: `base` with `patch` merged over it, then the sets that address it applied.
+fn section<T: Serialize + DeserializeOwned>(
+    base: &T,
+    patch: Option<&serde_json::Value>,
+    name: &str,
+    sets: &[crate::methods::Set],
+    all: &[String],
+) -> ApiResult<T> {
+    let mine: Vec<&crate::methods::Set> = sets
+        .iter()
+        .filter(|(k, _)| crate::methods::head(k).0 == name)
+        .collect();
+    let merged: T = merge(base, patch, name)?;
+    if mine.is_empty() {
+        return Ok(merged);
+    }
+    let mut v = serde_json::to_value(&merged).map_err(|e| ApiError::internal(e.to_string()))?;
+    crate::methods::apply_to_section(&mut v, name, &mine, all)?;
+    serde_json::from_value(v).map_err(|e| ApiError::unprocessable(format!("--set {name}: {e}")))
 }
 
 /// `base` with the JSON object `patch` merged over it (objects recursively, everything else replaced).
