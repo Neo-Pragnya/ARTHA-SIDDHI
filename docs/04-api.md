@@ -1,6 +1,6 @@
 # 04 — API
 
-REST for queries and commands, one WebSocket for pushes. The machine-readable contract is the OpenAPI document generated from the Rust types (`artha openapi > web/openapi.json`); the console's types are generated from it. This page is the design that document must match.
+REST for queries and commands, one WebSocket for pushes. The machine-readable contract is the OpenAPI document generated from the Rust types (`artha openapi --out web/openapi.json`; without `--out` it goes to standard output); the console's types are generated from it. This page is the design that document must match.
 
 ## 1. Conventions
 
@@ -15,7 +15,8 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 | Run scope | Every run-scoped path starts with `/runs/{run_id}`; `current` is an alias for the active paper run (404 when none) |
 | Pagination | `?limit=` (default 50, maximum 500) and `?cursor=`; newest first unless stated |
 | Commands | `POST`; applied at the next kernel step; response is `202` with `{ "accepted": true, "applies_after": "<clock>" }` |
-| Auth | None on localhost in Phase 1 |
+| Malformed input | A body that does not parse is `422 unprocessable`; a bad query or path parameter is `400 bad_request`; both use the error envelope |
+| Auth | None on localhost in Phase 1. The server binds to loopback only, unless `server.allow_remote = true` and `server.access_token` is set; then every request needs `Authorization: Bearer <token>` (or `?token=` on `/ws`) |
 
 `meta.synthetic` is `true` for every Phase 1 response; the console shows it as the persistent `SYNTHETIC` badge.
 
@@ -34,13 +35,13 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/runs?mode=&status=` | List runs |
-| POST | `/runs` | Create a run. Body: `{ "mode": "paper", "seed": 7, "sessions": 5, "label": "…", "starting_cash": 100000, "market": {…}?, "policy": {…}?, "strategies": {…}?, "siddhi": {…}?, "screener": {…}? }` — omitted sections take defaults. A paper run becomes the active run (409 if one is already running). |
+| POST | `/runs` | Create a run. Body: `{ "mode": "paper", "seed": 7, "sessions": 5, "label": "…", "starting_cash": 100000, "market": {…}?, "policy": {…}?, "strategies": {…}?, "siddhi": {…}?, "screener": {…}? }` — omitted sections take defaults; `start_day` (`"YYYY-MM-DD"`) is optional. A paper run becomes the active run (409 if one is already running). A `backtest` run is played headless to its end and stored. |
 | GET | `/runs/{run_id}` | `RunInfo` |
 | DELETE | `/runs/{run_id}` | Delete a stored run that is not active |
 | POST | `/runs/{run_id}/clock` | `{ "action": "play" \| "pause" \| "step" \| "stop", "speed": 60, "step": "minute" \| "scan" \| "bucket" \| "session" }` |
-| GET | `/runs/{run_id}/clock` | `{ "now": "…", "speed": 60, "paused": false, "day": "…", "session": "regular", "bucket": "open", "minute_of_session": 42, "sessions_done": 1, "sessions": 5 }` |
+| GET | `/runs/{run_id}/clock` | `{ "now": "…", "speed": 60, "paused": false, "day": "…", "session": "regular", "bucket": "open", "minute_of_session": 42, "sessions_done": 1, "sessions": 5, "status": "running" }` |
 
-Speed is virtual seconds per wall second: 1, 10, 60, 300, 600, or `0` meaning unpaced.
+Speed is virtual seconds per wall second: 1, 10, 60, 300, 600, or `0` meaning unpaced. Steps queue in order while paused; `play` and `pause` clear queued steps. Gaps over 30 virtual minutes (overnight and other closed periods) are skipped, not waited out. `stop` ends a paper run with status `interrupted`; a run that plays to its end is `completed` (or `halted` by an invariant failure). Clock commands on a run that is not live are `409`.
 
 ## 4. Market
 
@@ -89,12 +90,12 @@ The no-look-ahead rule is enforced here: any request for data later than the run
 | GET | `/runs/{id}/portfolio` | `PortfolioSnapshot` |
 | GET | `/runs/{id}/portfolio/history?from=&to=&every=5m\|session` | Equity, cash, exposure and drawdown series |
 | GET | `/runs/{id}/positions` | `Position[]` |
-| POST | `/runs/{id}/positions/{ticker}/close` | Exit at market through the gate |
+| POST | `/runs/{id}/positions/{ticker}/close` | Exit at market through the gate (`409` when there is no position) |
 | GET | `/runs/{id}/ledger?kind=&cursor=` | `LedgerEntry[]` |
 | GET | `/runs/{id}/orders?status=&symbol=&cursor=` | `Order[]` |
 | GET | `/runs/{id}/orders/{order_id}` | `{ order, fills }` |
-| POST | `/runs/{id}/orders` | Manual paper order: `{ "ticker": "ZABC", "side": "buy", "qty": 100, "kind": { "type": "limit", "px": 12.34 }, "stop_px": 11.90 }` → goes through the gate; the response carries the command acknowledgement, the decision arrives by event |
-| POST | `/runs/{id}/orders/{order_id}/cancel` | Cancel a working order |
+| POST | `/runs/{id}/orders` | Manual paper order: `{ "ticker": "ZABC", "side": "buy", "qty": 100, "kind": { "type": "limit", "px": 12.34 }, "stop_px": 11.90 }` → goes through the gate; the response carries the command acknowledgement, the decision arrives by event. A buy without `stop_px` is rejected by the gate (`invalid_stop`); `403` while the kill switch is engaged |
+| POST | `/runs/{id}/orders/{order_id}/cancel` | Cancel a working order (`409` when it is not working) |
 | GET | `/runs/{id}/fills?cursor=` | `Fill[]` |
 
 ## 8. Evaluation, truth, backtests
@@ -127,13 +128,21 @@ One connection at `/ws`. Text frames, JSON. All channels are scoped to the activ
 **Server → client**
 
 ```json
-{ "ch": "clock",        "type": "state",    "seq": 9120, "data": { "now": "…", "speed": 60, "paused": false, "bucket": "open", "minute_of_session": 42 } }
+{ "ch": "clock",        "type": "state",    "seq": 9120, "data": { "now": "…", "speed": 60, "paused": false, "bucket": "open", "minute_of_session": 42, … } }
 { "ch": "screener",     "type": "snapshot", "seq": 311,  "data": { "as_of": "…", "candidates": [ … ] } }
 { "ch": "quotes",       "type": "delta",    "seq": 5512, "data": { "t": "…", "rows": [ ["ZABC", 12.34, 0.021, 1.8], … ] } }
 { "ch": "bars.1m:ZABC", "type": "bar",      "seq": 88,   "data": { "ts": "…", "o": 12.1, "h": 12.4, "l": 12.0, "c": 12.34, "v": 41200, "vwap": 12.22, "n": 310, "session": "regular" } }
 { "ch": "plans",        "type": "changed",  "seq": 42,   "data": { "ids": [17, 18] } }
+{ "ch": "symbol:ZABC",  "type": "state",    "seq": 7,    "data": { "features": { … }, "inference": { … } } }
+{ "ch": "portfolio",    "type": "snapshot", "seq": 64,   "data": { …PortfolioSnapshot } }
+{ "ch": "regime",       "type": "state",    "seq": 12,   "data": { …MarketRegime } }
+{ "ch": "alerts",       "type": "alert",    "seq": 3,    "data": { "kind": "kill_switch" | "data_fault" | "run_status", "message": "…", "at": "…", "kill": …, "status": … } }
 { "type": "error", "data": { "code": "unknown_channel", "channel": "…" } }
+{ "type": "pong" }
+{ "type": "heartbeat", "data": { "t": "…" } }
 ```
+
+The `clock` data is the whole `GET /clock` body. On subscribe each channel answers with its current state under the channel's current `seq` (no increment): `clock`, `regime`, `symbol:*` as `state`; `portfolio` and `screener` as `snapshot`; `quotes` as `delta` with every row; `bars.*` as `{ "type": "snapshot", "data": { "bars": [ …last 30 completed bars ] } }`; ids channels as `{ "type": "snapshot", "data": { "ids": [] } }` (the client refetches); `alerts` as `{ "type": "snapshot", "data": { "status": …, "kill": … } }`.
 
 | Channel | Kind | Content |
 |---|---|---|
@@ -154,11 +163,21 @@ One connection at `/ws`. Text frames, JSON. All channels are scoped to the activ
 
 **Delivery rules**
 
-- Each channel has its own increasing `seq`. On a gap or after reconnecting, the client resubscribes and receives a fresh state or snapshot for data channels and refetches for ids channels.
+- Each channel has its own `seq`, increased by one per broadcast frame; a snapshot sent on subscribe repeats the current number. On a gap (a number more than one above the last) or after reconnecting, the client resubscribes and receives a fresh state or snapshot for data channels and refetches for ids channels.
 - Throttled channels are "latest wins"; completed bars, ids and alerts are never skipped for a connected client. A client that cannot keep up is disconnected.
 - Heartbeat every 15 s; the client reconnects with backoff after 30 s of silence.
+- Each client has a bounded queue (1024 frames by default); a client whose queue is full is disconnected (counted in `/metrics` as `clients_dropped`) and must reconnect and resubscribe.
 - At unpaced speed the hub sends at most the throttled rates; the console is not meant to watch every step of a backtest.
 
 ## 10. Versioning
 
 Breaking changes go to `/api/v2`. Additive fields do not bump the version. `artha openapi --check` fails the build when the committed `web/openapi.json` differs from the generated one.
+
+## 11. Deviations recorded by WP-31
+
+The build differs from the first draft of this page in these points, now written above: the `symbol`,
+`portfolio`, `regime` and `alerts` frame types and payloads, the snapshot-on-subscribe frames, `pong` and
+`heartbeat` frames, `status` in the clock body, `start_day` and headless `backtest` runs in `POST /runs`,
+`stop` giving `interrupted`, the malformed-input rule, the remote-bind token, and `artha openapi --out`.
+The backtest `config_hash` is the run config hash computed with `seed = 0`, so every seed of a report
+shares it. `truth_revealed` is held in memory for the active run and is not stored.
