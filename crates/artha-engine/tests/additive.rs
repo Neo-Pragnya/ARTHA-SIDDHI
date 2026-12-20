@@ -96,21 +96,25 @@ fn base(seed: u64) -> RunConfig {
 /// The playbook offsets of WP-44 then changed the stated `P(target)` of plans whose strategy has fewer than
 /// `cal_full_cases` cases, and with it sizing and the stream. With the offsets switched off in
 /// `Calibrator::calibrate` (a one-line local change, not committed) the WP-44 code gave the three stripped
-/// pins above exactly; with them on it gives the values below, which are the pins from WP-44 on.
+/// pins above exactly; with them on it gave 7 → d851a1d7… (6940), 11 → 41b721da… (7094), 23 → fb67a18b… (7019).
+///
+/// WP-47 Part 3 (soft regime labels, the probability floor, `siddhi.version` 2) changed the regime probabilities
+/// in the stream and nothing that trades: the event counts stayed 6940, 7094 and 7019. The values below are the
+/// pins from WP-47 Part 3 on; later WP-47 parts that change them say so in docs/plan/contract-changes.md.
 const PINNED: [(u64, &str, u64); 3] = [
     (
         7,
-        "d851a1d71c73dc53e9dc7f585853090b10bc8aa54ae0113cd7582e3f228790f5",
+        "d49577e9a3d651f7e7367ed5d55a17fd909b6f257a3f09bf447ef0a3a9ba2bac",
         6940,
     ),
     (
         11,
-        "41b721daeafceb4be2d8aaf4eac1a0ea485a89c644a2afed13e84bafa61521c5",
+        "4a65a04e976ec9916377218bd9c6a1a3893c4b5b967ba61cee5b46a939600ac7",
         7094,
     ),
     (
         23,
-        "fb67a18ba91212b87b15f4291612391c3eba192444ac43df07dc1105d2bfd19e",
+        "4485a1bdb73e7ad51d80abe662dcda45ba5ab3ce9ebdbeffe070685c20241f48",
         7019,
     ),
 ];

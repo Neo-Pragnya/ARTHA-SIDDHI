@@ -2686,9 +2686,35 @@ export interface components {
                 regime_accuracy: number;
                 /**
                  * Format: double
+                 * @description Accuracy of the climatology reference (always the most frequent true regime).
+                 */
+                regime_accuracy_climatology?: number;
+                /**
+                 * Format: double
+                 * @description Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst).
+                 */
+                regime_brier?: number;
+                /**
+                 * Format: double
+                 * @description Regime Brier score of the climatology reference, `1 − Σ_l f_l²`.
+                 */
+                regime_brier_climatology?: number;
+                /**
+                 * Format: double
+                 * @description Regime Brier score of the uniform forecast (0.75).
+                 */
+                regime_brier_uniform?: number;
+                /**
+                 * Format: double
                  * @description Regime log loss.
                  */
                 regime_log_loss: number;
+                /**
+                 * Format: double
+                 * @description Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own
+                 *     true-regime frequencies (a reference line only; the model never sees the truth).
+                 */
+                regime_log_loss_climatology?: number;
                 /**
                  * Format: double
                  * @description Regime log loss of the uniform baseline.
@@ -5820,6 +5846,18 @@ export interface components {
              */
             regime_drift_band: number;
             /**
+             * Format: double
+             * @description Standard error of a fitted state's log annualised volatility used by the soft labels (0.10, log units).
+             * @default 0.1
+             */
+            regime_label_vol_se: number;
+            /**
+             * Format: double
+             * @description Weight `ε` of the uniform distribution mixed into the regime probabilities (0.04; none below `ε/4`).
+             * @default 0.04
+             */
+            regime_prob_floor: number;
+            /**
              * Format: int32
              * @description Sessions between regime refits (5).
              * @default 5
@@ -5845,8 +5883,8 @@ export interface components {
             regime_window: number;
             /**
              * Format: int32
-             * @description Version (1); also reported as `model_version`.
-             * @default 1
+             * @description Version (2 since WP-47's soft regime labels); also reported as `model_version`.
+             * @default 2
              */
             version: number;
         };
@@ -6334,6 +6372,12 @@ export interface components {
              * @description Top-1 accuracy.
              */
             top1: number;
+            /**
+             * Format: double
+             * @description Top-1 accuracy of the climatology reference: always the most frequent true class of the scored cases
+             *     (its log loss is `log_loss_freq`). A reference line only; the model never sees it.
+             */
+            top1_climatology?: number;
         };
         /**
          * @description Bar timeframe. Wire form: `"1m"`, `"5m"`, `"15m"`, `"1d"`.
@@ -6532,9 +6576,35 @@ export interface components {
             regime_accuracy: number;
             /**
              * Format: double
+             * @description Accuracy of the climatology reference (always the most frequent true regime).
+             */
+            regime_accuracy_climatology?: number;
+            /**
+             * Format: double
+             * @description Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst).
+             */
+            regime_brier?: number;
+            /**
+             * Format: double
+             * @description Regime Brier score of the climatology reference, `1 − Σ_l f_l²`.
+             */
+            regime_brier_climatology?: number;
+            /**
+             * Format: double
+             * @description Regime Brier score of the uniform forecast (0.75).
+             */
+            regime_brier_uniform?: number;
+            /**
+             * Format: double
              * @description Regime log loss.
              */
             regime_log_loss: number;
+            /**
+             * Format: double
+             * @description Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own
+             *     true-regime frequencies (a reference line only; the model never sees the truth).
+             */
+            regime_log_loss_climatology?: number;
             /**
              * Format: double
              * @description Regime log loss of the uniform baseline.

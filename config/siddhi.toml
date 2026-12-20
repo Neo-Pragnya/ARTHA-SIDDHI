@@ -1,6 +1,6 @@
 # SIDDHI inference and calibration parameters (docs/07 §9). `version` is reported as model_version.
 
-version = 1
+version = 2
 ewma_lambda = 0.94
 har_weight = 0.7
 har_refit_every = 5
@@ -10,6 +10,8 @@ regime_window = 750
 regime_sticky_alpha = 20.0
 regime_stress_vol = 0.3
 regime_drift_band = 0.08
+regime_label_vol_se = 0.1
+regime_prob_floor = 0.04
 day_noise = 0.85
 day_temperature = 1.5
 day_prior_sessions = 60

@@ -6773,10 +6773,35 @@
                 "format": "double",
                 "description": "Accuracy of the arg-max regime."
               },
+              "regime_accuracy_climatology": {
+                "type": "number",
+                "format": "double",
+                "description": "Accuracy of the climatology reference (always the most frequent true regime)."
+              },
+              "regime_brier": {
+                "type": "number",
+                "format": "double",
+                "description": "Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst)."
+              },
+              "regime_brier_climatology": {
+                "type": "number",
+                "format": "double",
+                "description": "Regime Brier score of the climatology reference, `1 − Σ_l f_l²`."
+              },
+              "regime_brier_uniform": {
+                "type": "number",
+                "format": "double",
+                "description": "Regime Brier score of the uniform forecast (0.75)."
+              },
               "regime_log_loss": {
                 "type": "number",
                 "format": "double",
                 "description": "Regime log loss."
+              },
+              "regime_log_loss_climatology": {
+                "type": "number",
+                "format": "double",
+                "description": "Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own\ntrue-regime frequencies (a reference line only; the model never sees the truth)."
               },
               "regime_log_loss_uniform": {
                 "type": "number",
@@ -13327,6 +13352,18 @@
             "description": "Annualised drift band separating Bull/Chop/Bear (0.08).",
             "default": 0.08
           },
+          "regime_label_vol_se": {
+            "type": "number",
+            "format": "double",
+            "description": "Standard error of a fitted state's log annualised volatility used by the soft labels (0.10, log units).",
+            "default": 0.1
+          },
+          "regime_prob_floor": {
+            "type": "number",
+            "format": "double",
+            "description": "Weight `ε` of the uniform distribution mixed into the regime probabilities (0.04; none below `ε/4`).",
+            "default": 0.04
+          },
           "regime_refit_every": {
             "type": "integer",
             "format": "int32",
@@ -13356,8 +13393,8 @@
           "version": {
             "type": "integer",
             "format": "int32",
-            "description": "Version (1); also reported as `model_version`.",
-            "default": 1,
+            "description": "Version (2 since WP-47's soft regime labels); also reported as `model_version`.",
+            "default": 2,
             "minimum": 0
           }
         },
@@ -14117,6 +14154,11 @@
             "type": "number",
             "format": "double",
             "description": "Top-1 accuracy."
+          },
+          "top1_climatology": {
+            "type": "number",
+            "format": "double",
+            "description": "Top-1 accuracy of the climatology reference: always the most frequent true class of the scored cases\n(its log loss is `log_loss_freq`). A reference line only; the model never sees it."
           }
         }
       },
@@ -14536,10 +14578,35 @@
             "format": "double",
             "description": "Accuracy of the arg-max regime."
           },
+          "regime_accuracy_climatology": {
+            "type": "number",
+            "format": "double",
+            "description": "Accuracy of the climatology reference (always the most frequent true regime)."
+          },
+          "regime_brier": {
+            "type": "number",
+            "format": "double",
+            "description": "Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst)."
+          },
+          "regime_brier_climatology": {
+            "type": "number",
+            "format": "double",
+            "description": "Regime Brier score of the climatology reference, `1 − Σ_l f_l²`."
+          },
+          "regime_brier_uniform": {
+            "type": "number",
+            "format": "double",
+            "description": "Regime Brier score of the uniform forecast (0.75)."
+          },
           "regime_log_loss": {
             "type": "number",
             "format": "double",
             "description": "Regime log loss."
+          },
+          "regime_log_loss_climatology": {
+            "type": "number",
+            "format": "double",
+            "description": "Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own\ntrue-regime frequencies (a reference line only; the model never sees the truth)."
           },
           "regime_log_loss_uniform": {
             "type": "number",

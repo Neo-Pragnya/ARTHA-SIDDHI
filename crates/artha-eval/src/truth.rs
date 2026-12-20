@@ -34,6 +34,7 @@ struct ClassScore<const K: usize> {
     n: u32,
     hits: u32,
     ll: f64,
+    brier: f64,
     counts: [u32; K],
 }
 
@@ -43,6 +44,7 @@ impl<const K: usize> Default for ClassScore<K> {
             n: 0,
             hits: 0,
             ll: 0.0,
+            brier: 0.0,
             counts: [0; K],
         }
     }
@@ -52,6 +54,11 @@ impl<const K: usize> ClassScore<K> {
     fn add(&mut self, probs: &[f64; K], truth: usize) {
         self.n += 1;
         self.ll -= clip_p(probs[truth]).ln();
+        self.brier += probs
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (p - f64::from(u8::from(i == truth))).powi(2))
+            .sum::<f64>();
         if argmax(probs) == Some(truth) {
             self.hits += 1;
         }
@@ -73,6 +80,37 @@ impl<const K: usize> ClassScore<K> {
     }
     fn uniform(&self) -> f64 {
         if self.n == 0 { 0.0 } else { (K as f64).ln() }
+    }
+    /// Multi-class Brier score `mean Σ_c (p_c − y_c)²`.
+    fn brier(&self) -> f64 {
+        if self.n == 0 {
+            0.0
+        } else {
+            self.brier / f64::from(self.n)
+        }
+    }
+    /// Brier score of the uniform forecast, `1 − 1/K`.
+    fn brier_uniform(&self) -> f64 {
+        if self.n == 0 { 0.0 } else { 1.0 - 1.0 / K as f64 }
+    }
+    /// Brier score of the in-sample class frequencies (climatology), `1 − Σ f_c²`.
+    fn brier_freq(&self) -> f64 {
+        if self.n == 0 {
+            return 0.0;
+        }
+        let n = f64::from(self.n);
+        1.0 - self
+            .counts
+            .iter()
+            .map(|&c| (f64::from(c) / n).powi(2))
+            .sum::<f64>()
+    }
+    /// Accuracy of always naming the most frequent class of the scored cases (climatology).
+    fn top1_freq(&self) -> f64 {
+        if self.n == 0 {
+            return 0.0;
+        }
+        f64::from(self.counts.iter().copied().max().unwrap_or(0)) / f64::from(self.n)
     }
     /// Log loss of the in-sample class frequencies: `−Σ n_c ln(n_c / n) / n`.
     fn freq(&self) -> f64 {
@@ -247,6 +285,11 @@ impl TruthTally {
             regime_accuracy: self.regime.top1(),
             regime_log_loss: self.regime.log_loss(),
             regime_log_loss_uniform: self.regime.uniform(),
+            regime_log_loss_climatology: self.regime.freq(),
+            regime_accuracy_climatology: self.regime.top1_freq(),
+            regime_brier: self.regime.brier(),
+            regime_brier_uniform: self.regime.brier_uniform(),
+            regime_brier_climatology: self.regime.brier_freq(),
             regime_persistence_accuracy: if self.persist_n == 0 {
                 0.0
             } else {
@@ -273,6 +316,7 @@ impl TruthTally {
                         log_loss_uniform: s.uniform(),
                         log_loss_freq: s.freq(),
                         top1: s.top1(),
+                        top1_climatology: s.top1_freq(),
                     }
                 })
                 .collect(),
@@ -336,8 +380,9 @@ impl TruthTally {
 /// Scores the inference record of a finished run against the generator's truth (synthetic runs only).
 ///
 /// Sessions are matched by day and symbols by id; a truth session without a record is not scored.
-/// Baselines: uniform (`ln K`) and the in-sample class frequencies of the scored cases; the regime
-/// persistence baseline predicts yesterday's fitted arg-max. Rates of `plans_by_true_day_type` need
+/// Baselines: uniform (`ln K`) and the in-sample class frequencies of the scored cases (climatology: its log
+/// loss, accuracy and, for the regime, Brier score); the regime persistence baseline predicts yesterday's fitted
+/// arg-max. The regime Brier score is the multi-class `mean Σ_l (p_l − y_l)²`. Rates of `plans_by_true_day_type` need
 /// `MIN_TRADES` entered plans. Every score is 0 when nothing was scored.
 pub fn truth_report(truth: &[TruthSession], record: &InferenceRecord) -> TruthReport {
     let mut t = TruthTally::default();
