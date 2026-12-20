@@ -18,6 +18,8 @@ Short records of the decisions that shape the build. Add a record when a decisio
 | 012 | Runs isolated by identifier and environment; live refused | accepted |
 | 013 | Code-reading economy: code map, crate READMEs, code graph | accepted |
 | 014 | Specification on the strongest model, building on Opus | accepted |
+| 015 | Calibration learns from every well-formed setup; runs start with burn-in sessions | accepted |
+| 016 | Size from the same outcome distribution the edge rule uses | accepted |
 
 ## 002 — console language
 
@@ -75,3 +77,22 @@ Serena remains a reasonable addition for interactive sessions that want rename a
 ## 014 — model roles
 
 **Decision.** Specification, algorithm design and reviews of the hard parts are done on the strongest model. Every package is built by an Opus builder from the written brief, in its own worktree, without the specifying model staying in the loop. Integration between waves is an Opus builder's job as well.
+
+## 015 — how calibration starts
+
+**Context.** WP-30 found that with the default rules nothing traded: no plan in 3 sessions, no trade in 200 symbols × 60 sessions. The cause was a loop in the specification. A plan existed only if it passed the edge rule ([08 §3](../08-strategies-and-plans.md), row 7); with no resolved cases the probability is `Uncalibrated`, its lower bound `p − 0.15` ([07 §7.2](../07-siddhi-inference.md)), so `exp_r_net_lo` fell below `min_edge_r`; and calibration learned only from resolved plans, of which there were none. The edge rule and the penalty for an uncalibrated probability are both right. What was wrong is that the calibration set was selected by the edge rule.
+
+**Decision.** Calibration learns from every well-formed setup, and a run starts with burn-in sessions that only learn. A setup that passes rows 1–6 but fails the edge rule or the per-scan cap is kept as a *shadow plan* ([08 §3.1](../08-strategies-and-plans.md)): tracked and resolved like any plan, its resolution in the calibration set, but never ranked, sized, gated or ordered, and invisible to the portfolio and risk crates. Limits keep the set honest and bounded: one tracked case per (strategy, symbol), supersession by a real plan before entry, a 30-minute cool-down, at most 12 new shadow plans per scan and 400 live. A run then steps `burn_in_sessions` (default 5) sessions before its first reported session ([11 §8](../11-evaluation-and-backtest.md)), in which every well-formed setup is a shadow plan and nothing trades; their outputs are not reported, and the reported stream opens with a `BurnInDone` summary.
+
+**Why it is sound.** Isotonic regression estimates `E[outcome | p_raw]`. Selecting cases on a function of `p_raw` does not bias that estimate, but it removes the lower part of the range, so the map had no support where it was needed. Shadow plans give the map the whole range; the cool-down and the one-case rule keep near-duplicate cases from inflating `n`. Burn-in is not look-ahead: its sessions are strictly earlier than the reported ones, and with real data (Phase 2) the same mechanism replays stored history before a paper session starts.
+
+**Consequence.** The first reported session opens with fitted maps. A run may still trade little or nothing when calibration concludes there is no edge; the `exercise` preset exists to exercise orders, fills, the ledger and settlement in that case, and its results carry `EXERCISE_NOTICE`. With `shadow_enabled = false` and `burn_in_sessions = 0` a run reproduces the earlier behaviour.
+
+## 016 — sizing from the outcome distribution
+
+**Context.** The wave 2 smoke run found plans with `exp_r_net_lo > 0` sized to zero. The edge rule used the simulated distribution of R (target, stop and timeout outcomes); the Kelly term of [09 §4.1](../09-portfolio-and-risk.md) used a two-outcome formula on `p_target.lo`, which ignores timeouts. The two disagreed.
+
+**Decision.** `OutcomeEstimate` carries `r2_net_lo`, the second moment of R under the same conservative reweighting that gives `exp_r_net_lo`, and the risk fraction is the growth-optimal fraction to second order, `f* = exp_r_net_lo / r2_net_lo` (Kelly 1956; Thorp 2006: maximising `E[ln(1 + f·R)]` gives `f* ≈ μ/E[R²]` for small `f`). `f* ≤ 0` gives zero quantity; `f = min(risk_per_trade, kelly_fraction·f*)`. For a two-outcome bet this is slightly below the exact Kelly value, the safe side. `Policy.kelly_enabled = false` gives fixed-fraction sizing for the `exercise` preset and for comparing sizing rules. A zero quantity names the bound that reached zero, and fills are rounded to the tick against the account so the ledger books exactly the fill price.
+
+**Consequence.** `f* > 0` exactly when `exp_r_net_lo > 0`, so a plan that passes the edge rule is never sized to zero by the Kelly term.
+

@@ -35,8 +35,8 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/runs?mode=&status=` | List runs |
-| POST | `/runs` | Create a run. Body: `{ "mode": "paper", "seed": 7, "sessions": 5, "label": "…", "starting_cash": 100000, "market": {…}?, "policy": {…}?, "strategies": {…}?, "siddhi": {…}?, "screener": {…}? }` — omitted sections take defaults; `start_day` (`"YYYY-MM-DD"`) is optional. A paper run becomes the active run (409 if one is already running). A `backtest` run is played headless to its end and stored. |
-| GET | `/runs/{run_id}` | `RunInfo` |
+| POST | `/runs` | Create a run. Body: `{ "mode": "paper", "seed": 7, "sessions": 5, "label": "…", "starting_cash": 100000, "market": {…}?, "policy": {…}?, "strategies": {…}?, "siddhi": {…}?, "screener": {…}? }` — omitted sections take defaults; `start_day` (`"YYYY-MM-DD"`, the first reported session) is optional; `burn_in_sessions` (default 5, 0 for a cold start) and `preset` (`"exercise"`; default the server's `--preset`) are optional ([11 §8](11-evaluation-and-backtest.md)). A paper run becomes the active run (409 if one is already running); its burn-in sessions are stepped while the run is created, before its first event. A `backtest` run is played headless to its end and stored. |
+| GET | `/runs/{run_id}` | `RunInfo`; `burn_in` carries the `BurnInSummary` once the first reported step has run (`null` before, and without burn-in) |
 | DELETE | `/runs/{run_id}` | Delete a stored run that is not active |
 | POST | `/runs/{run_id}/clock` | `{ "action": "play" \| "pause" \| "step" \| "stop", "speed": 60, "step": "minute" \| "scan" \| "bucket" \| "session" }` |
 | GET | `/runs/{run_id}/clock` | `{ "now": "…", "speed": 60, "paused": false, "day": "…", "session": "regular", "bucket": "open", "minute_of_session": 42, "sessions_done": 1, "sessions": 5, "status": "running" }` |
@@ -74,7 +74,7 @@ The no-look-ahead rule is enforced here: any request for data later than the run
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/runs/{id}/plans?status=&strategy=&bucket=&symbol=&cursor=` | `TradePlan[]` |
+| GET | `/runs/{id}/plans?status=&strategy=&bucket=&symbol=&shadow=exclude\|only\|include&cursor=` | `TradePlan[]`; `shadow` (default `exclude`) selects real plans, shadow plans (`shadow_reason` set, [08 §3.1](08-strategies-and-plans.md)) or both |
 | GET | `/runs/{id}/plans/{plan_id}` | `{ plan, allocation, decision, orders, fills, trade }` — the whole trail for one plan |
 | GET | `/runs/{id}/abstentions?strategy=&code=&cursor=` | `Abstention[]` |
 | GET | `/runs/{id}/decisions?approved=&code=&cursor=` | `RiskDecision[]` |
@@ -108,7 +108,7 @@ The no-look-ahead rule is enforced here: any request for data later than the run
 | GET | `/runs/{id}/evaluation/calibration` | `CalibrationReport` |
 | GET | `/runs/{id}/truth/report` | `TruthReport`: inference scored against the hidden labels |
 | GET | `/runs/{id}/truth/symbols/{ticker}?day=` | The hidden labels for one symbol-day, **only for days the clock has passed** (409 otherwise, unless `?reveal=true` in a paper run, which marks the run as `truth_revealed`) |
-| POST | `/backtests` | `{ "seeds": [1,2,3] \| { "from": 1, "count": 20 }, "sessions": 20, "label": "…", overrides… }` → `{ "report_id": "…" }`; runs on the worker pool |
+| POST | `/backtests` | `{ "seeds": [1,2,3] \| { "from": 1, "count": 20 }, "sessions": 20, "label": "…", "burn_in_sessions": 5?, "preset": "exercise"?, overrides… }` → `{ "report_id": "…" }`; runs on the worker pool |
 | GET | `/backtests` | Reports with status and headline numbers |
 | GET | `/backtests/{report_id}` | `BacktestReport` |
 | DELETE | `/backtests/{report_id}` | Remove a report and its runs |

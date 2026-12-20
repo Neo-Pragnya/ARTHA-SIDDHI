@@ -43,12 +43,12 @@ A daily Markov chain with transition matrix (rows = from):
 
 | Regime | Factor drift (annual) | Factor volatility (annual) | Loading multiplier `c_M` | Trend-up tilt | Trend-down tilt | Range tilt |
 |---|---|---|---|---|---|---|
-| Bull | +18% | 11% | 1.00 | 1.3 | 0.7 | 1.0 |
+| Bull | +18% | 11% | 1.70 | 1.3 | 0.7 | 1.0 |
 | Chop | 0% | 14% | 1.00 | 1.0 | 1.0 | 1.2 |
 | Bear | −20% | 22% | 1.15 | 0.7 | 1.4 | 0.9 |
 | Stress | −60% | 42% | 1.45 | 0.5 | 1.8 | 0.6 |
 
-The loading multiplier scales `β_i` so that cross-sectional correlation rises in Bear and Stress.
+The loading multiplier scales `β_i` so that cross-sectional correlation rises in Bear and Stress. Bull's 1.70 compensates for its low factor volatility: with 1.00 the mean pairwise daily correlation in Bull was 0.107, below the 0.15 floor of §11; with 1.70 it is near 0.20 (model version 2).
 
 **Factor returns.** With `u_t` the seasonal variance share of minute *t* (§5), `z` a unit-variance Student-t(6) draw and `h_d` a daily log-volatility state:
 
@@ -98,7 +98,7 @@ Each day type has a **drift profile** `m(τ)`: the expected cumulative idiosyncr
 | TrendDown | The mirror of TrendUp | 0.80 |
 | SpikeFade | `(0,0) → (τ_p, A) → (τ_f, ρA) → (1, ρA)`; `A ~ U(1.2, 2.5)`, `τ_p ~ U(0.04, 0.20)`, `τ_f ~ U(0.45, 0.85)`, `ρ ~ U(−0.30, 0.35)` | 0.90 |
 | PlungeRecover | The mirror of SpikeFade | 0.90 |
-| Range | `m ≡ 0`; the idiosyncratic cumulative return `x` also receives a pull `−κ·(x − x̄)` per minute toward its running session mean, half-life 45 minutes | 0.70 |
+| Range | `m ≡ 0`; a pull `−κ·(x − x̄)` per minute toward the running session mean, half-life 45 minutes, where `x` is the cumulative idiosyncratic return plus half of the cumulative market and sector move (`0.5·Σ(c_M·β_i·f + γ_i·s)`) | 0.70 |
 
 The idiosyncratic shock is scaled by `ν` so that drift and noise together give a realistic open-to-close dispersion. Signal-to-noise is deliberately moderate: a day type is not identifiable in the first minutes.
 
@@ -261,6 +261,28 @@ Measured over seeds 1–10, 200 symbols, 250 sessions; tolerances are wide on pu
 | Volume | First and last 30 minutes hold > 25% of regular volume |
 | Speed | One session, 200 symbols ≤ 40 ms in release build |
 
+### 11.1 Measured (model version 2)
+
+`make market-stats`, seeds 1–10, release build (WP-32):
+
+| Property | Result | Target |
+|---|---|---|
+| Regime frequencies | worst deviation 0.061 | ±0.08 |
+| Bar invariants | 269,280,000 bars, 0 invalid, 0 off the tick | 100% valid |
+| Fat tails | mean share 0.971 (per seed 0.93–1.00) | ≥ 0.80 |
+| Clustering, \|1-min\| lag-1 AC | median symbol 0.154–0.232 | > 0.10 |
+| Clustering, \|daily\| lag-1 AC | median symbol 0.105–0.177 | > 0.05 |
+| Seasonality ratio | 3.14–3.42 | 2–6 |
+| Correlation in Bull | mean 0.198 (per seed 0.164–0.256); LargeCap 0.32–0.42, MidCap 0.17–0.28, SmallCap 0.06–0.16 | 0.15–0.40 |
+| Correlation in Stress | mean 0.485 over 4 seeds with ≥ 8 Stress days | ≥ Bull + 0.15 |
+| TrendUp close in top quartile | 0.792 of 89,171 | > 0.55 |
+| SpikeFade high before 11:00 | 0.809 of 45,705 | > 0.75 |
+| SpikeFade close below mid of open-to-high | 0.790 of 45,705 | > 0.60 |
+| Range \|open-to-close\| < 0.8·σ_day | 0.676 of 244,990 | > 0.65 |
+| First and last 30 minutes of volume | 0.314–0.315 | > 0.25 |
+
+Model version 1 had Bull correlation 0.107 (fail) and Range 0.660. Raising Bull's `c_M` alone to 1.45 met the correlation target (0.188) but moved Range to 0.619 (fail), because the market move on a Range day is not pulled back; letting the Range pull act on half of the market and sector move as well restored it.
+
 ## 12. Configuration (in `artha-core`)
 
 ```rust
@@ -269,7 +291,7 @@ pub struct MarketConfig {
     pub universe_size: u32,                // 200
     pub warmup_days: u32,                  // 80
     pub regime_history_days: u32,          // 500
-    pub intraday_history_days: u32,        // 10
+    pub intraday_history_days: u32,        // 22 (the 22-session rv_m term of the volatility forecast, doc 07 §2)
     pub premarket: bool,                   // true
     pub regime_speed: f64,                 // 1.0
     pub initial_regime: Option<RegimeState>,
@@ -280,7 +302,7 @@ pub struct MarketConfig {
 }
 ```
 
-The tables of this page (transition matrix, regime, episode, day-type, archetype) are constants in `artha-market`, each in its own small module with the table in the doc comment. They are not configuration in Phase 1; changing one changes `MARKET_MODEL_VERSION`, which is part of the run's config hash.
+The tables of this page (transition matrix, regime, episode, day-type, archetype) are constants in `artha-market`, each in its own small module with the table in the doc comment. They are not configuration in Phase 1; changing one changes `MARKET_MODEL_VERSION` (now 2), which is part of the run's config hash, and the golden digest of `artha-market/tests/golden.rs`.
 
 ## 13. What this market cannot tell you
 

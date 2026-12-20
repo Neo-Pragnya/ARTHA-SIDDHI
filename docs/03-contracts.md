@@ -233,7 +233,7 @@ pub enum EntrySpec {
 }
 pub struct Target { pub px: f64, pub frac: f64 }   // fraction of the position; fractions sum to 1
 
-pub enum PlanStatus { Proposed, Sized, Approved, Rejected, Working, Open, Closed, Expired, Cancelled }
+pub enum PlanStatus { Proposed, Sized, Approved, Rejected, Working, Open, Closed, Expired, Cancelled, Shadow, Superseded }   // Shadow, Superseded: doc 08 §3.1
 
 pub struct TradePlan {
     pub id: PlanId, pub symbol: SymbolId, pub created: Ts,
@@ -251,10 +251,12 @@ pub struct TradePlan {
     pub invalidation: Vec<String>,   // stable codes, e.g. "close_below_vwap_2bars"
     pub evidence: Vec<Evidence>,
     pub status: PlanStatus,
+    pub shadow_reason: Option<AbstainCode>,   // None for a real plan; the abstention code of a shadow plan (doc 08 §3.1)
 }
 
-pub struct Abstention { pub symbol: SymbolId, pub as_of: Ts, pub strategy: StrategyRef, pub code: AbstainCode, pub detail: Vec<Evidence> }
-pub enum AbstainCode { NotWarm, StaleData, LowConfidence, Halted, NoSetup, NegativeEdge, OutsideBucket, RegimeBlocked, CostsExceedEdge }
+pub struct Abstention { pub symbol: SymbolId, pub as_of: Ts, pub strategy: StrategyRef, pub code: AbstainCode, pub detail: Vec<Evidence>,
+                        pub plan: Option<PlanId> }   // the shadow plan made from it, if any
+pub enum AbstainCode { NotWarm, StaleData, LowConfidence, Halted, NoSetup, NegativeEdge, OutsideBucket, RegimeBlocked, CostsExceedEdge, BurnIn }
 
 pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Slots, MinNotional, Zero }
 pub struct AllocationDecision {
@@ -418,7 +420,10 @@ pub enum OutputBody {
     BucketChanged { from: Option<BucketId>, to: Option<BucketId> },
     KillSwitchChanged(KillState),
     SessionSummary { day: TradingDay, summary: EvalSummary },
+    BurnInDone(BurnInSummary),                                // first event of the reported stream (doc 11 §8)
 }
+pub struct BurnInSummary { pub sessions: u32, pub plans: u32, pub entered: u32, pub resolved: u32, pub by_strategy: Vec<StrategyCases> }
+pub struct StrategyCases { pub strategy: StrategyRef, pub entered: u32, pub target: u32, pub stop: u32, pub timeout: u32 }
 ```
 
 Tie order of input events with the same `ts`: `SessionOpen` < `HaltChange` < `Catalyst` < `MinuteClose` < `Command` < `SessionClose`.
@@ -438,13 +443,20 @@ pub struct RunConfig {
     pub strategies: StrategiesConfig,// doc 08
     pub siddhi: SiddhiConfig,        // doc 07
     pub screener: ScreenerConfig,    // doc 06 §6 (added in I-1)
-    pub start_day: TradingDay, pub sessions: u32,       // trading sessions to run after warm-up
+    pub start_day: TradingDay,       // first reported session
+    pub sessions: u32,               // reported sessions from start_day
+    pub burn_in_sessions: u32,       // learning-only sessions before start_day (default 5; doc 11 §8)
     pub starting_cash: Money,
     pub config_hash: String,         // hex SHA-256 of the canonical JSON of everything above except id
     pub label: Option<String>,
 }
-pub struct RunInfo { pub config: RunConfig, pub status: RunStatus, pub created_wall: String, pub clock: Option<Ts>, pub sessions_done: u32, pub last_seq: u64 }
+pub struct RunInfo { pub config: RunConfig, pub status: RunStatus, pub created_wall: String, pub clock: Option<Ts>, pub sessions_done: u32, pub last_seq: u64,
+                     pub burn_in: Option<BurnInSummary> }   // set once the first reported step has run
+pub enum Preset { Exercise }         // doc 11 §8: applied over the defaults before any override
+impl RunConfig { pub fn is_exercise(&self) -> bool }   // strategies.min_edge_r < 0
 ```
+
+`sessions_done` counts reported sessions only. `SYNTHETIC_NOTICE` (every result) and `EXERCISE_NOTICE` (results of an exercise run, after the first) are constants in `artha-core::eval`; `notice(exercise)` joins them.
 
 `Policy`, `BucketWindow`, `MarketConfig`, `StrategiesConfig`, `SiddhiConfig` and `ScreenerConfig` are specified in their own documents and defined in core, each with a `version: u32` and a `Default` that matches the shipped `config/*.toml`.
 
@@ -458,7 +470,8 @@ CREATE TABLE schema_version (version INTEGER NOT NULL);
 CREATE TABLE runs (
   run_id TEXT PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, seed INTEGER NOT NULL,
   label TEXT, config_hash TEXT NOT NULL, config_json TEXT NOT NULL,
-  created_wall TEXT NOT NULL, clock_ms INTEGER, sessions_done INTEGER NOT NULL DEFAULT 0, last_seq INTEGER NOT NULL DEFAULT 0
+  created_wall TEXT NOT NULL, clock_ms INTEGER, sessions_done INTEGER NOT NULL DEFAULT 0, last_seq INTEGER NOT NULL DEFAULT 0,
+  burn_in TEXT                     -- BurnInSummary JSON, set by the BurnInDone event (migration 2)
 );
 
 CREATE TABLE plans      (run_id TEXT, plan_id INTEGER, symbol_id INTEGER, created_ms INTEGER, strategy TEXT, bucket TEXT, status TEXT, json TEXT, PRIMARY KEY (run_id, plan_id));
@@ -484,7 +497,7 @@ CREATE INDEX orders_run_status ON orders(run_id, status);
 CREATE INDEX trades_run_exit ON trades(run_id, exit_ms);
 ```
 
-Writes are batched per kernel step in one transaction. The batch also sets `runs.last_seq` and `clock_ms` and adds one to `sessions_done` per `SessionSummary`; events whose `seq` is not above `last_seq` are skipped. `IntentCreated` (carried by the order), `BucketChanged` and `KillSwitchChanged` (carried by the snapshot) are not stored. `at_close` marks the session-close portfolio row for `every=session` (added by WP-16). `artha-store` adds indexes for the plan trail and list filters; its `migrations/` folder is the executable form of this schema. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
+Writes are batched per kernel step in one transaction. The batch also sets `runs.last_seq` and `clock_ms` and adds one to `sessions_done` per `SessionSummary`; events whose `seq` is not above `last_seq` are skipped. `IntentCreated` (carried by the order), `BucketChanged` and `KillSwitchChanged` (carried by the snapshot) are not stored. `BurnInDone` sets `runs.burn_in` under every retention. Shadow plans and their resolutions are stored like other plans (`plans.status` and the JSON carry `shadow`/`superseded` and `shadow_reason`). `at_close` marks the session-close portfolio row for `every=session` (added by WP-16). `artha-store` adds indexes for the plan trail and list filters; its `migrations/` folder is the executable form of this schema. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
 
 ## 11. Where the remaining core types are specified
 

@@ -4,7 +4,7 @@ SQLite persistence of runs, output events, truth and backtest reports (docs/03 �
 
 ## Public surface
 
-- `Writer::open(path)` — the one write connection; creates the file, sets WAL, applies embedded migrations (`migrations/*.sql`). Run it on a dedicated thread.
+- `Writer::open(path)` — the one write connection; creates the file, sets WAL, applies embedded migrations (`migrations/*.sql`; 0002 adds `runs.burn_in`, set by `BurnInDone` under every retention). Run it on a dedicated thread.
   - `apply(&run, &[OutputEvent]) -> ApplyStats` — one transaction per batch: routes each body to its table, sets `runs.last_seq` / `clock_ms`, adds one to `sessions_done` per `SessionSummary`, thins `portfolio`. Events with `seq <= last_seq` are skipped (replays are harmless).
   - `create_run`, `set_run_status`, `set_run_label`, `delete_run`, `set_retention` (`Retention::Full` for `--keep-events`).
   - `put_truth`, `put_report`, `delete_report(id, with_runs)`, `reader()`.

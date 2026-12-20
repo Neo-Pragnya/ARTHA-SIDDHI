@@ -43,8 +43,10 @@ From the trades `1..n` and the daily equity series `E_0..E_D` (session closes; `
 | Exposure | Mean gross exposure ÷ equity over session minutes; turnover = `Σ buy notional / mean equity` |
 | Fill quality | Fill rate of entries (filled ÷ submitted quantity); mean entry and exit slippage in bps; cost share = `Σ(spread + impact + fees) / Σ |gross|` |
 | Holding time | Median `hold_min` |
-| Plans | Proposed, funded, entered, abstentions by code, rejections by risk code |
+| Plans | Proposed (real plans only; shadow plans are not counted), funded, entered, abstentions by code, rejections by risk code |
 | Target accuracy | Share of entered plans (shadow resolution) that reached target, against mean stated `p_target` |
+
+Every metric covers the reported sessions only: burn-in sessions (§8) contribute no trade, equity point, count, abstention or inference-record session. Target accuracy uses real plans; shadow plans are scored by the calibration report.
 
 `GroupStats` computes the same set over a subset; `groups(by)` splits by strategy, bucket, regime at entry, thesis, exit reason, or session.
 
@@ -124,6 +126,8 @@ pub struct CalibrationReport {
     pub bins: Vec<ReliabilityBin>,
     pub by_strategy: Vec<(String, u32, f64, f64)>,     // id, n, brier, brier_baseline
     pub status_counts: Vec<(CalibrationStatus, u32)>,
+    pub from_shadow: u32,                              // cases from shadow plans of the reported sessions
+    pub from_burn_in: u32,                             // cases from burn-in shadow plans; the rest are real plans
 }
 pub struct Confusion { pub labels: Vec<PatternKind>, pub counts: Vec<Vec<u32>> }      // rows = truth
 pub struct TimedScore { pub at: String, pub n: u32, pub log_loss: f64, pub log_loss_uniform: f64, pub log_loss_freq: f64, pub top1: f64 }
@@ -148,7 +152,7 @@ pub struct BacktestReport {
     pub pooled: EvalSummary, pub groups: Vec<(String, Vec<GroupStats>)>,
     pub calibration: CalibrationReport, pub truth: TruthReport,
     pub trials: u32, pub dsr: Option<f64>,
-    pub notice: String,                      // the fixed synthetic-data sentence
+    pub notice: String,                      // the fixed synthetic-data sentence, plus EXERCISE_NOTICE for an exercise run
 }
 ```
 
@@ -178,7 +182,16 @@ How `artha-eval` reads this page (see its README for the full surface):
 
 ## 8. Backtest
 
-`artha backtest --seeds 1..20 --sessions 20 [--universe 200] [--label L] [--set policy.risk_per_trade=0.0025 …] [--keep-events] [--jobs N]`
+`artha backtest --seeds 1..20 --sessions 20 [--universe 200] [--label L] [--start-day D] [--burn-in-sessions N] [--preset exercise] [--workers N] [--json]`
+
+**Burn-in.** Every run, paper or backtest, starts with `burn_in_sessions` sessions (default 5, part of the config hash) on the trading days before `start_day`; warm-up history ends before the first of them. The kernel steps them with the same `step`: features, volatility, the regime filter, day-type posteriors, the labeller, shadow resolution and calibration run normally, while every well-formed setup becomes a shadow plan with `shadow_reason = BurnIn` ([08 §3.1](08-strategies-and-plans.md)); allocation, the risk gate and the broker do nothing, the ledger is untouched (the opening deposit is booked at the first reported open), equity stays at `starting_cash`, and manual orders are refused with `command_refused`. The drivers step burn-in at full speed before the first reported step: its outputs are not hashed, stored or broadcast, and its truth is not kept. At the first reported step the kernel emits, first, `BurnInDone(BurnInSummary)`; trading statistics restart there (calibration cases and resolutions are kept), and sequence ids continue. The first reported session therefore opens with fitted calibration maps. `burn_in_sessions = 0` gives a cold start. Burn-in is not look-ahead: its sessions are strictly earlier than the reported ones. Budget: 5 sessions × 200 symbols ≤ 2 s in release; a backtest pays it once per seed. The calibration report states how many of its cases came from burn-in (`from_burn_in`) and from shadow plans of the reported sessions (`from_shadow`).
+
+```rust
+pub struct BurnInSummary { pub sessions: u32, pub plans: u32, pub entered: u32, pub resolved: u32, pub by_strategy: Vec<StrategyCases> }
+pub struct StrategyCases { pub strategy: StrategyRef, pub entered: u32, pub target: u32, pub stop: u32, pub timeout: u32 }
+```
+
+**Exercise preset.** Calibration may honestly conclude that no playbook has an edge on a given synthetic market; then nothing trades, which is correct but leaves orders, fills, the ledger and settlement unexercised. The preset `exercise` (`artha serve --preset exercise`, `artha backtest --preset exercise`, `"preset": "exercise"` in `POST /runs` and `POST /backtests`) sets `strategies.min_edge_r = −1`, `policy.kelly_enabled = false` and `policy.risk_per_trade = 0.0025`, and nothing else, and prefixes the label with `exercise: `. A run with `min_edge_r < 0` is an exercise run (`RunConfig::is_exercise`): every report of it carries `EXERCISE_NOTICE` after `SYNTHETIC_NOTICE`, and the console marks it. Its results say nothing about a strategy.
 
 1. Resolve the configuration; compute `config_hash`; create the report row with status `running`.
 2. For each seed, on a worker thread: build the synthetic market, warm up, run the kernel unpaced for the requested sessions, collect trades, equity, resolutions, the inference record and truth; compute the per-seed summary and the output hash.
@@ -195,6 +208,7 @@ Walk-forward is inherent: within a run every model and calibration map used on s
 - Calibration scores: a perfectly calibrated synthetic set gives a Brier skill near the theoretical value and an ECE near 0; a constant forecast at the base rate gives skill 0.
 - The truth report on a run where inference is replaced by the truth gives accuracy 1 and on uniform inference matches the uniform baseline.
 - Aggregation is independent of the order of seeds.
+- Burn-in: equity equals `starting_cash` at the first reported open and the deposit is in the reported stream; plans of the first reported session use maps with `n > 0`; burn-in emits no allocation, risk decision, order, fill, ledger entry or trade; the output hash is identical on a double run and between paper and backtest; the shifted-future and truth-isolation tests pass with burn-in on.
 
 ## References
 

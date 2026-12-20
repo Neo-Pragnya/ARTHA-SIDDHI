@@ -147,7 +147,7 @@ pub fn estimate_round_trip(px: f64, spread_bps: f64, sigma_day: f64, adv20: f64,
 
 ## 6. Shadow resolution
 
-Calibration needs the outcome of **every** proposed plan, funded or not ([07 §7](07-siddhi-inference.md)). A shadow tracker follows each plan with the same fill rules (prices on the tick against the account, §3) for one share with no impact and no participation limit:
+Calibration needs the outcome of **every** plan, funded or not, real or shadow ([07 §7](07-siddhi-inference.md), [08 §3.1](08-strategies-and-plans.md)). A shadow tracker follows each plan with the same fill rules (prices on the tick against the account, §3) for one share with no impact and no participation limit:
 
 | Resolution | Meaning |
 |---|---|
@@ -162,6 +162,8 @@ pub struct PlanResolution { pub plan: PlanId, pub resolved: Ts, pub outcome: Sha
 ```
 
 `PlanResolution` is a core type and is emitted as `OutputBody::PlanResolved(PlanResolution)`; resolutions are stored in a `resolutions` table (`run_id, plan_id, json`). The shadow tracker shares no state with the real broker.
+
+Shadow plans (`status = Shadow`) are followed exactly like real plans; they are the only thing the shadow tracker gives them, since they never reach the broker. A shadow plan replaced by a real plan before it entered is untracked and never resolved (`Superseded`); one that has entered runs on beside the real plan. After a shadow plan resolves, its (strategy, symbol) starts the shadow cool-down of [08 §3.1](08-strategies-and-plans.md). During burn-in ([11 §8](11-evaluation-and-backtest.md)) the tracker is the only part of execution that runs.
 
 ## 7. Configuration (in `artha-core`)
 
