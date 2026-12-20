@@ -230,8 +230,10 @@ pub(crate) struct Book {
     pub liq: LiquidityTable,
     /// Plans not yet terminal.
     pub plans: BTreeMap<PlanId, PlanRec>,
-    /// Proposed plans awaiting their shadow resolution, with the session they were proposed in.
-    pub shadow_plans: BTreeMap<PlanId, (TradePlan, TradingDay)>,
+    /// Plans, real and shadow, awaiting their shadow resolution, with the session they were proposed in.
+    pub tracked: BTreeMap<PlanId, (TradePlan, TradingDay)>,
+    /// Time the last shadow plan of each (strategy, symbol) resolved (the shadow cool-down).
+    pub shadow_cooldown: BTreeMap<(String, SymbolId), Ts>,
     /// Every order submitted.
     pub orders: BTreeMap<OrderId, OrderRec>,
     /// The working exit order per symbol.

@@ -134,7 +134,8 @@ pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Re
         gate: GateState::new(),
         liq: LiquidityTable::default(),
         plans: BTreeMap::new(),
-        shadow_plans: BTreeMap::new(),
+        tracked: BTreeMap::new(),
+        shadow_cooldown: BTreeMap::new(),
         orders: BTreeMap::new(),
         exits: BTreeMap::new(),
         next_plan: 1,
@@ -173,5 +174,6 @@ pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Re
         emit: Emitter::new(),
         status: RunStatus::Running,
         pf_dirty: true,
+        burn_in_left: 0,
     })
 }

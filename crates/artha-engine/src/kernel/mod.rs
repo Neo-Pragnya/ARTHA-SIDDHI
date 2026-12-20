@@ -36,6 +36,8 @@ pub struct Kernel {
     pub(crate) status: RunStatus,
     /// The portfolio changed in this step (a snapshot is due at its end).
     pub(crate) pf_dirty: bool,
+    /// Burn-in sessions still to close (docs/11 §8); 0 once the reported sessions start.
+    pub(crate) burn_in_left: u32,
 }
 
 impl Kernel {
@@ -72,6 +74,11 @@ impl Kernel {
             InputEvent::SessionClose { day, ts } => self.on_session_close(*day, *ts, out),
         }
         self.end_of_step(ts, out);
+    }
+
+    /// True while the kernel steps through burn-in sessions (docs/11 §8): learning only, no trading.
+    pub(crate) fn in_burn_in(&self) -> bool {
+        self.burn_in_left > 0
     }
 
     /// Read-only view for queries (API snapshots, tests).

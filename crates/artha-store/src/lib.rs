@@ -31,6 +31,7 @@ pub use error::{StoreError, StoreResult};
 pub use page::{DEFAULT_LIMIT, MAX_LIMIT, Page, Paged};
 pub use reader::{
     AbstentionFilter, DaySummary, DecisionFilter, LedgerFilter, OrderDetail, OrderFilter, PlanFilter,
-    PlanTrail, PortfolioEvery, Reader, RunFilter, ScreenerScan, StrategyCounts, TimeRange, TradeFilter,
+    PlanTrail, PortfolioEvery, Reader, RunFilter, ScreenerScan, ShadowFilter, StrategyCounts, TimeRange,
+    TradeFilter,
 };
 pub use writer::{ApplyStats, Retention, Writer};

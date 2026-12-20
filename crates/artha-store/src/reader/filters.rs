@@ -18,11 +18,25 @@ pub struct RunFilter {
     pub status: Option<RunStatus>,
 }
 
-/// `GET /runs/{id}/plans?status=&strategy=&bucket=&symbol=`.
+/// Which plans a plan list returns by `shadow_reason` (docs/04 §6).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ShadowFilter {
+    /// Real plans only (`shadow_reason` is null).
+    #[default]
+    Exclude,
+    /// Shadow plans only (statuses `shadow` and `superseded`).
+    Only,
+    /// Both.
+    Include,
+}
+
+/// `GET /runs/{id}/plans?status=&strategy=&bucket=&symbol=&shadow=`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlanFilter {
     /// Current plan status.
     pub status: Option<PlanStatus>,
+    /// Real plans, shadow plans or both (default: real only).
+    pub shadow: ShadowFilter,
     /// Strategy id.
     pub strategy: Option<String>,
     /// Bucket.

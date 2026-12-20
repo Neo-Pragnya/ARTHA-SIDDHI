@@ -29,6 +29,11 @@ pub fn kinds(evs: &[OutputEvent]) -> BTreeMap<&'static str, usize> {
 /// to −2 R, so that the cold-start calibrator gets resolved plans (see the engine README: with the
 /// default rules a fresh run proposes no plan until calibration cases exist).
 pub fn trading_config(seed: u64, universe: u32, sessions: u32) -> RunConfig {
+    forced_trend_config(seed, universe, sessions)
+}
+
+/// `config` with a trend-up day forced on symbols 1.. for every session and `min_edge_r = −2`.
+pub fn forced_trend_config(seed: u64, universe: u32, sessions: u32) -> RunConfig {
     use artha_core::config::Script;
     use artha_core::ids::SymbolId;
     use artha_core::inference::PatternKind;

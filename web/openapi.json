@@ -1376,6 +1376,15 @@
             }
           },
           {
+            "name": "shadow",
+            "in": "query",
+            "description": "Real plans, shadow plans or both: `only`, `exclude` (default) or `include`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ShadowQuery"
+            }
+          },
+          {
             "name": "strategy",
             "in": "query",
             "description": "Strategy id.",
@@ -2823,7 +2832,8 @@
           "negative_edge",
           "outside_bucket",
           "regime_blocked",
-          "costs_exceed_edge"
+          "costs_exceed_edge",
+          "burn_in"
         ]
       },
       "AbstainCount": {
@@ -2871,6 +2881,17 @@
               "$ref": "#/components/schemas/Evidence"
             },
             "description": "Details."
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlanId",
+                "description": "The shadow plan made from this abstention, if any."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "strategy": {
             "$ref": "#/components/schemas/StrategyRef",
@@ -3567,6 +3588,18 @@
             "type": "number",
             "format": "double",
             "description": "Expected calibration error."
+          },
+          "from_burn_in": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Cases from shadow plans made during burn-in sessions.",
+            "minimum": 0
+          },
+          "from_shadow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Cases from shadow plans (burn-in included); the rest are real plans.",
+            "minimum": 0
           },
           "log_loss": {
             "type": "number",
@@ -4743,6 +4776,18 @@
                 "type": "number",
                 "format": "double",
                 "description": "Expected calibration error."
+              },
+              "from_burn_in": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Cases from shadow plans made during burn-in sessions.",
+                "minimum": 0
+              },
+              "from_shadow": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Cases from shadow plans (burn-in included); the rest are real plans.",
+                "minimum": 0
               },
               "log_loss": {
                 "type": "number",
@@ -6602,6 +6647,17 @@
                   },
                   "description": "Details."
                 },
+                "plan": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PlanId",
+                      "description": "The shadow plan made from this abstention, if any."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "strategy": {
                   "$ref": "#/components/schemas/StrategyRef",
                   "description": "Strategy."
@@ -8121,6 +8177,17 @@
                   "type": "number",
                   "format": "double",
                   "description": "Price the plan was built from (last completed close)."
+                },
+                "shadow_reason": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AbstainCode",
+                      "description": "Why this is a shadow plan (the abstention code it was made from); `None` for a real plan."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "side": {
                   "$ref": "#/components/schemas/Side",
@@ -11013,7 +11080,9 @@
           "open",
           "closed",
           "expired",
-          "cancelled"
+          "cancelled",
+          "shadow",
+          "superseded"
         ]
       },
       "PlanTrailBody": {
@@ -13074,11 +13143,25 @@
             "default": 30,
             "minimum": 0
           },
+          "max_live_shadow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Live shadow plans in total; at this count no new ones are made (400).",
+            "default": 400,
+            "minimum": 0
+          },
           "max_plans_per_scan": {
             "type": "integer",
             "format": "int32",
             "description": "New plans per scan (6).",
             "default": 6,
+            "minimum": 0
+          },
+          "max_shadow_per_scan": {
+            "type": "integer",
+            "format": "int32",
+            "description": "New shadow plans per scan, highest `p_raw` first (12).",
+            "default": 12,
             "minimum": 0
           },
           "min_edge_r": {
@@ -13092,6 +13175,18 @@
             "format": "double",
             "description": "Minimum reward to risk (1.2).",
             "default": 1.2
+          },
+          "shadow_cooldown_min": {
+            "type": "integer",
+            "format": "int32",
+            "description": "No new shadow plan for a (strategy, symbol) for this long after its last shadow plan resolved, minutes (30).",
+            "default": 30,
+            "minimum": 0
+          },
+          "shadow_enabled": {
+            "type": "boolean",
+            "description": "Keep well-formed setups that fail the edge rule or the per-scan cap as shadow plans (true).",
+            "default": true
           },
           "strategies": {
             "type": "array",
@@ -13878,6 +13973,17 @@
             "type": "number",
             "format": "double",
             "description": "Price the plan was built from (last completed close)."
+          },
+          "shadow_reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AbstainCode",
+                "description": "Why this is a shadow plan (the abstention code it was made from); `None` for a real plan."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "side": {
             "$ref": "#/components/schemas/Side",

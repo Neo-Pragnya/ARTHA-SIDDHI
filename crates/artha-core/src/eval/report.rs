@@ -73,6 +73,12 @@ pub struct CalibrationReport {
     pub by_strategy: Vec<StrategyBrier>,
     /// Probabilities by calibration status.
     pub status_counts: Vec<StatusCount>,
+    /// Cases from shadow plans (burn-in included); the rest are real plans.
+    #[serde(default)]
+    pub from_shadow: u32,
+    /// Cases from shadow plans made during burn-in sessions.
+    #[serde(default)]
+    pub from_burn_in: u32,
 }
 
 /// Confusion matrix; rows are the truth, columns the label, both in `labels` order.

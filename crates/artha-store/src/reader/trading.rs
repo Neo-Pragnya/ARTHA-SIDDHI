@@ -9,7 +9,9 @@ use artha_core::trade::{PlanResolution, Trade};
 use rusqlite::types::Value;
 use serde::Serialize;
 
-use super::filters::{AbstentionFilter, DecisionFilter, LedgerFilter, OrderFilter, PlanFilter, TradeFilter};
+use super::filters::{
+    AbstentionFilter, DecisionFilter, LedgerFilter, OrderFilter, PlanFilter, ShadowFilter, TradeFilter,
+};
 use super::{Reader, Where};
 use crate::codec::{int, uint, wire_str};
 use crate::error::StoreResult;
@@ -76,6 +78,11 @@ impl Reader {
         }
         if let Some(s) = f.symbol {
             w.eq("symbol_id", Value::Integer(s.0.into()));
+        }
+        match f.shadow {
+            ShadowFilter::Exclude => w.raw("json_extract(json, '$.shadow_reason') IS NULL", vec![]),
+            ShadowFilter::Only => w.raw("json_extract(json, '$.shadow_reason') IS NOT NULL", vec![]),
+            ShadowFilter::Include => {}
         }
         self.int_page("plans", "plans", "plan_id", w, page)
     }

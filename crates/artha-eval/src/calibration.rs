@@ -3,7 +3,7 @@
 use crate::stats::{clip_p, wilson};
 use artha_core::eval::{CalibrationReport, ReliabilityBin, StatusCount, StrategyBrier};
 use artha_core::inference::CalibrationStatus;
-use artha_core::plan::TradePlan;
+use artha_core::plan::{AbstainCode, TradePlan};
 use artha_core::trade::{PlanResolution, ShadowOutcome};
 use std::collections::BTreeMap;
 
@@ -78,8 +78,9 @@ fn reliability(cases: &[Case]) -> (Vec<ReliabilityBin>, f64) {
     (bins, ece)
 }
 
-/// Calibration report of the stated `p_target.p` of every entered plan against its shadow outcome
-/// (1 for `Target`, else 0). Plans that never entered are not scored. Bins are listed only when non-empty;
+/// Calibration report of the stated `p_target.p` of every entered plan, real or shadow, against its shadow
+/// outcome (1 for `Target`, else 0); `from_shadow` and `from_burn_in` say how many cases came from shadow plans
+/// and from burn-in. Plans that never entered are not scored. Bins are listed only when non-empty;
 /// status counts list all three statuses in enum order. All scores are 0 for an empty set, and the skill
 /// is 0 when the base-rate Brier score is 0.
 pub fn calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationReport {
@@ -93,9 +94,14 @@ pub fn calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationRe
     .into_iter()
     .map(|s| (s, 0))
     .collect();
+    let (mut from_shadow, mut from_burn_in) = (0u32, 0u32);
     for (plan, res) in resolutions {
         if res.outcome == ShadowOutcome::NotEntered || !plan.outcome.p_target.p.is_finite() {
             continue;
+        }
+        if let Some(reason) = plan.shadow_reason {
+            from_shadow += 1;
+            from_burn_in += u32::from(reason == AbstainCode::BurnIn);
         }
         let c = Case {
             p: plan.outcome.p_target.p.clamp(0.0, 1.0),
@@ -133,5 +139,7 @@ pub fn calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationRe
             .into_iter()
             .map(|(status, count)| StatusCount { status, count })
             .collect(),
+        from_shadow,
+        from_burn_in,
     }
 }

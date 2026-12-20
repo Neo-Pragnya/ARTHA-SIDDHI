@@ -132,6 +132,7 @@ impl PlanDraft {
             invalidation: self.invalidation,
             evidence: self.evidence,
             status: PlanStatus::Proposed,
+            shadow_reason: None,
         }
     }
 }

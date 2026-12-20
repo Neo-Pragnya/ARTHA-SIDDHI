@@ -271,6 +271,7 @@ pub fn plan() -> TradePlan {
         invalidation: vec!["close_below_vwap_2bars".into()],
         evidence: vec![evidence()],
         status: PlanStatus::Proposed,
+        shadow_reason: None,
     }
 }
 
@@ -282,6 +283,7 @@ pub fn abstention() -> Abstention {
         strategy: strategy(),
         code: AbstainCode::NoSetup,
         detail: vec![],
+        plan: None,
     }
 }
 

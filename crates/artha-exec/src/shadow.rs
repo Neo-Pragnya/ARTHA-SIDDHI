@@ -97,6 +97,24 @@ impl ShadowTracker {
         self.plans.len()
     }
 
+    /// True when `plan` is followed and its entry has filled.
+    pub fn is_entered(&self, plan: PlanId) -> bool {
+        self.plans
+            .binary_search_by_key(&plan, |p| p.plan)
+            .is_ok_and(|i| matches!(self.plans[i].state, State::Entered { .. }))
+    }
+
+    /// Stops following `plan` without a resolution (a superseded shadow plan). False if it was not followed.
+    pub fn untrack(&mut self, plan: PlanId) -> bool {
+        match self.plans.binary_search_by_key(&plan, |p| p.plan) {
+            Ok(i) => {
+                self.plans.remove(i);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
     /// A halt starts or ends.
     pub fn on_halt(&mut self, halt: &Halt) {
         self.halts.record(halt);

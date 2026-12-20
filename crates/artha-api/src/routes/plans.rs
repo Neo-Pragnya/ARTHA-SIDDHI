@@ -13,10 +13,23 @@ use artha_core::ids::PlanId;
 use artha_core::plan::{AbstainCode, Abstention, PlanStatus, TradePlan};
 use artha_core::risk::{RiskCode, RiskDecision};
 use artha_core::time::BucketId;
-use artha_store::{AbstentionFilter, DecisionFilter, PlanFilter};
+use artha_store::{AbstentionFilter, DecisionFilter, PlanFilter, ShadowFilter};
 use axum::extract::State;
 use axum::http::StatusCode;
 use serde::Deserialize;
+
+/// Which plans `GET …/plans` lists by `shadow_reason`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ShadowQuery {
+    /// Shadow plans only (`shadow_reason` set; status `shadow` or `superseded`).
+    Only,
+    /// Real plans only (the default).
+    #[default]
+    Exclude,
+    /// Real and shadow plans.
+    Include,
+}
 
 /// `GET …/plans` filters.
 #[derive(Debug, Clone, Default, Deserialize, utoipa::IntoParams)]
@@ -24,6 +37,8 @@ use serde::Deserialize;
 pub struct PlansQuery {
     /// Status.
     pub status: Option<PlanStatus>,
+    /// Real plans, shadow plans or both: `only`, `exclude` (default) or `include`.
+    pub shadow: Option<ShadowQuery>,
     /// Strategy id.
     pub strategy: Option<String>,
     /// Bucket.
@@ -66,6 +81,11 @@ pub async fn plans(
     let u = universe(&state, &ctx).await?;
     let f = PlanFilter {
         status: q.status,
+        shadow: match q.shadow.unwrap_or_default() {
+            ShadowQuery::Only => ShadowFilter::Only,
+            ShadowQuery::Exclude => ShadowFilter::Exclude,
+            ShadowQuery::Include => ShadowFilter::Include,
+        },
         strategy: q.strategy,
         bucket: q.bucket,
         symbol: symbol_filter(&u, q.symbol.as_deref())?,

@@ -92,6 +92,8 @@ pub fn calibration_report() -> CalibrationReport {
             status: CalibrationStatus::Shrunk,
             count: 40,
         }],
+        from_shadow: 0,
+        from_burn_in: 0,
     }
 }
 

@@ -189,6 +189,31 @@ async fn records(s: &TestServer, run: &str) -> (Vec<u64>, Vec<u64>) {
         .collect();
     s.get_ok(&r("/plans"), &format!("{base}/plans?status=proposed&limit=2"))
         .await;
+    // Real plans by default; `shadow=only` and `shadow=include` (WP-32).
+    let reasons = |v: &Value| -> Vec<bool> {
+        v["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["shadow_reason"].is_null())
+            .collect()
+    };
+    assert!(
+        reasons(&plans).iter().all(|real| *real),
+        "default lists real plans only"
+    );
+    let only = s
+        .get_ok(&r("/plans"), &format!("{base}/plans?shadow=only&limit=500"))
+        .await;
+    assert!(
+        reasons(&only).iter().all(|real| !*real),
+        "shadow=only lists shadow plans only"
+    );
+    let both = s
+        .get_ok(&r("/plans"), &format!("{base}/plans?shadow=include&limit=500"))
+        .await;
+    let n = |v: &Value| v["data"].as_array().unwrap().len();
+    assert_eq!(n(&both), (n(&plans) + n(&only)).min(500));
     if let Some(id) = plan_ids.first() {
         s.get_ok(&r("/plans/{plan_id}"), &format!("{base}/plans/{id}"))
             .await;
