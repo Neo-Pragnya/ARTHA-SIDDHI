@@ -14,10 +14,10 @@ const ev = (key: string, over: Partial<Evidence> = {}): Evidence => ({
 
 describe('risk checks', () => {
   const checks: RiskCheck[] = [
-    { code: 'kill_switch', passed: true, value: 0, limit: 0 },
-    { code: 'spread_wide', passed: false, value: 31.2, limit: 25 },
-    { code: 'open_risk', passed: true, value: 0.012, limit: 0.02 },
-    { code: 'position_cap', passed: false, value: 0.12, limit: 0.1 },
+    { code: 'kill_switch', passed: true, value: 0, limit: 0, binding: null },
+    { code: 'spread_wide', passed: false, value: 31.2, limit: 25, binding: null },
+    { code: 'open_risk', passed: true, value: 0.012, limit: 0.02, binding: null },
+    { code: 'position_cap', passed: false, value: 0.12, limit: 0.1, binding: null },
   ];
   it('lists failed first, keeping gate order otherwise', () => {
     expect(orderChecks(checks).map((c) => c.code)).toEqual(['spread_wide', 'position_cap', 'kill_switch', 'open_risk']);
@@ -26,7 +26,7 @@ describe('risk checks', () => {
     expect(checkText(checks[0]!)).toBeNull();
     expect(checkText(checks[1]!)).toEqual({ value: '31.2 bps', limit: '25.0 bps' });
     expect(checkText(checks[2]!)).toEqual({ value: '1.2%', limit: '2.0%' });
-    expect(checkText({ code: 'max_open_positions', passed: true, value: 3, limit: 8 })).toEqual({
+    expect(checkText({ code: 'max_open_positions', passed: true, value: 3, limit: 8, binding: null })).toEqual({
       value: '3',
       limit: '8',
     });

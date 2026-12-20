@@ -3,7 +3,7 @@
  * is drawn. Pure and tested.
  */
 import { codeText, int, money, num, pct, price, rMultiple, statusText } from '../../lib/format.ts';
-import type { Evidence, PlanTrailResponse, RiskCheck, RiskCode } from '../../lib/types.ts';
+import type { Evidence, PlanTrailResponse, RiskCheck, RiskCode, SizingBound } from '../../lib/types.ts';
 
 /** Failed checks first, otherwise the fixed order the gate ran them in. */
 export function orderChecks(checks: readonly RiskCheck[]): RiskCheck[] {
@@ -57,8 +57,9 @@ export const checkLabel = (code: RiskCode) => codeText(code).replace(/^\w/, (c) 
 export const RISK_CODE_MEANING: Record<RiskCode, string> = {
   environment_refused: 'Orders are allowed only in a backtest or paper run; anything else is refused.',
   kill_switch: 'The kill switch must be armed, not engaged; while engaged no new entries are made.',
-  daily_loss_limit: "Today's loss as a share of equity at the open must stay below the daily loss limit.",
-  drawdown_limit: 'The fall from peak equity must stay below the maximum drawdown.',
+  daily_loss_limit:
+    "Today's loss as a share of equity at the open (negative on an up day) must not exceed the daily loss limit.",
+  drawdown_limit: 'The fall from peak equity, as a share of the peak, must not exceed the maximum drawdown.',
   stale_data: 'The latest quote and features must be no older than the maximum data age.',
   halted: 'The symbol must not be halted.',
   outside_session: 'Now must be inside the regular session (or pre-market when it is enabled).',
@@ -84,15 +85,37 @@ export const RISK_CODE_MEANING: Record<RiskCode, string> = {
   overnight_not_allowed: 'The order must not leave a position open past flat-by unless overnight holding is allowed.',
 };
 
+/**
+ * Why a quantity is zero, in words, from the bound that reached zero (the `binding` of the `zero_quantity` check and
+ * of an unfunded allocation): "zero quantity: bucket envelope used up".
+ */
+export const ZERO_BOUND_WORDS: Record<SizingBound, string> = {
+  risk: 'the risk budget allows no whole share',
+  cash: 'no settled cash available',
+  position_cap: 'the position cap is used up',
+  liquidity: 'the liquidity cap allows no whole share',
+  bucket: 'bucket envelope used up',
+  kelly: 'Kelly sizing found no edge (f* ≤ 0)',
+  slots: 'no open-position slot left',
+  min_notional: 'the order would be below the minimum notional',
+  zero: 'the loss per share is zero or negative',
+};
+
+/** The check's label, with the bound that reached zero in words for a zero-quantity check that carries one. */
+export function checkHeadline(c: RiskCheck): string {
+  if (c.code === 'zero_quantity' && c.binding) return `Zero quantity: ${ZERO_BOUND_WORDS[c.binding]}`;
+  return checkLabel(c.code);
+}
+
 export type Comparator = '<' | '≤' | '≥' | '>';
 
 /**
- * How a check's value is compared with its limit when it passes (docs/09 §5). Yes/no checks are absent. Assumes
- * the loss and drawdown checks record the loss as a positive fraction.
+ * How a check's value is compared with its limit when it passes (docs/09 §5). Yes/no checks are absent. The loss
+ * and drawdown checks record the loss as a positive fraction against a positive limit and pass at the limit.
  */
 export const CHECK_COMPARATOR: Partial<Record<RiskCode, Comparator>> = {
-  daily_loss_limit: '<',
-  drawdown_limit: '<',
+  daily_loss_limit: '≤',
+  drawdown_limit: '≤',
   stale_data: '≤',
   price_below_min: '≥',
   pump_risk: '<',

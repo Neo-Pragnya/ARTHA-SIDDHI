@@ -1,8 +1,8 @@
 /**
  * Daily results for Evaluation (docs/11 §4). `groups?by=day` has a row only for days with closed trades, so a
- * session without trades would vanish from the bar chart. The engine's `portfolio/history?every=session` gives the
- * equity at every session close (it honours `every` since WP-31, answering item #14), so each session gets a bar:
- * its change in equity, with the trade count from the day groups.
+ * session without trades would vanish from the bar chart. The engine's daily equity series
+ * (`portfolio/history?every=day`, one point per session close) gives each session a bar: its change in equity, with
+ * the trade count from the day groups. `sessionCloses` keeps the last point per ET day, so a finer series works too.
  */
 import { parseTs, tradingDayOf } from '../time.ts';
 import type { GroupStats, Money, PortfolioPoint } from '../types.ts';

@@ -160,7 +160,6 @@ function DeskScreen() {
                 <OrderForm
                   key={ticker}
                   ticker={ticker}
-                  symbolId={symbolId}
                   last={row?.last ?? detail.data?.last ?? null}
                   readOnly={readOnly}
                 />

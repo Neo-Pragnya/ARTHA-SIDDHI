@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { POLICY_DEFAULTS } from '../fixtures/builders.ts';
 import { FixtureSession } from '../fixtures/session.ts';
-import type { LedgerEntry, Position, SymbolInfo } from '../src/lib/types.ts';
+import type { LedgerEntry, PositionItem, SymbolInfo } from '../src/lib/types.ts';
 import {
   bucketRows,
   bucketTotals,
@@ -39,23 +39,29 @@ describe('cash', () => {
   it('available is settled minus reserved', () => {
     expect(cashView({ settled: 1000, unsettled: 500, reserved: 300 }).available).toBe(700);
   });
-  it('groups unsettled sales by settle date, settling the oldest first', () => {
-    const es = [
-      entry({ seq: 1, kind: 'sell', d_unsettled: 100, settles_on: '2025-01-15' }),
-      entry({ seq: 2, kind: 'sell', d_unsettled: 50, settles_on: '2025-01-16' }),
-      entry({ seq: 3, kind: 'sell', d_unsettled: 25, settles_on: '2025-01-16' }),
-      entry({ seq: 4, kind: 'settle', d_unsettled: -100, d_settled: 100 }),
+  it('reads pending settlements from the snapshot and checks them against unsettled cash', () => {
+    const cash = { settled: 0, unsettled: 75, reserved: 0 };
+    const pending = [
+      { settle_day: '2025-01-17', amount: 25 },
+      { settle_day: '2025-01-16', amount: 50 },
     ];
-    const r = pendingSettlements(es, 75);
-    expect(r.rows).toEqual([{ settles_on: '2025-01-16', amount: 75, sales: 2 }]);
+    const r = pendingSettlements({ cash, pending_settlements: pending });
+    expect(r.rows.map((x) => x.settle_day)).toEqual(['2025-01-16', '2025-01-17']);
+    expect(r.total).toBe(75);
     expect(r.complete).toBe(true);
-    expect(pendingSettlements(es, 200).complete).toBe(false);
-    expect(pendingSettlements([], null)).toEqual({ rows: [], total: 0, complete: true });
+    expect(pendingSettlements({ cash: { ...cash, unsettled: 200 }, pending_settlements: pending }).complete).toBe(
+      false,
+    );
+    expect(pendingSettlements({ cash: { ...cash, unsettled: 0 }, pending_settlements: [] })).toEqual({
+      rows: [],
+      total: 0,
+      complete: true,
+    });
   });
   it('matches the fixture snapshot, with proceeds settling the next session', () => {
-    const r = pendingSettlements(ledger, snap.cash.unsettled);
+    const r = pendingSettlements(snap);
     expect(r.complete).toBe(true);
-    for (const row of r.rows) expect(row.settles_on > session.market.day).toBe(true);
+    for (const row of r.rows) expect(row.settle_day > session.market.day).toBe(true);
   });
 });
 
@@ -120,8 +126,9 @@ describe('buckets', () => {
 
 describe('positions and exposure', () => {
   const symbols = new Map<number, SymbolInfo>(session.market.syms.map((x) => [x.spec.info.id, x.spec.info]));
-  const pos: Position = {
+  const pos: PositionItem = {
     symbol: session.market.syms[0]!.spec.info.id,
+    ticker: session.market.syms[0]!.spec.info.ticker,
     qty: 100,
     avg_px: 10,
     cost: 1000,

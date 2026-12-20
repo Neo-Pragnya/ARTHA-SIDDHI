@@ -15,10 +15,10 @@ import type {
   LedgerKind,
   Policy,
   PortfolioSnapshot,
-  Position,
+  PositionItem,
   Sector,
+  SettlementDue,
   SymbolInfo,
-  TradingDay,
   Ts,
 } from '../../lib/types.ts';
 
@@ -37,40 +37,18 @@ export function cashView(c: CashState): CashView {
   return { ...c, available: c.settled - c.reserved };
 }
 
-export interface Settlement {
-  settles_on: TradingDay;
-  amount: number;
-  /** Sales that make up the amount. */
-  sales: number;
-}
-
 /**
- * Sale proceeds still unsettled, by settle date: every `sell` entry adds to its date, every `settle` entry removes
- * the oldest amounts first. `complete` says whether the dates add up to the snapshot's unsettled cash (they do not
- * when the loaded ledger page misses older entries).
+ * Sale proceeds still unsettled, by settle date, as the snapshot carries them (`pending_settlements`, ascending by
+ * day). `complete` says whether they add up to the snapshot's unsettled cash (a mismatch points at a ledger bug).
  */
-export function pendingSettlements(
-  entries: readonly LedgerEntry[],
-  unsettledNow: number | null,
-): { rows: Settlement[]; total: number; complete: boolean } {
-  const byDay = new Map<TradingDay, { amount: number; sales: number }>();
-  let settled = 0;
-  for (const e of [...entries].sort((a, b) => a.seq - b.seq)) {
-    if (e.kind === 'sell' && e.d_unsettled > 0) {
-      const day = e.settles_on ?? 'unknown';
-      const cur = byDay.get(day) ?? { amount: 0, sales: 0 };
-      byDay.set(day, { amount: cur.amount + e.d_unsettled, sales: cur.sales + 1 });
-    } else if (e.d_unsettled < 0) settled += -e.d_unsettled;
-  }
-  const rows: Settlement[] = [];
-  for (const [day, v] of [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    const used = Math.min(settled, v.amount);
-    settled -= used;
-    const left = v.amount - used;
-    if (left > CENT) rows.push({ settles_on: day, amount: left, sales: v.sales });
-  }
-  const total = rows.reduce((s, r) => s + r.amount, 0);
-  return { rows, total, complete: unsettledNow === null || same(total, unsettledNow) };
+export function pendingSettlements(s: Pick<PortfolioSnapshot, 'pending_settlements' | 'cash'>): {
+  rows: SettlementDue[];
+  total: number;
+  complete: boolean;
+} {
+  const rows = [...s.pending_settlements].sort((a, b) => a.settle_day.localeCompare(b.settle_day));
+  const total = rows.reduce((t, r) => t + r.amount, 0);
+  return { rows, total, complete: same(total, s.cash.unsettled) };
 }
 
 // ─────────────────────────── ledger ───────────────────────────
@@ -207,8 +185,7 @@ export function bucketTotals(rows: readonly BucketState[], equity: number | null
 
 // ─────────────────────────── positions ───────────────────────────
 
-export interface PositionRow extends Position {
-  ticker: string;
+export interface PositionRow extends PositionItem {
   tick: number | undefined;
   sector: Sector | null;
   /** Risk per share used for R: the plan's R per share, else the distance to the stop. */
@@ -224,7 +201,7 @@ export interface PositionRow extends Position {
 
 /** Positions with ticker, R and time in trade. `planR` maps plan id → R per share when the plans are loaded. */
 export function positionRows(
-  positions: readonly Position[],
+  positions: readonly PositionItem[],
   symbols: Map<number, SymbolInfo>,
   planR: Map<number, number>,
   now: Ts | null | undefined,
@@ -237,7 +214,6 @@ export function positionRows(
     const risk = r_unit !== null ? r_unit * p.qty : null;
     return {
       ...p,
-      ticker: s?.ticker ?? `#${p.symbol}`,
       tick: s?.tick,
       sector: s?.sector ?? null,
       r_unit,
@@ -312,7 +288,8 @@ export function exposureRows(s: PortfolioSnapshot, policy: Policy | null | undef
       share: pct(lossFrac, 2),
       limit: policy ? pct(policy.max_daily_loss, 1) : '—',
       used: policy && lossFrac !== null ? ratio(lossFrac, policy.max_daily_loss) : null,
-      meaning: 'At the limit, no new entries for the rest of the session.',
+      meaning:
+        'Past the limit (loss above it), no new entries for the rest of the session; at the limit the gate still passes.',
     },
     {
       id: 'drawdown',
@@ -321,7 +298,7 @@ export function exposureRows(s: PortfolioSnapshot, policy: Policy | null | undef
       share: pct(s.drawdown, 2),
       limit: policy ? pct(policy.max_drawdown, 1) : '—',
       used: policy ? ratio(s.drawdown, policy.max_drawdown) : null,
-      meaning: 'At the limit, the kill switch engages.',
+      meaning: 'Past the limit, the kill switch engages; at the limit the gate still passes.',
     },
   ];
 }

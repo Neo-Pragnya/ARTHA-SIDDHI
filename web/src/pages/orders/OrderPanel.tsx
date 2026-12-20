@@ -6,7 +6,7 @@ import { forwardRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { codeText, int, money, moneySigned, price } from '../../lib/format.ts';
 import { formatTime } from '../../lib/time.ts';
-import type { Fill, Order, SymbolInfo } from '../../lib/types.ts';
+import type { Fill, Order, OrderItem, SymbolInfo } from '../../lib/types.ts';
 import { Facts, InspectorSection as Section } from '../../ui/inspector.tsx';
 import { Badge, Button, Empty, ErrorBox, Skeleton, StateBadge } from '../../ui/kit.tsx';
 import { hrefWithRun } from '../plans/model.ts';
@@ -85,7 +85,7 @@ export const OrderPanel = forwardRef<
   HTMLHeadingElement,
   {
     orderId: number | null;
-    order: Order | undefined;
+    order: OrderItem | undefined;
     fills: readonly Fill[] | undefined;
     all: readonly Order[];
     loading: boolean;
@@ -125,7 +125,7 @@ export const OrderPanel = forwardRef<
   const o = p.order;
   const fills = p.fills ?? [];
   const sym = p.symbols.get(o.intent.symbol);
-  const ticker = sym?.ticker ?? `#${o.intent.symbol}`;
+  const ticker = o.ticker;
   const rel = relations(o, p.all.some((x) => x.id === o.id) ? p.all : [...p.all, o]);
   const avgSlip = avgSlippage(fills);
   const avgPx = avgFillPrice(fills);

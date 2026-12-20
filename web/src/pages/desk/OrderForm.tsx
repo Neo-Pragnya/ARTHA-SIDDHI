@@ -25,22 +25,13 @@ import { useDecisions, usePlaceOrder } from './queries.ts';
 
 interface Sent {
   summary: string;
-  /** Null when neither the acknowledgement nor the clock gave a time (matching then relies on `seen`). */
+  /** The server's reference for the order; the gate decision carries the same one. */
+  clientRef: string;
+  /** Null when neither the acknowledgement nor the clock gave a time (while paused it is the next step). */
   appliesAfter: Ts | null;
-  seen: Set<number>;
 }
 
-export function OrderForm({
-  ticker,
-  symbolId,
-  last,
-  readOnly,
-}: {
-  ticker: string;
-  symbolId: number | null | undefined;
-  last: number | null;
-  readOnly: boolean;
-}) {
+export function OrderForm({ ticker, last, readOnly }: { ticker: string; last: number | null; readOnly: boolean }) {
   const [form, setForm] = useState<Form>(EMPTY_ORDER);
   const [errors, setErrors] = useState<OrderErrors>({});
   const [sent, setSent] = useState<Sent | null>(null);
@@ -49,10 +40,7 @@ export function OrderForm({
   const place = usePlaceOrder();
   const { clock } = useClock();
   const decisions = useDecisions();
-  const decision = useMemo(
-    () => (sent ? matchDecision(decisions.data, symbolId, sent.appliesAfter, sent.seen) : null),
-    [decisions.data, symbolId, sent],
-  );
+  const decision = useMemo(() => (sent ? matchDecision(decisions.data, sent.clientRef) : null), [decisions.data, sent]);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const needPx = form.type === 'limit' || form.type === 'stop_limit';
   const needTrigger = form.type === 'stop' || form.type === 'stop_limit';
@@ -66,11 +54,6 @@ export function OrderForm({
       requestAnimationFrame(() => focusFirstInvalid(ref.current));
       return;
     }
-    const seen = new Set(
-      (decisions.data ?? [])
-        .filter((d) => d.subject.type === 'manual' && d.subject.symbol === symbolId)
-        .map((d) => d.id),
-    );
     const k = body.kind;
     const summary = `${body.side.toUpperCase()} ${body.qty} ${ticker} ${codeText(k.type)}${
       k.type === 'limit'
@@ -83,7 +66,7 @@ export function OrderForm({
     }${body.stop_px ? `, stop ${price(body.stop_px)}` : ', no stop'}`;
     place.mutate(body, {
       onSuccess: (ack) => {
-        setSent({ summary, appliesAfter: appliesAfter(ack, clock?.now), seen });
+        setSent({ summary, clientRef: ack.client_ref, appliesAfter: appliesAfter(ack, clock?.now) });
         announce(`Paper order sent to the gate: ${summary}`);
       },
       onError: (err) => announce(`Order not sent: ${errorText(err)}`),
@@ -175,7 +158,8 @@ export function OrderForm({
             data-testid="gate-decision"
           >
             <p className="m-0 text-meta">
-              <span className="text-muted">Sent:</span> {sent.summary}
+              <span className="text-muted">Sent:</span> {sent.summary} · ref{' '}
+              <span className="mono">{sent.clientRef}</span>
               {sent.appliesAfter ? ` · applies after ${formatTime(sent.appliesAfter, { seconds: true })}` : ''}
             </p>
             {decision ? (

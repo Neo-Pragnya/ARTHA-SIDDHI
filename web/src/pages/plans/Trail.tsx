@@ -19,9 +19,11 @@ import { type Fact, Facts, InspectorSection as Section } from '../../ui/inspecto
 import { Badge, Empty, ErrorBox, Skeleton, StateBadge } from '../../ui/kit.tsx';
 import { orderKindText, relationText } from '../orders/model.ts';
 import {
+  ABSTAIN_MEANING,
   BOUND_LABEL,
   entryText,
   hrefWithRun,
+  isShadow,
   missingStepText,
   rewardRisk,
   sizingNotes,
@@ -366,10 +368,10 @@ function TradeSection({ t, sym }: { t: PlanTrailResponse; sym: SymbolInfo | unde
 }
 
 /** docs/10 §6: every proposed plan is also resolved in the shadow, entered or not, so the evaluation is not biased. */
-function ResolutionSection({ t }: { t: PlanTrailResponse }) {
+function ResolutionSection({ t, title = '7 · Shadow resolution' }: { t: PlanTrailResponse; title?: string }) {
   const r = t.resolution;
   return (
-    <Section title="7 · Shadow resolution" id="trail-resolution">
+    <Section title={title} id="trail-resolution">
       {r ? (
         <Facts
           cols={2}
@@ -432,27 +434,54 @@ export const TrailPanel = forwardRef<
       </div>
     );
   const sym = symbols.get(trail.plan.symbol);
-  const ticker = sym?.ticker ?? `#${trail.plan.symbol}`;
+  const ticker = trail.plan.ticker;
+  const shadow = isShadow(trail.plan);
   return (
     <div data-testid="plan-trail">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
         <h2 ref={headingRef} tabIndex={-1} className="m-0 text-section font-semibold outline-none">
-          Plan {trail.plan.id} · <span className="mono">{ticker}</span>
+          {shadow ? 'Shadow plan' : 'Plan'} {trail.plan.id} · <span className="mono">{ticker}</span>
         </h2>
         <Link className="text-meta" to={hrefWithRun(`/symbol/${ticker}`, {}, loc.search)}>
           Symbol
         </Link>
       </div>
-      <div className="px-3 pt-3">
-        <PlanTrail trail={trail} />
-      </div>
-      <PlanSection t={trail} sym={sym} />
-      <SizeSection t={trail} policy={policy} />
-      <DecisionSection t={trail} />
-      <OrdersSection t={trail} sym={sym} />
-      <FillsSection t={trail} sym={sym} />
-      <TradeSection t={trail} sym={sym} />
-      <ResolutionSection t={trail} />
+      {shadow ? (
+        <>
+          <div className="flex flex-col gap-1 px-3 pt-3" data-testid="shadow-note">
+            <p className="m-0">
+              <StateBadge state={trail.plan.status} />{' '}
+              <span className="text-meta">
+                Shadow because{' '}
+                <strong>{trail.plan.shadow_reason ? codeText(trail.plan.shadow_reason) : 'not stated'}</strong>
+                {trail.plan.shadow_reason ? `: ${ABSTAIN_MEANING[trail.plan.shadow_reason]}` : ''}
+              </span>
+            </p>
+            <p className="m-0 text-meta text-muted">
+              A shadow plan is followed for calibration only: it is never sized, never goes to the risk gate and never
+              places an order, so it has no size or gate sections.
+              {trail.plan.status === 'superseded'
+                ? ' Superseded: a newer shadow plan for the same setup replaced it.'
+                : ''}
+            </p>
+          </div>
+          <PlanSection t={trail} sym={sym} />
+          <ResolutionSection t={trail} title="2 · Shadow resolution" />
+        </>
+      ) : (
+        <>
+          <div className="px-3 pt-3">
+            <PlanTrail trail={trail} />
+          </div>
+          <PlanSection t={trail} sym={sym} />
+          <SizeSection t={trail} policy={policy} />
+          <DecisionSection t={trail} />
+          <OrdersSection t={trail} sym={sym} />
+          <FillsSection t={trail} sym={sym} />
+          <TradeSection t={trail} sym={sym} />
+          <ResolutionSection t={trail} />
+        </>
+      )}
     </div>
   );
 });

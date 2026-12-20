@@ -28,6 +28,7 @@ describe('backtests', () => {
     label: null,
     status: 'running',
     seeds: 12,
+    seeds_total: 12,
     seeds_done: 0,
     net_median: null,
     expectancy_r: null,

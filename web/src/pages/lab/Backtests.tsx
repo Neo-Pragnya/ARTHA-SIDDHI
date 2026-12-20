@@ -9,7 +9,7 @@ import { int, moneySigned, rMultiple } from '../../lib/format.ts';
 import type { BacktestListItem } from '../../lib/types.ts';
 import { Badge, Button, Card, Empty, ErrorBox, Field, StateBadge } from '../../ui/kit.tsx';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
-import { type BacktestDraft, validateBacktest } from './model.ts';
+import { type BacktestDraft, PRESET_HELP, type PresetChoice, validateBacktest } from './model.ts';
 import { useBacktests, useStartBacktest } from './queries.ts';
 
 /** A progress bar with its words (the words carry the meaning). */
@@ -27,12 +27,12 @@ export function ProgressBar({ fraction, text }: { fraction: number; text: string
 }
 
 function StartForm({ onStarted }: { onStarted: (id: string) => void }) {
-  const [d, setD] = useState<BacktestDraft>({ from: '1', count: '20', sessions: '20', label: '' });
+  const [d, setD] = useState<BacktestDraft>({ from: '1', count: '20', sessions: '20', label: '', preset: '' });
   const [submitted, setSubmitted] = useState(false);
   const start = useStartBacktest();
   const v = validateBacktest(d);
   const errors = submitted ? v.errors : {};
-  const set = (k: keyof BacktestDraft) => (e: { target: { value: string } }) =>
+  const set = (k: keyof Omit<BacktestDraft, 'preset'>) => (e: { target: { value: string } }) =>
     setD((x) => ({ ...x, [k]: e.target.value }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -53,6 +53,17 @@ function StartForm({ onStarted }: { onStarted: (id: string) => void }) {
         </Field>
         <Field label="Label" hint="Optional; trials are counted per label family">
           <input value={d.label} onChange={set('label')} className="w-64" />
+        </Field>
+        <Field label="Preset" hint="Exercise tests the machinery only">
+          <select
+            value={d.preset}
+            onChange={(e) => setD((x) => ({ ...x, preset: e.target.value as PresetChoice }))}
+            title={PRESET_HELP}
+            data-testid="backtest-preset"
+          >
+            <option value="">None (the defaults)</option>
+            <option value="exercise">Exercise</option>
+          </select>
         </Field>
         <div className="pb-5">
           <Button type="submit" variant="primary" busy={start.isPending} busyLabel="Starting…">

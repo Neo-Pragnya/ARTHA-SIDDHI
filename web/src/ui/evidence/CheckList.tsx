@@ -5,7 +5,7 @@
  */
 import type { RiskCheck } from '../../lib/types.ts';
 import { StateBadge } from '../kit.tsx';
-import { checkConsistent, checkLabel, checkText, orderChecks, RISK_CODE_MEANING, shownComparator } from './model.ts';
+import { checkConsistent, checkHeadline, checkText, orderChecks, RISK_CODE_MEANING, shownComparator } from './model.ts';
 
 export function CheckList({
   checks,
@@ -55,7 +55,7 @@ export function CheckList({
                   scope="row"
                   className={`static bg-transparent font-normal ${c.passed ? '' : 'text-danger'} ${explain ? 'border-b-0 whitespace-normal' : ''}`}
                 >
-                  {checkLabel(c.code)}
+                  {checkHeadline(c)}
                 </th>
                 <td className={`num ${explain ? 'border-b-0' : 'max-w-none'}`}>
                   {t ? t.value : <span className="text-muted">yes/no</span>}

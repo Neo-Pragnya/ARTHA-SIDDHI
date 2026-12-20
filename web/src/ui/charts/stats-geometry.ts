@@ -113,3 +113,30 @@ export function rangeGeom(
     zero: zeroIn ? at(0) : null,
   };
 }
+
+/**
+ * Geometry of an across-seed band: the 5–95 % area as one polygon and the median as a polyline, in a `width` ×
+ * `height` box with `pad` pixels above and below; x is the session index spread evenly, y spans the band's range
+ * (always including 1, the starting cash). Values are equity ÷ starting cash.
+ */
+export function bandGeom(
+  points: readonly { p05: number; p50: number; p95: number }[],
+  width: number,
+  height: number,
+  pad = 6,
+): { area: string; median: string; base: number; lo: number; hi: number } {
+  const lo = Math.min(1, ...points.map((p) => p.p05));
+  const hi = Math.max(1, ...points.map((p) => p.p95));
+  const span = hi - lo || 1e-6;
+  const x = (i: number) => (points.length <= 1 ? width / 2 : (i / (points.length - 1)) * width);
+  const y = (v: number) => pad + (1 - (v - lo) / span) * (height - 2 * pad);
+  const top = points.map((p, i) => `${x(i).toFixed(1)},${y(p.p95).toFixed(1)}`);
+  const bottom = points.map((p, i) => `${x(i).toFixed(1)},${y(p.p05).toFixed(1)}`).reverse();
+  return {
+    area: [...top, ...bottom].join(' '),
+    median: points.map((p, i) => `${x(i).toFixed(1)},${y(p.p50).toFixed(1)}`).join(' '),
+    base: y(1),
+    lo,
+    hi,
+  };
+}

@@ -38,8 +38,7 @@ const row = (ticker: string, over: Partial<ScreenerRow> = {}): ScreenerRow => ({
   atr_pct: 0.03,
   dollar_volume: 1e7,
   spread_bps: 3,
-  top_pattern: 'trend_up',
-  top_pattern_p: 0.4,
+  top_pattern: { kind: 'trend_up', prob: { p: 0.4, raw: 0.4, lo: 0.33, hi: 0.47, status: 'uncalibrated', n: 9 } },
   has_plan: false,
   has_position: false,
   spark: [],
@@ -202,27 +201,20 @@ describe('manual order', () => {
     ).toEqual({ type: 'stop_limit', stop: 10.1, limit: 10.2 });
     expect(buildOrder('ZAAA', { ...EMPTY_ORDER, type: 'stop', qty: '5', trigger: '9.5' }, 10).body?.stop_px).toBeNull();
   });
-  it('matches the newest manual decision for the symbol after the command, ignoring earlier ones', () => {
-    const d = (id: number, as_of: string, symbol = 7, type: 'manual' | 'exit' = 'manual'): RiskDecision => ({
+  it('matches the manual decision by the client_ref the acknowledgement returned', () => {
+    const d = (id: number, client_ref: string | null, type: 'manual' | 'exit' = 'manual'): RiskDecision => ({
       id,
-      subject: { type, symbol },
-      as_of,
+      subject: { type, symbol: 7 },
+      as_of: '2025-01-14T15:20:00.000Z',
       approved: true,
       checks: [],
       policy_version: 1,
+      client_ref,
     });
-    const ds = [
-      d(1, '2025-01-14T15:19:00.000Z'),
-      d(2, '2025-01-14T15:20:00.000Z'),
-      d(3, '2025-01-14T15:20:00.000Z', 8),
-      d(4, '2025-01-14T15:21:00.000Z', 7, 'exit'),
-    ];
-    expect(matchDecision(ds, 7, '2025-01-14T15:20:00.000Z')?.id).toBe(2);
-    expect(matchDecision(ds, 7, '2025-01-14T15:20:00.000Z', new Set([2]))).toBeNull();
-    // No time from the acknowledgement or the clock (the engine answers `applies_after: null` while paused):
-    // the newest decision not on screen before the order was sent.
-    expect(matchDecision(ds, 7, null, new Set([1]))?.id).toBe(2);
-    expect(matchDecision(ds, 7, null, new Set([1, 2]))).toBeNull();
-    expect(matchDecision(undefined, 7, '2025-01-14T15:20:00.000Z')).toBeNull();
+    const ds = [d(1, 'mo-1'), d(2, 'mo-2'), d(3, null, 'exit')];
+    expect(matchDecision(ds, 'mo-2')?.id).toBe(2);
+    expect(matchDecision(ds, 'mo-9')).toBeNull();
+    expect(matchDecision(ds, null)).toBeNull();
+    expect(matchDecision(undefined, 'mo-1')).toBeNull();
   });
 });

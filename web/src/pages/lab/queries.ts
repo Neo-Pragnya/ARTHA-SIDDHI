@@ -2,7 +2,7 @@
  * Lab reads and commands (docs/04 §3, §8): runs, per-run summaries, defaults, creating and deleting runs,
  * backtests (polled while running) and truth reports.
  */
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isStillRunning } from '../../lib/adapt/backtests.ts';
 import { api, errorText, refreshAfterChange, unwrap } from '../../lib/api.ts';
 import { globalKeys, runScope } from '../../lib/keys.ts';
@@ -16,17 +16,6 @@ export function useRuns() {
   return useQuery({
     queryKey: globalKeys.runs(),
     queryFn: async () => unwrap(await api.GET('/runs')),
-  });
-}
-
-/** One summary per run, for the headline column (the list endpoint carries none). */
-export function useRunSummaries(ids: readonly RunId[]) {
-  return useQueries({
-    queries: ids.map((run) => ({
-      queryKey: runScope(run, 'evaluation'),
-      queryFn: async () => unwrap(await api.GET('/runs/{run_id}/evaluation', { params: { path: { run_id: run } } })),
-      staleTime: 60_000,
-    })),
   });
 }
 
@@ -82,7 +71,8 @@ export function useBacktests() {
   return useQuery({
     queryKey: globalKeys.backtests,
     queryFn: async () => unwrap(await api.GET('/backtests')),
-    refetchInterval: (q) => (q.state.data?.some((b) => b.status === 'running') ? POLL_MS * 2 : false),
+    refetchInterval: (q) =>
+      q.state.data?.some((b) => b.status === 'running' || b.status === 'queued') ? POLL_MS * 2 : false,
   });
 }
 

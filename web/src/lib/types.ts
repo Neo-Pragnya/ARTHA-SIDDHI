@@ -76,6 +76,8 @@ export type PumpRisk = Wire<S['PumpRisk']>;
 export type ScreenerCandidate = Wire<S['ScreenerCandidate']>;
 /** docs/04 §5: a candidate flattened for the screener table (the only wire record that carries a ticker). */
 export type ScreenerRow = Wire<S['ScreenerRow']>;
+/** `ScreenerRow.top_pattern`: the most probable intraday pattern with its full `Prob`. */
+export type TopPattern = Wire<S['TopPattern']>;
 export type ScreenerSnapshot = Wire<S['ScreenerSnapshot']>;
 
 export type RegimeState = S['RegimeState'];
@@ -109,6 +111,8 @@ export type EntrySpec = Wire<S['EntrySpec']>;
 export type Target = Wire<S['Target']>;
 export type PlanStatus = S['PlanStatus'];
 export type TradePlan = Wire<S['TradePlan']>;
+/** A plan as `GET …/plans` lists it: the plan, its ticker and its latest allocation (`qty`/`binding` null when never sized). */
+export type PlanItem = Wire<S['PlanItem']>;
 export type Abstention = Wire<S['Abstention']>;
 export type SizingBound = S['SizingBound'];
 export type AllocationDecision = Wire<S['AllocationDecision']>;
@@ -127,16 +131,26 @@ export type OrderIntent = Wire<S['OrderIntent']>;
 export type OrderStatus = S['OrderStatus'];
 /** An order list item: the intent carries symbol (numeric id), side, qty, kind, role, plan and tif. */
 export type Order = Wire<S['Order']>;
+/** An order with its ticker (list items and `GET /orders/{id}`). */
+export type OrderItem = Wire<S['OrderItem']>;
 export type Fill = Wire<S['Fill']>;
+/** A fill with its ticker. */
+export type FillItem = Wire<S['FillItem']>;
 export type CashState = Wire<S['CashState']>;
 export type LedgerKind = S['LedgerKind'];
 export type LedgerEntry = Wire<S['LedgerEntry']>;
 export type Position = Wire<S['Position']>;
+/** An open position with its ticker. */
+export type PositionItem = Wire<S['PositionItem']>;
+/** Sale proceeds that settle on one trading day. */
+export type SettlementDue = Wire<S['SettlementDue']>;
 export type BucketState = Wire<S['BucketState']>;
 export type KillState = Wire<S['KillState']>;
 export type PortfolioSnapshot = Wire<S['PortfolioSnapshot']>;
 export type ExitReason = S['ExitReason'];
 export type Trade = Wire<S['Trade']>;
+/** A closed trade with its ticker. */
+export type TradeItem = Wire<S['TradeItem']>;
 /** Shadow resolution of every proposed plan (docs/10 §6). */
 export type ShadowOutcome = S['ShadowOutcome'];
 export type PlanResolution = Wire<S['PlanResolution']>;
@@ -167,6 +181,13 @@ export type RunConfig = Omit<Wire<S['RunConfig']>, 'policy' | 'strategies'> & {
   strategies: StrategiesConfig;
 };
 export type RunInfo = Omit<Wire<S['RunInfo']>, 'config'> & { config: RunConfig };
+/** What the burn-in sessions before the first reported session produced (`RunInfo.burn_in`, null until the first step). */
+export type BurnInSummary = Wire<S['BurnInSummary']>;
+export type StrategyCases = Wire<S['StrategyCases']>;
+/** `GET /runs` item: the run with its headline result (`net_pnl`, `trades`; null before the first session close). */
+export type RunListItem = RunInfo & { net_pnl: Money | null; trades: number | null };
+/** A named configuration preset (`exercise`). */
+export type Preset = S['Preset'];
 
 // ─────────────────────────── truth (docs/05 §10) ───────────────────────────
 
@@ -195,8 +216,10 @@ export type SeedResult = Wire<S['SeedResult']>;
 export type Spread = Wire<S['Spread']>;
 export type GroupSet = Wire<S['GroupSet']>;
 /** The document types `status` as a string; these are the values the engine writes. */
-export type BacktestStatus = 'running' | 'completed' | 'failed';
+export type BacktestStatus = 'queued' | 'running' | 'completed' | 'failed';
 export type BacktestReport = Omit<Wire<S['BacktestReport']>, 'status'> & { status: BacktestStatus };
+/** One day of the across-seed equity band (5th, 50th and 95th percentile of equity). */
+export type EquityBandPoint = Wire<S['EquityBandPoint']>;
 
 // ─────────────────────────── API envelope and errors (docs/04 §1) ───────────────────────────
 
@@ -209,6 +232,8 @@ export type ApiErrorCode = S['ErrorCode'];
 export type ApiErrorBody = Wire<S['ErrorBody']>;
 /** `202` response to every command. */
 export type CommandAck = Wire<S['CommandAck']>;
+/** `202` response to `POST …/orders`: the ack plus the `client_ref` that the gate decision will carry. */
+export type ManualOrderAck = Wire<S['ManualOrderAck']>;
 
 // ─────────────────────────── REST payloads (docs/04 §2–8) ───────────────────────────
 
@@ -243,7 +268,7 @@ export type ClockState = Wire<S['ClockState']>;
 export type ClockTick = ClockState;
 
 export type SymbolDetail = Wire<S['SymbolDetail']>;
-export type IndicatorName = 'vwap' | 'ema' | 'bands' | 'atr' | 'rsi' | 'volume';
+export type IndicatorName = 'vwap' | 'ema' | 'bands' | 'atr' | 'rsi' | 'volume' | 'rv_pace';
 /** Series aligned to bars; keys such as `vwap`, `ema9`, `ema20`, `bb_upper`, `rsi`. */
 export type IndicatorSeries = Wire<S['IndicatorSeriesBody']>;
 /** `GET /plans/{id}`: the whole trail of one plan. */

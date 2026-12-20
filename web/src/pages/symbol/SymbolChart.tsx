@@ -77,7 +77,7 @@ export function SymbolChart({
   const features = useFeatures(ticker);
   const policy = usePolicy();
   const plans = useSymbolPlans(ticker);
-  const fills = useFills();
+  const fills = useFills(ticker);
   const halts = useHalts();
   const catalysts = useCatalysts(ticker);
   const symbolId = detail.data?.info.id;

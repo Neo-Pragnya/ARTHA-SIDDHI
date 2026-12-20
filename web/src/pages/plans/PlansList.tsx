@@ -1,28 +1,40 @@
-/** The plan pipeline table (docs/12 §6.3): one row per plan with its sizing outcome and status. */
+/**
+ * The plan pipeline table (docs/12 §6.3): one row per plan with its sizing outcome and status. Quantity and binding
+ * bound come from the list item; a shadow plan's row is marked, names its shadow reason in the Binding column and its
+ * resolution beside the status (it has no size and no gate decision).
+ */
 import { useMemo } from 'react';
 import { codeText, int, price, rMultiple } from '../../lib/format.ts';
+import { shadowResultText } from '../../lib/plan.ts';
 import { formatTime } from '../../lib/time.ts';
-import type { PlanTrailResponse, SymbolInfo, TradePlan } from '../../lib/types.ts';
+import type { PlanItem, PlanTrailResponse, SymbolInfo } from '../../lib/types.ts';
 import { BucketMark } from '../../ui/BucketMark.tsx';
 import { ProbCell } from '../../ui/evidence/ProbCell.tsx';
 import { Empty, Missing, StateBadge } from '../../ui/kit.tsx';
 import { type Column, DataTable } from '../../ui/table/DataTable.tsx';
-import { BOUND_LABEL, BOUND_SHORT, entryShort, entryText, PIPELINE, targetText } from './model.ts';
+import {
+  ABSTAIN_MEANING,
+  BOUND_LABEL,
+  BOUND_SHORT,
+  entryShort,
+  entryText,
+  isShadow,
+  PIPELINE,
+  targetText,
+} from './model.ts';
 
 export interface PlanRow {
-  plan: TradePlan;
-  ticker: string;
+  plan: PlanItem;
   tick: number | undefined;
-  /** undefined while the trail loads. */
+  shadow: boolean;
+  /** Shadow plans only: the trail with the resolution; undefined while it loads (and for real plans). */
   trail: PlanTrailResponse | undefined;
 }
 
-const allocOf = (r: PlanRow) => r.trail?.allocation ?? null;
-
 function AllocMissing({ r }: { r: PlanRow }) {
+  if (r.shadow) return <Missing why="Shadow plan: tracked for calibration, never sized" />;
   if (r.plan.status === 'proposed') return <Missing why="Not sized yet: waiting for the next allocation pass" />;
-  if (!r.trail) return <Missing why="Loading the allocation" />;
-  return <Missing why="No allocation recorded" />;
+  return <Missing why="Not reached by allocation" />;
 }
 
 const columns: Column<PlanRow>[] = [
@@ -45,9 +57,9 @@ const columns: Column<PlanRow>[] = [
   {
     id: 'ticker',
     header: 'Ticker',
-    sortValue: (r) => r.ticker,
-    filterText: (r) => r.ticker,
-    cell: (r) => <span className="mono">{r.ticker}</span>,
+    sortValue: (r) => r.plan.ticker,
+    filterText: (r) => r.plan.ticker,
+    cell: (r) => <span className="mono">{r.plan.ticker}</span>,
     className: 'w-16',
   },
   {
@@ -144,21 +156,26 @@ const columns: Column<PlanRow>[] = [
     header: 'Qty',
     numeric: true,
     firstDir: 'desc',
-    sortValue: (r) => allocOf(r)?.qty,
-    cell: (r) => {
-      const a = allocOf(r);
-      return a ? int(a.qty) : <AllocMissing r={r} />;
-    },
+    sortValue: (r) => r.plan.qty ?? undefined,
+    cell: (r) => (r.plan.qty !== null ? int(r.plan.qty) : <AllocMissing r={r} />),
     className: 'w-14',
   },
   {
     id: 'binding',
     header: 'Binding',
-    sortValue: (r) => allocOf(r)?.binding,
-    filterText: (r) => allocOf(r)?.binding,
+    sortValue: (r) => r.plan.binding ?? r.plan.shadow_reason ?? undefined,
+    filterText: (r) => r.plan.binding ?? r.plan.shadow_reason ?? undefined,
     cell: (r) => {
-      const a = allocOf(r);
-      return a ? <span title={BOUND_LABEL[a.binding]}>{BOUND_SHORT[a.binding]}</span> : <AllocMissing r={r} />;
+      const b = r.plan.binding;
+      if (b) return <span title={BOUND_LABEL[b]}>{BOUND_SHORT[b]}</span>;
+      const why = r.plan.shadow_reason;
+      if (why)
+        return (
+          <span className="text-warn" title={`Shadow because: ${ABSTAIN_MEANING[why]}`}>
+            {codeText(why)}
+          </span>
+        );
+      return <AllocMissing r={r} />;
     },
     className: 'w-20',
   },
@@ -166,10 +183,20 @@ const columns: Column<PlanRow>[] = [
     id: 'status',
     header: 'Status',
     sortValue: (r) => PIPELINE.indexOf(r.plan.status),
-    filterText: (r) => r.plan.status,
-    text: (r) => r.plan.status,
-    cell: (r) => <StateBadge state={r.plan.status} />,
-    className: 'w-32',
+    filterText: (r) => (r.shadow ? `shadow ${r.plan.status}` : r.plan.status),
+    text: (r) => `${r.plan.status}${r.trail?.resolution?.outcome ?? ''}`,
+    cell: (r) =>
+      r.shadow ? (
+        <span className="inline-flex items-center gap-1" data-testid="shadow-status">
+          <StateBadge state={r.plan.status} />
+          <span className="text-meta" title="How the shadow tracker resolved it (one share, no market impact)">
+            {r.plan.status === 'superseded' ? 'not resolved' : r.trail ? shadowResultText(r.trail.resolution) : '…'}
+          </span>
+        </span>
+      ) : (
+        <StateBadge state={r.plan.status} />
+      ),
+    className: 'w-44',
   },
 ];
 
@@ -186,7 +213,7 @@ export function PlansTable({
   onOpen,
   emptyText,
 }: {
-  plans: readonly TradePlan[] | undefined;
+  plans: readonly PlanItem[] | undefined;
   symbols: Map<number, SymbolInfo>;
   trails: Map<number, PlanTrailResponse | undefined>;
   loading: boolean;
@@ -203,8 +230,8 @@ export function PlansTable({
       plans?.map(
         (plan): PlanRow => ({
           plan,
-          ticker: symbols.get(plan.symbol)?.ticker ?? `#${plan.symbol}`,
           tick: symbols.get(plan.symbol)?.tick,
+          shadow: isShadow(plan),
           trail: trails.get(plan.id),
         }),
       ),
@@ -216,7 +243,8 @@ export function PlansTable({
       rows={rows}
       columns={columns}
       rowKey={(r) => String(r.plan.id)}
-      rowLabel={(r) => `plan ${r.plan.id} ${r.ticker} ${r.plan.status}`}
+      rowLabel={(r) => `${r.shadow ? 'shadow ' : ''}plan ${r.plan.id} ${r.plan.ticker} ${r.plan.status}`}
+      rowClassName={(r) => (r.shadow ? 'as-row-shadow' : undefined)}
       selected={selected}
       onSelect={onSelect}
       onOpen={onOpen}

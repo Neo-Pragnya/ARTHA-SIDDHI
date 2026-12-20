@@ -4,7 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, errorText, refreshAfterChange, unwrap, useRunId } from '../../lib/api.ts';
-import { CURRENT, runScope } from '../../lib/keys.ts';
+import { CURRENT, globalKeys, runScope } from '../../lib/keys.ts';
 import { useChannels, useLive } from '../../lib/live.ts';
 import type { ClockCommand, ClockState, ClockTick, PortfolioSnapshot } from '../../lib/types.ts';
 import { announce } from '../store.ts';
@@ -14,6 +14,14 @@ export function useRunInfo() {
   return useQuery({
     queryKey: runScope(run, 'run'),
     queryFn: async () => unwrap(await api.GET('/runs/{run_id}', { params: { path: { run_id: run } } })),
+  });
+}
+
+/** `GET /meta`: build facts, the active run, and the server's notice (two sentences for an exercise run). */
+export function useMeta() {
+  return useQuery({
+    queryKey: globalKeys.meta,
+    queryFn: async () => unwrap(await api.GET('/meta')),
   });
 }
 

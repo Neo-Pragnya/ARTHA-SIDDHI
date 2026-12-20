@@ -1,7 +1,8 @@
 /**
  * Plans (docs/12 §6.3): every plan of the day as a pipeline table with a status filter, and the selected plan's
  * trail in the inspector; a second tab lists the abstentions. All view state is in the query string: `tab`,
- * `status`, `strategy`, `bucket`, `day` (`all` for every session), `plan` (selection), and the table's `sort`/`q`/`n`.
+ * `shadow` (`shadow` or `all`; Real by default), `status`, `strategy`, `bucket`, `day` (`all` for every session),
+ * `plan` (selection), and the table's `sort`/`q`/`n`. The server filters by `shadow=` and `day=`.
  */
 import { useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
@@ -9,7 +10,7 @@ import { codeText, int } from '../../lib/format.ts';
 import { useChannels } from '../../lib/live.ts';
 import { parseId } from '../../lib/plan.ts';
 import { usePolicy, useSymbolIndex } from '../../lib/queries.ts';
-import { formatDay, parseTs, tradingDayOf } from '../../lib/time.ts';
+import { formatDay } from '../../lib/time.ts';
 import type { BucketId } from '../../lib/types.ts';
 import { BUCKET_META } from '../../ui/buckets.ts';
 import { FilterBar, UrlSelect } from '../../ui/filters.tsx';
@@ -19,7 +20,17 @@ import { useClock } from '../../ui/shell/queries.ts';
 import { RunGate } from '../../ui/shell/RunGate.tsx';
 import { useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { AbstentionsView } from './Abstentions.tsx';
-import { PIPELINE, parseStatus, plansOfScope, statusCounts, strategiesOf } from './model.ts';
+import {
+  isShadow,
+  PIPELINE,
+  parseShadowView,
+  parseStatus,
+  plansOfScope,
+  SHADOW_QUERY,
+  SHADOW_STATUSES,
+  statusCounts,
+  strategiesOf,
+} from './model.ts';
 import { PlansTable } from './PlansList.tsx';
 import { useAbstentions, usePlans, usePlanTrail, usePlanTrails } from './queries.ts';
 import { TrailPanel } from './Trail.tsx';
@@ -48,35 +59,32 @@ function PlansScreen() {
   const [sp] = useSearchParams();
   const tab = useTab(TABS);
   const { clock } = useClock();
-  const plansQ = usePlans();
-  const abstQ = useAbstentions();
-  const policy = usePolicy().data;
-  const symbols = useSymbolIndex();
-
   const allDays = sp.get('day') === 'all';
   const day = allDays ? null : (clock?.day ?? null);
+  const shadowView = parseShadowView(sp.get('shadow'));
+  const plansQ = usePlans(SHADOW_QUERY[shadowView], day);
+  const abstQ = useAbstentions(day);
+  const policy = usePolicy().data;
+  const symbols = useSymbolIndex();
   const strategy = sp.get('strategy');
   const bucket = sp.get('bucket') as BucketId | null;
   const status = parseStatus(sp.get('status'));
 
   const scope = useMemo(
-    () => plansOfScope(plansQ.data ?? [], { strategy, bucket, day }),
-    [plansQ.data, strategy, bucket, day],
+    () => plansOfScope(plansQ.data ?? [], { strategy, bucket, day: null }),
+    [plansQ.data, strategy, bucket],
   );
   const counts = useMemo(() => statusCounts(scope), [scope]);
   const visible = useMemo(
     () => (plansQ.data ? scope.filter((p) => !status || p.status === status) : undefined),
     [plansQ.data, scope, status],
   );
-  const trailIds = useMemo(() => (visible ?? []).filter((p) => p.status !== 'proposed').map((p) => p.id), [visible]);
+  // Only shadow plans need their trail in the list: their resolution is there (real plans carry qty and binding).
+  const trailIds = useMemo(() => (visible ?? []).filter(isShadow).map((p) => p.id), [visible]);
   const trails = usePlanTrails(trailIds);
   const abstentions = useMemo(
-    () =>
-      abstQ.data?.filter((a) => {
-        const ms = parseTs(a.as_of);
-        return (!day || (ms !== null && tradingDayOf(ms) === day)) && (!strategy || a.strategy.id === strategy);
-      }),
-    [abstQ.data, day, strategy],
+    () => abstQ.data?.filter((a) => !strategy || a.strategy.id === strategy),
+    [abstQ.data, strategy],
   );
 
   const [sel, setSel] = useUrlSelection('plan');
@@ -141,16 +149,30 @@ function PlansScreen() {
           <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-3 xl:overflow-y-auto">
             <div className="flex flex-wrap items-center gap-3">
               <FilterBar
+                param="shadow"
+                label="Real or shadow plans"
+                options={[
+                  { id: 'real', label: 'Real' },
+                  { id: 'shadow', label: 'Shadow' },
+                  { id: 'all', label: 'All' },
+                ]}
+              />
+              <span aria-hidden="true" className="text-border">
+                │
+              </span>
+              <FilterBar
                 param="status"
                 label="Filter plans by status"
                 options={[
                   { id: 'all', label: 'All', count: plansQ.data ? scope.length : undefined },
-                  ...PIPELINE.filter((s) => s !== 'cancelled' || counts.cancelled > 0).map((s) => ({
-                    id: s,
-                    label: codeText(s).replace(/^\w/, (c) => c.toUpperCase()),
-                    count: plansQ.data ? counts[s] : undefined,
-                    before: BEFORE[s],
-                  })),
+                  ...PIPELINE.filter((s) => (s !== 'cancelled' && !SHADOW_STATUSES.has(s)) || counts[s] > 0).map(
+                    (s) => ({
+                      id: s,
+                      label: codeText(s).replace(/^\w/, (c) => c.toUpperCase()),
+                      count: plansQ.data ? counts[s] : undefined,
+                      before: BEFORE[s],
+                    }),
+                  ),
                 ]}
               />
               {selId !== null && <InspectorToggle drawer={drawer}>Show trail of plan {selId}</InspectorToggle>}
@@ -179,8 +201,16 @@ function PlansScreen() {
                       body: `${int(scope.length)} plans of ${scopeText} have other statuses; choose All to see them.`,
                     }
                   : {
-                      title: `No plans for ${scopeText} yet.`,
-                      body: 'Strategies propose plans at each scan in an enabled bucket. The Abstentions tab shows why setups that formed were not proposed.',
+                      title:
+                        shadowView === 'shadow'
+                          ? `No shadow plans for ${scopeText}.`
+                          : shadowView === 'all'
+                            ? `No plans or shadow plans for ${scopeText} yet.`
+                            : `No plans for ${scopeText} yet.`,
+                      body:
+                        shadowView === 'shadow'
+                          ? 'A shadow plan is a well-formed setup that failed the edge rule or the per-scan cap; it is tracked for calibration and never traded.'
+                          : 'Strategies propose plans at each scan in an enabled bucket. Choose Shadow to see setups kept for calibration; the Abstentions tab shows why setups were not proposed.',
                     }
               }
             />

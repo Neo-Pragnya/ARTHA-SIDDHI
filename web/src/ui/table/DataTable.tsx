@@ -52,6 +52,8 @@ export interface DataTableProps<R> {
   empty?: ReactNode;
   /** Live tables: freeze the order under the pointer and flash changed cells. */
   live?: boolean;
+  /** Extra classes for a row (for example a marker for shadow plans); the row must also say it in words. */
+  rowClassName?: (row: R) => string | undefined;
 }
 
 export function DataTable<R>(p: DataTableProps<R>) {
@@ -256,6 +258,7 @@ export function DataTable<R>(p: DataTableProps<R>) {
                         }}
                         tabIndex={k === focusKey ? 0 : -1}
                         aria-selected={p.onSelect ? sel : undefined}
+                        className={p.rowClassName?.(r)}
                         onClick={() => select(k, false)}
                         onDoubleClick={() => p.onOpen?.(k)}
                       >

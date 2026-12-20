@@ -128,6 +128,8 @@ export function reliabilityBins(): ReliabilityBin[] {
 export function calibrationReport(_s: FixtureSession): CalibrationReport {
   return {
     n: 212,
+    from_burn_in: 19,
+    from_shadow: 64,
     base_rate: 0.41,
     brier: 0.221,
     brier_baseline: 0.242,
@@ -225,6 +227,13 @@ export function backtestReport(s: FixtureSession): BacktestReport {
     truth: truthReport(s),
     trials: 4,
     dsr: 0.41,
-    notice: 'Results are on a synthetic market and are not evidence about real markets.',
+    notice:
+      'Results on a synthetic market are statements about the code and the generator, not about any real market. Nothing here is financial advice.',
+    equity_band: Array.from({ length: 20 }, (_, i) => ({
+      day_index: i,
+      p05: 1 - 0.0018 * Math.sqrt(i + 1),
+      p50: 1 + 0.0001 * (i + 1),
+      p95: 1 + 0.0031 * Math.sqrt(i + 1),
+    })),
   };
 }

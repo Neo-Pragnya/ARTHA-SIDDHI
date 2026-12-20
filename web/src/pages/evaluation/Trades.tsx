@@ -6,11 +6,11 @@
 import { useMemo } from 'react';
 import { bps, codeText, int, moneySigned, price, probValue, rMultiple } from '../../lib/format.ts';
 import { formatDateTime, formatDuration } from '../../lib/time.ts';
-import type { SymbolInfo, Trade } from '../../lib/types.ts';
+import type { TradeItem } from '../../lib/types.ts';
 import { Empty } from '../../ui/kit.tsx';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
 
-function columns(ticker: (id: number) => string): Column<Trade>[] {
+function columns(): Column<TradeItem>[] {
   return [
     { id: 'id', header: '#', numeric: true, sortValue: (t) => t.id, cell: (t) => int(t.id), className: 'w-12' },
     {
@@ -23,9 +23,9 @@ function columns(ticker: (id: number) => string): Column<Trade>[] {
     {
       id: 'ticker',
       header: 'Ticker',
-      sortValue: (t) => ticker(t.symbol),
-      filterText: (t) => ticker(t.symbol),
-      cell: (t) => <span className="mono">{ticker(t.symbol)}</span>,
+      sortValue: (t) => t.ticker,
+      filterText: (t) => t.ticker,
+      cell: (t) => <span className="mono">{t.ticker}</span>,
     },
     {
       id: 'strategy',
@@ -121,22 +121,17 @@ function columns(ticker: (id: number) => string): Column<Trade>[] {
 
 export function TradesTable({
   trades,
-  symbols,
   loading,
   error,
   onRetry,
 }: {
-  trades: readonly Trade[] | undefined;
-  symbols: readonly SymbolInfo[] | undefined;
+  trades: readonly TradeItem[] | undefined;
   loading?: boolean;
   error?: unknown;
   onRetry?: () => void;
 }) {
   const [sel, setSel] = useUrlSelection('trade');
-  const cols = useMemo(() => {
-    const map = new Map((symbols ?? []).map((s) => [s.id, s.ticker]));
-    return columns((id) => map.get(id) ?? `#${id}`);
-  }, [symbols]);
+  const cols = useMemo(() => columns(), []);
   return (
     <DataTable
       caption="Closed trades"

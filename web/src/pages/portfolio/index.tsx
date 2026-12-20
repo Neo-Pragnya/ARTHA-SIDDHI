@@ -63,7 +63,6 @@ function PortfolioScreen() {
       <div className="grid grid-cols-1 gap-3 px-4 xl:grid-cols-2">
         <CashCard
           snapshot={portfolio}
-          ledger={ledgerQ.data}
           error={pfError}
           onRetry={() => void qc.refetchQueries({ queryKey: runScope(run, 'portfolio') })}
         />

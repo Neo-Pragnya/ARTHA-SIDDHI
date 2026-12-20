@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { FixtureSession } from '../fixtures/session.ts';
-import type { Abstention, AllocationDecision, Policy, RiskCheck, RiskCode, TradePlan } from '../src/lib/types.ts';
+import type {
+  Abstention,
+  AllocationDecision,
+  Policy,
+  RiskCheck,
+  RiskCode,
+  SizingBound,
+  TradePlan,
+} from '../src/lib/types.ts';
 import {
   ABSTAIN_CODES,
   ABSTAIN_MEANING,
@@ -133,17 +141,14 @@ describe('why this size', () => {
     const badRisk = sizingNotes(alloc({ risk: 99 }), p, policy);
     expect(badRisk.some((n) => /Recorded risk/.test(n.text))).toBe(true);
   });
-  it('says why a plan was not funded', () => {
+  it('says why a plan was not funded, from the bound that reached zero', () => {
     const p = plan({ entry: { type: 'limit', px: 20 }, r_per_share: 0.15, est_cost_per_share: 0.05 });
-    expect(sizingNotes(alloc({ qty: 0, risk: 0, binding: 'zero', kelly_scale: 0 }), p, policy)[0]!.text).toMatch(
-      /Kelly fraction/,
-    );
-    expect(sizingNotes(alloc({ qty: 0, risk: 0, binding: 'zero', qty_by_bucket: 0 }), p, policy)[0]!.text).toMatch(
-      /bucket envelope bound allows no shares/,
-    );
-    expect(sizingNotes(alloc({ qty: 0, risk: 0, binding: 'zero', qty_by_cash: 20 }), p, policy)[0]!.text).toMatch(
-      /below the minimum notional/,
-    );
+    const why = (binding: SizingBound) => sizingNotes(alloc({ qty: 0, risk: 0, binding }), p, policy)[0]!.text;
+    expect(why('kelly')).toMatch(/Kelly sizing found no edge/);
+    expect(why('bucket')).toBe('Not funded: zero quantity, bucket envelope used up.');
+    expect(why('min_notional')).toMatch(/below the minimum notional/);
+    expect(why('slots')).toMatch(/no open-position slot left/);
+    expect(why('zero')).toMatch(/loss per share is zero or negative/);
   });
   it('agrees with the fixture allocations', () => {
     for (const a of session.account.allocations.values()) {
@@ -175,9 +180,10 @@ describe('abstentions', () => {
     strategy: { id: strategy, version: 1 },
     code,
     detail: [{ key: 'outcome.exp_r_net_lo', value: -0.04, norm: 0.2, weight: 1, missing: false, note: null }],
+    plan: null,
   });
   it('has a meaning for every code', () => {
-    expect(ABSTAIN_CODES).toHaveLength(9);
+    expect(ABSTAIN_CODES).toHaveLength(10);
     for (const c of ABSTAIN_CODES) expect(ABSTAIN_MEANING[c].length).toBeGreaterThan(10);
     expect(parseAbstainCode('no_setup')).toBe('no_setup');
     expect(parseAbstainCode('x')).toBeNull();
@@ -213,8 +219,15 @@ describe('risk-code meanings and comparators', () => {
       passed,
       value,
       limit,
+      binding: null,
     });
     expect(checkConsistent(c('spread_wide', false, 31.5, 25))).toBe(true);
+    // Loss checks: positive loss fractions against positive limits; they pass at the limit (docs/09 §5).
+    expect(checkConsistent(c('daily_loss_limit', true, 0.015, 0.015))).toBe(true);
+    expect(checkConsistent(c('daily_loss_limit', true, -0.004, 0.015))).toBe(true);
+    expect(checkConsistent(c('daily_loss_limit', false, 0.0151, 0.015))).toBe(true);
+    expect(checkConsistent(c('drawdown_limit', true, 0.06, 0.06))).toBe(true);
+    expect(shownComparator(c('daily_loss_limit', true, 0.01, 0.015))).toBe('≤');
     expect(checkConsistent(c('spread_wide', true, 31.5, 25))).toBe(false);
     expect(checkConsistent(c('max_open_positions', false, 8, 8))).toBe(true);
     expect(checkConsistent(c('zero_quantity', false, 0, 0))).toBe(true);

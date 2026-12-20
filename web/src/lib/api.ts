@@ -27,7 +27,7 @@ import type {
   Envelope,
   EvalSummary,
   FeatureSet,
-  Fill,
+  FillItem,
   GroupStats,
   Halt,
   Health,
@@ -35,27 +35,29 @@ import type {
   InferenceResult,
   KillSwitchBody,
   LedgerEntry,
+  ManualOrderAck,
   ManualOrderBody,
   MarketRegime,
   MetaInfo,
   Metrics,
-  Order,
   OrderDetail,
+  OrderItem,
+  PlanItem,
   PlanTrailResponse,
   Policy,
   PortfolioPoint,
   PortfolioSnapshot,
-  Position,
+  PositionItem,
   RiskDecision,
   RunId,
   RunInfo,
+  RunListItem,
   ScreenerSnapshot,
   StrategyInfo,
   StrategyToggleBody,
   SymbolDetail,
   SymbolInfo,
-  Trade,
-  TradePlan,
+  TradeItem,
   TruthReport,
   TruthSymbolDay,
   Ts,
@@ -77,7 +79,7 @@ export interface Paths {
   '/meta': { get: Op<MetaInfo> };
   '/metrics': { get: Op<Metrics> };
   '/config/defaults': { get: Op<ConfigDefaults> };
-  '/runs': { get: Op<RunInfo[]>; post: Op<RunInfo, CreateRunBody> };
+  '/runs': { get: Op<RunListItem[]>; post: Op<RunInfo, CreateRunBody> };
   '/runs/{run_id}': { get: Op<RunInfo>; delete: Op<Deleted> };
   '/runs/{run_id}/clock': { get: Op<ClockState>; post: Op<CommandAck, ClockCommand> };
   '/runs/{run_id}/symbols': { get: Op<SymbolInfo[]> };
@@ -93,7 +95,7 @@ export interface Paths {
   '/runs/{run_id}/regime/history': { get: Op<MarketRegime[]> };
   '/runs/{run_id}/symbols/{ticker}/inference': { get: Op<InferenceResult> };
   '/runs/{run_id}/symbols/{ticker}/inference/history': { get: Op<InferenceResult[]> };
-  '/runs/{run_id}/plans': { get: Op<TradePlan[]> };
+  '/runs/{run_id}/plans': { get: Op<PlanItem[]> };
   '/runs/{run_id}/plans/{plan_id}': { get: Op<PlanTrailResponse> };
   '/runs/{run_id}/abstentions': { get: Op<Abstention[]> };
   '/runs/{run_id}/decisions': { get: Op<RiskDecision[]> };
@@ -103,14 +105,14 @@ export interface Paths {
   '/runs/{run_id}/strategies/{strategy_id}': { post: Op<CommandAck, StrategyToggleBody> };
   '/runs/{run_id}/portfolio': { get: Op<PortfolioSnapshot> };
   '/runs/{run_id}/portfolio/history': { get: Op<PortfolioPoint[]> };
-  '/runs/{run_id}/positions': { get: Op<Position[]> };
+  '/runs/{run_id}/positions': { get: Op<PositionItem[]> };
   '/runs/{run_id}/positions/{ticker}/close': { post: Op<CommandAck, Record<string, never>> };
   '/runs/{run_id}/ledger': { get: Op<LedgerEntry[]> };
-  '/runs/{run_id}/orders': { get: Op<Order[]>; post: Op<CommandAck, ManualOrderBody> };
+  '/runs/{run_id}/orders': { get: Op<OrderItem[]>; post: Op<ManualOrderAck, ManualOrderBody> };
   '/runs/{run_id}/orders/{order_id}': { get: Op<OrderDetail> };
   '/runs/{run_id}/orders/{order_id}/cancel': { post: Op<CommandAck, Record<string, never>> };
-  '/runs/{run_id}/fills': { get: Op<Fill[]> };
-  '/runs/{run_id}/trades': { get: Op<Trade[]> };
+  '/runs/{run_id}/fills': { get: Op<FillItem[]> };
+  '/runs/{run_id}/trades': { get: Op<TradeItem[]> };
   '/runs/{run_id}/evaluation': { get: Op<EvalSummary> };
   '/runs/{run_id}/evaluation/groups': { get: Op<GroupStats[]> };
   '/runs/{run_id}/evaluation/calibration': { get: Op<CalibrationReport> };

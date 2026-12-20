@@ -4,7 +4,7 @@
  */
 import { int, money, pct } from '../../lib/format.ts';
 import { formatDay } from '../../lib/time.ts';
-import type { LedgerEntry, Policy, PortfolioSnapshot } from '../../lib/types.ts';
+import type { Policy, PortfolioSnapshot } from '../../lib/types.ts';
 import { Card, ErrorBox, Skeleton } from '../../ui/kit.tsx';
 import {
   cashView,
@@ -47,12 +47,10 @@ function Figure({ label, value, hint, testId }: { label: string; value: string; 
 
 export function CashCard({
   snapshot,
-  ledger,
   error,
   onRetry,
 }: {
   snapshot: PortfolioSnapshot | undefined;
-  ledger: readonly LedgerEntry[] | undefined;
   error: unknown;
   onRetry: () => void;
 }) {
@@ -69,7 +67,7 @@ export function CashCard({
       </Card>
     );
   const c = cashView(snapshot.cash);
-  const pending = pendingSettlements(ledger ?? [], ledger ? c.unsettled : null);
+  const pending = pendingSettlements(snapshot);
   return (
     <Card title="Cash" bodyClassName="flex flex-col gap-3 p-3">
       <div className="grid grid-cols-2 gap-2 2xl:grid-cols-4">
@@ -89,12 +87,10 @@ export function CashCard({
       </p>
       <div className="flex flex-col gap-1">
         <h3 className="m-0 text-row font-semibold">Unsettled by settle date</h3>
-        {!ledger ? (
-          <Skeleton rows={2} />
-        ) : pending.rows.length === 0 ? (
+        {pending.rows.length === 0 ? (
           <p className="m-0 text-muted">
             {c.unsettled > 0.005
-              ? `${money(c.unsettled, 2)} unsettled, but the loaded ledger shows no pending sale.`
+              ? `${money(c.unsettled, 2)} unsettled, but the snapshot lists no settle date.`
               : 'Nothing unsettled: no sales are waiting to settle.'}
           </p>
         ) : (
@@ -104,28 +100,24 @@ export function CashCard({
               <tr>
                 <th scope="col">Settles on</th>
                 <th scope="col" className="text-right">
-                  Sales
-                </th>
-                <th scope="col" className="text-right">
                   Amount
                 </th>
               </tr>
             </thead>
             <tbody>
               {pending.rows.map((r) => (
-                <tr key={r.settles_on}>
-                  <td className="max-w-none">{formatDay(r.settles_on)}</td>
-                  <td className="num">{int(r.sales)}</td>
+                <tr key={r.settle_day}>
+                  <td className="max-w-none">{formatDay(r.settle_day)}</td>
                   <td className="num">{money(r.amount, 2)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-        {ledger && !pending.complete && (
+        {!pending.complete && (
           <p className="m-0 text-meta font-semibold text-warn">
-            <span aria-hidden="true">⚠ </span>The pending sales add up to {money(pending.total, 2)}, not the{' '}
-            {money(c.unsettled, 2)} unsettled in the snapshot (older ledger entries may not be loaded).
+            <span aria-hidden="true">⚠ </span>The pending settlements add up to {money(pending.total, 2)}, not the{' '}
+            {money(c.unsettled, 2)} unsettled in the same snapshot.
           </p>
         )}
       </div>

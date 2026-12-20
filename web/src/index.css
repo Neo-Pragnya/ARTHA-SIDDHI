@@ -285,6 +285,13 @@
   .as-table tbody tr[aria-selected="true"] td:first-child {
     box-shadow: inset calc(var(--as-focus-w) + var(--as-hairline)) 0 0 var(--as-accent);
   }
+  /* A shadow plan (tracked, never traded): a dashed marker on the first cell; the row also says "shadow" in words. */
+  .as-table tbody tr.as-row-shadow td {
+    color: var(--as-muted);
+  }
+  .as-table tbody tr.as-row-shadow td:first-child {
+    box-shadow: inset calc(var(--as-focus-w) + var(--as-hairline)) 0 0 var(--as-warn);
+  }
   .as-table tbody tr:focus-visible {
     outline-offset: calc(-1 * var(--as-focus-w));
   }

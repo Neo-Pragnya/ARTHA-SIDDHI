@@ -1,5 +1,5 @@
 /** Small facts about a trade plan that several screens show the same way. */
-import type { TradePlan } from './types.ts';
+import type { PlanResolution, TradePlan } from './types.ts';
 
 /**
  * The entry reference price E of docs/09 §4.1, in price units: the limit price, the trigger of a stop-limit, else
@@ -16,4 +16,15 @@ export function parseId(raw: string | null | undefined): number | null {
   if (!raw || !/^\d+$/.test(raw)) return null;
   const n = Number(raw);
   return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * A shadow resolution in a few words: `target +1.48 R`, `stop −1.00 R`, `timeout +0.12 R`, `not entered`, or
+ * `unresolved` while the tracker still follows the plan (no resolution yet).
+ */
+export function shadowResultText(r: Pick<PlanResolution, 'outcome' | 'r'> | null | undefined): string {
+  if (!r) return 'unresolved';
+  if (r.outcome === 'not_entered') return 'not entered';
+  const sign = r.r > 0 ? '+' : r.r < 0 ? '−' : '';
+  return `${r.outcome} ${sign}${Math.abs(r.r).toFixed(2)} R`;
 }

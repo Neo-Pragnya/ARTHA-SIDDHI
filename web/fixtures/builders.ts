@@ -6,6 +6,7 @@
 import type {
   BucketId,
   BucketWindow,
+  BurnInSummary,
   CalibrationStatus,
   ConfigDefaults,
   Evidence,
@@ -151,6 +152,7 @@ export const POLICY_DEFAULTS: Policy = {
   min_price: 5,
   risk_per_trade: 0.005,
   kelly_fraction: 0.25,
+  kelly_enabled: true,
   max_position_frac: 0.1,
   max_symbol_frac: 0.1,
   max_sector_frac: 0.3,
@@ -179,7 +181,7 @@ export const MARKET_DEFAULTS: MarketConfig = {
   universe_size: 40,
   warmup_days: 80,
   regime_history_days: 500,
-  intraday_history_days: 10,
+  intraday_history_days: 22,
   premarket: true,
   regime_speed: 1,
   initial_regime: null,
@@ -230,6 +232,10 @@ export const STRATEGIES_DEFAULTS: StrategiesConfig = {
   max_plans_per_scan: 6,
   cooldown_after_stop_min: 30,
   stress_block: 0.5,
+  shadow_enabled: true,
+  shadow_cooldown_min: 30,
+  max_shadow_per_scan: 12,
+  max_live_shadow: 400,
   strategies: STRATEGY_IDS.map((id) => ({
     id,
     enabled: id !== 'range_revert_long',
@@ -269,6 +275,8 @@ export const CONFIG_DEFAULTS: ConfigDefaults = {
   strategies: STRATEGIES_DEFAULTS,
   siddhi: SIDDHI_DEFAULTS,
   screener: SCREENER_DEFAULTS,
+  burn_in_sessions: 5,
+  preset: null,
 };
 
 /** Every risk code in the gate's fixed order (docs/03 §6), with the default limit of docs/09 §5. */
@@ -316,6 +324,7 @@ export function riskChecks(
     passed: !fail.includes(code),
     value: values[code] ?? 0,
     limit: limits[code] ?? limit,
+    binding: null,
   }));
 }
 
@@ -363,6 +372,7 @@ export function runConfig(
     starting_cash: 100_000,
     config_hash: 'f3b1c0de9a7e44b2a1d05c6e8f9b2a7c4d3e1f0a9b8c7d6e5f4a3b2c1d0e9f8a',
     label,
+    burn_in_sessions: 5,
   };
 }
 
@@ -373,5 +383,25 @@ export function runInfo(
   done: number,
   seq: number,
 ): RunInfo {
-  return { config, status, created_wall: '2025-01-14T12:00:00.000Z', clock, sessions_done: done, last_seq: seq };
+  return {
+    config,
+    status,
+    created_wall: '2025-01-14T12:00:00.000Z',
+    clock,
+    sessions_done: done,
+    last_seq: seq,
+    burn_in: BURN_IN_FIXTURE,
+  };
 }
+
+/** The burn-in summary of the fixture run (shape of `RunInfo.burn_in`; numbers like a 5-session burn-in at seed 7). */
+export const BURN_IN_FIXTURE: BurnInSummary = {
+  sessions: 5,
+  plans: 19,
+  entered: 8,
+  resolved: 19,
+  by_strategy: [
+    { strategy: { id: 'orb_long', version: 1 }, entered: 3, target: 1, stop: 2, timeout: 0 },
+    { strategy: { id: 'power_hour_long', version: 1 }, entered: 5, target: 0, stop: 3, timeout: 2 },
+  ],
+};

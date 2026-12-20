@@ -4,12 +4,13 @@
  * `empty` — lists and scans empty; `norun` — no active run (404 on `current`); `error` — every call fails with 500;
  * `slow` is handled by the server (adds latency).
  */
-import { toTs } from '../src/lib/time.ts';
+import { etInstant, parseTs, toTs, tradingDayOf } from '../src/lib/time.ts';
 import type {
   ApiErrorBody,
   ApiErrorCode,
   BacktestListItem,
   BacktestReport,
+  Bar,
   CalibrationReport,
   ClockCommand,
   Envelope,
@@ -18,6 +19,7 @@ import type {
   IndicatorSeries,
   KillSwitchBody,
   ManualOrderBody,
+  MetaInfo,
   OrderDetail,
   PlanTrailResponse,
   PortfolioPoint,
@@ -27,7 +29,7 @@ import type {
   TruthSymbolDay,
 } from '../src/lib/types.ts';
 import { CONFIG_DEFAULTS, POLICY_DEFAULTS, STRATEGIES_DEFAULTS } from './builders.ts';
-import { labRoute } from './lab.ts';
+import { labRoute, SYNTHETIC_NOTICE_FIXTURE } from './lab.ts';
 import { backtestReport, calibrationReport, evalSummary, groupStats, truthReport } from './reports.ts';
 import { FIXTURE_RUN_ID, type FixtureSession } from './session.ts';
 import { inferenceHistory, rsiSeries } from './symbol-depth.ts';
@@ -117,11 +119,24 @@ function symbolOr404(s: FixtureSession, ticker: string) {
 
 on('GET', '/health', (s) => ok(s, { ok: true, version: '0.1.0-fixtures' }));
 on('GET', '/meta', (s, _m, r) =>
-  ok(s, {
+  ok<MetaInfo>(s, {
     version: '0.1.0-fixtures',
     feature_schema: 1,
+    market_model_version: 1,
+    exercise: false,
+    notice: SYNTHETIC_NOTICE_FIXTURE,
     active_run:
-      r.variant === 'norun' ? null : { run_id: FIXTURE_RUN_ID, status: s.runInfo().status, mode: 'paper' as const },
+      r.variant === 'norun'
+        ? null
+        : {
+            run_id: FIXTURE_RUN_ID,
+            status: s.runInfo().status,
+            mode: 'paper' as const,
+            clock: s.clock().now,
+            sessions: s.clock().sessions,
+            sessions_done: s.clock().sessions_done,
+            truth_revealed: false,
+          },
     universe_size: s.market.syms.length,
     calendar: { first_day: '2024-01-02', last_day: '2027-12-31' },
   }),
@@ -179,6 +194,34 @@ on('GET', '/runs/{run}/symbols/{ticker}/bars', (s, m, r) => {
   if (!['1m', '5m', '15m', '1d'].includes(tf)) return fail('bad_request', 'tf must be 1m, 5m, 15m or 1d.');
   return ok(s, s.market.bars(x.spec.info.id, tf, Math.min(2000, Number(r.query.get('limit') ?? 1000) || 1000)));
 });
+/**
+ * A realised-variance pace series like the engine's `rv_pace` (fixture approximation): Σ r² of the regular session
+ * so far ÷ (σ² × elapsed fraction) with σ = 2 %/day and a flat profile; null before the fifth minute and for 1d.
+ */
+function rvPaceSeries(bars: readonly Bar[], tf: Timeframe): (number | null)[] {
+  if (tf === '1d') return bars.map(() => null);
+  const sigma = 0.02;
+  let day = '';
+  let ss = 0;
+  let n = 0;
+  let prev = 0;
+  return bars.map((b) => {
+    const ms = parseTs(b.ts) ?? 0;
+    const d = tradingDayOf(ms);
+    if (b.session !== 'regular' || ms < etInstant(d, 9, 30)) return null;
+    if (d !== day) {
+      day = d;
+      ss = 0;
+      n = 0;
+      prev = b.o;
+    }
+    if (prev > 0 && b.c > 0) ss += Math.log(b.c / prev) ** 2;
+    prev = b.c;
+    n += tf === '1m' ? 1 : tf === '5m' ? 5 : 15;
+    return n < 5 ? null : ss / (sigma * sigma * Math.min(1, n / 390));
+  });
+}
+
 on('GET', '/runs/{run}/symbols/{ticker}/indicators', (s, m, r) => {
   const x = symbolOr404(s, m.ticker!);
   if (!x) return fail('not_found', `No symbol ${m.ticker}.`);
@@ -201,7 +244,11 @@ on('GET', '/runs/{run}/symbols/{ticker}/indicators', (s, m, r) => {
     ema9.push(e9);
     ema20.push(e20);
   }
-  const data: IndicatorSeries = { ts: bars.map((b) => b.ts), series: { vwap, ema9, ema20, rsi: rsiSeries(bars) } };
+  const tf = (r.query.get('tf') ?? '1m') as Timeframe;
+  const data: IndicatorSeries = {
+    ts: bars.map((b) => b.ts),
+    series: { vwap, ema9, ema20, rsi: rsiSeries(bars), rv_pace: rvPaceSeries(bars, tf) },
+  };
   return ok(s, data);
 });
 on('GET', '/runs/{run}/symbols/{ticker}/features', (s, m) => {
@@ -245,8 +292,12 @@ on('GET', '/runs/{run}/plans', (s, _m, r) => {
   if (emptyish(r)) return ok(s, []);
   const q = r.query;
   const sym = q.get('symbol') ? s.market.byTicker(q.get('symbol')!.toUpperCase())?.spec.info.id : undefined;
+  const shadow = q.get('shadow') ?? 'exclude';
+  const day = q.get('day');
   const xs = s.account.plans.filter(
     (p) =>
+      (shadow === 'include' || (shadow === 'only') === (p.shadow_reason !== null)) &&
+      (!day || tradingDayOf(Date.parse(p.created)) === day) &&
       (!q.get('status') || p.status === q.get('status')) &&
       (!q.get('strategy') || p.strategy.id === q.get('strategy')) &&
       (!q.get('bucket') || p.bucket === q.get('bucket')) &&
@@ -266,11 +317,15 @@ on('GET', '/runs/{run}/plans/{id}', (s, m) => {
     orders,
     fills: a.fills.filter((f) => orders.some((o) => o.id === f.order)),
     trade: a.trades.find((t) => t.plan === plan.id) ?? null,
-    resolution: null,
+    resolution: a.resolutions.get(plan.id) ?? null,
   };
   return ok(s, trail);
 });
-on('GET', '/runs/{run}/abstentions', (s, _m, r) => ok(s, emptyish(r) ? [] : page(s.account.abstentions, r.query)));
+on('GET', '/runs/{run}/abstentions', (s, _m, r) => {
+  const day = r.query.get('day');
+  const xs = s.account.abstentions.filter((a) => !day || tradingDayOf(Date.parse(a.as_of)) === day);
+  return ok(s, emptyish(r) ? [] : page(xs, r.query));
+});
 on('GET', '/runs/{run}/decisions', (s, _m, r) => {
   if (emptyish(r)) return ok(s, []);
   const ap = r.query.get('approved');
@@ -377,11 +432,19 @@ on('POST', '/runs/{run}/orders/{id}/cancel', (s, m) => {
     return fail('conflict', 'Only working orders can be cancelled.');
   return accepted(s);
 });
-on('GET', '/runs/{run}/fills', (s, _m, r) => ok(s, emptyish(r) ? [] : page(s.account.fills, r.query)));
+const bySymbol = <T extends { ticker: string }>(xs: readonly T[], q: URLSearchParams): T[] => {
+  const sym = q.get('symbol')?.toUpperCase();
+  return sym ? xs.filter((x) => x.ticker === sym) : [...xs];
+};
+on('GET', '/runs/{run}/fills', (s, _m, r) =>
+  ok(s, emptyish(r) ? [] : page(bySymbol(s.account.fills, r.query), r.query)),
+);
 
 // ─────────────────────────── evaluation, truth, backtests ───────────────────────────
 
-on('GET', '/runs/{run}/trades', (s, _m, r) => ok(s, emptyish(r) ? [] : page(s.account.trades, r.query)));
+on('GET', '/runs/{run}/trades', (s, _m, r) =>
+  ok(s, emptyish(r) ? [] : page(bySymbol(s.account.trades, r.query), r.query)),
+);
 on('GET', '/runs/{run}/evaluation', (s) => ok<EvalSummary>(s, evalSummary(s)));
 on('GET', '/runs/{run}/evaluation/groups', (s, _m, r) =>
   ok<GroupStats[]>(s, groupStats(s, r.query.get('by') ?? 'strategy')),
@@ -422,6 +485,7 @@ on('GET', '/backtests', (s, _m, r) => {
     label: 'Fixture backtest',
     status: 'completed',
     seeds: 20,
+    seeds_total: 20,
     seeds_done: 20,
     net_median: 412.5,
     expectancy_r: 0.08,

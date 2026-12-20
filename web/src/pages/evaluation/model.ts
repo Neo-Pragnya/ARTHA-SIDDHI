@@ -16,6 +16,7 @@ import {
   rMultiple,
 } from '../../lib/format.ts';
 import type {
+  BurnInSummary,
   CalibrationReport,
   EvalSummary,
   EvaluationGroupBy,
@@ -309,4 +310,18 @@ export function groupCells(g: GroupStats) {
     hold: g.median_hold_min === null ? '—' : `${num(g.median_hold_min, 0)} min`,
     slip: `${bps(g.slip_entry_bps)} / ${bps(g.slip_exit_bps)}`,
   };
+}
+
+// ─────────────────────────── calibration sources ───────────────────────────
+
+/** "Burn-in: 5 sessions, 19 resolved cases (8 entered)" from the run's burn-in summary, or why there is none. */
+export function burnInText(b: BurnInSummary | null): string {
+  if (!b) return 'Burn-in: none recorded for this run (a cold start, or the first step has not been reported yet).';
+  return `Burn-in: ${int(b.sessions)} session${b.sessions === 1 ? '' : 's'}, ${int(b.resolved)} resolved case${b.resolved === 1 ? '' : 's'} (${int(b.plans)} shadow plans, ${int(b.entered)} entered). Burn-in output is used for learning only; it is not stored or shown elsewhere.`;
+}
+
+/** How the report's resolved cases split: from burn-in sessions, from shadow plans, and the rest from real plans. */
+export function caseSourcesText(r: Pick<CalibrationReport, 'n' | 'from_burn_in' | 'from_shadow'>): string {
+  const real = Math.max(0, r.n - r.from_burn_in - r.from_shadow);
+  return `Of ${int(r.n)} scored case${r.n === 1 ? '' : 's'}: ${int(r.from_burn_in)} from burn-in, ${int(r.from_shadow)} from shadow plans, ${int(real)} from real plans.`;
 }

@@ -8,9 +8,9 @@ import { api, refreshAfterChange, unwrap, useRunId } from '../../lib/api.ts';
 import { CURRENT, runScope } from '../../lib/keys.ts';
 import { useChannels, useLive } from '../../lib/live.ts';
 import type {
-  CommandAck,
   FeatureSet,
   InferenceResult,
+  ManualOrderAck,
   ManualOrderBody,
   MarketRegime,
   ScreenerSnapshot,
@@ -89,7 +89,7 @@ export function usePlaceOrder() {
   const run = useRunId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: ManualOrderBody): Promise<CommandAck> =>
+    mutationFn: async (body: ManualOrderBody): Promise<ManualOrderAck> =>
       unwrap(await api.POST('/runs/{run_id}/orders', { params: { path: { run_id: run } }, body })),
     onSuccess: () => {
       void refreshAfterChange(qc, [runScope(run, 'decisions'), runScope(run, 'orders')]);

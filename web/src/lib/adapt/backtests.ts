@@ -1,5 +1,6 @@
 /**
- * Backtests (docs/04 §8, docs/11 §8). The list item carries `seeds_done`, so progress needs no report; the report
+ * Backtests (docs/04 §8, docs/11 §8). The list item carries `seeds_done` and `seeds_total`, so progress needs no
+ * report; the report
  * itself answers `409 conflict` until every seed has finished. List items have no creation time; the engine lists
  * them newest first (queued and running ones first), and the console keeps that order.
  */
@@ -15,8 +16,10 @@ export interface Progress {
 }
 
 /** Seeds finished out of seeds requested, with the words shown beside the bar. */
-export function backtestProgress(item: Pick<BacktestListItem, 'status' | 'seeds' | 'seeds_done' | 'error'>): Progress {
-  const total = item.seeds;
+export function backtestProgress(
+  item: Pick<BacktestListItem, 'status' | 'seeds_total' | 'seeds_done' | 'error'>,
+): Progress {
+  const total = item.seeds_total;
   const done = item.status === 'completed' ? total : Math.min(total, item.seeds_done);
   const fraction = total > 0 ? Math.min(1, done / total) : 0;
   const text =
@@ -24,9 +27,11 @@ export function backtestProgress(item: Pick<BacktestListItem, 'status' | 'seeds'
       ? `${int(total)} of ${int(total)} seeds`
       : item.status === 'failed'
         ? `failed after ${int(done)} of ${int(total)} seeds${item.error ? `: ${item.error}` : ''}`
-        : done === 0
-          ? `starting · ${int(total)} seeds`
-          : `${int(done)} of ${int(total)} seeds`;
+        : item.status === 'queued'
+          ? `queued · ${int(total)} seeds`
+          : done === 0
+            ? `starting · ${int(total)} seeds`
+            : `${int(done)} of ${int(total)} seeds`;
   return { done, total, fraction, text };
 }
 

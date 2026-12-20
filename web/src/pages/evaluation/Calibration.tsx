@@ -1,32 +1,54 @@
 /**
  * Calibration (docs/12 §6.6, docs/07 §7): the reliability diagram of stated P(target) against outcomes with each
  * bin's count and 90 % interval, the adjacent bin table, Brier score and log loss against the base-rate baseline,
- * calibration status counts and Brier by strategy. Cases are shadow-resolved plans, not only funded trades.
+ * calibration status counts and Brier by strategy. Cases are shadow-resolved plans, not only funded trades; the
+ * panel says how many came from burn-in sessions and from shadow plans, and states the run's burn-in summary.
  */
 import { CALIBRATION_LABEL, int, num, pct } from '../../lib/format.ts';
-import type { CalibrationReport } from '../../lib/types.ts';
+import type { BurnInSummary, CalibrationReport } from '../../lib/types.ts';
 import { Reliability } from '../../ui/charts/svg.tsx';
 import { Badge, Empty, StateBadge } from '../../ui/kit.tsx';
-import { binSummary, calibrationScores, MIN_TRADES } from './model.ts';
+import { binSummary, burnInText, calibrationScores, caseSourcesText, MIN_TRADES } from './model.ts';
+
+/** Where the cases came from: the run's burn-in (when given) and the report's burn-in / shadow / real split. */
+function Sources({ report, burnIn }: { report: CalibrationReport; burnIn?: BurnInSummary | null }) {
+  return (
+    <div className="flex flex-col gap-0.5 text-meta" data-testid="calibration-sources">
+      {burnIn !== undefined && (
+        <p className="m-0" data-testid="burn-in-summary">
+          {burnInText(burnIn)}
+        </p>
+      )}
+      <p className="m-0 text-muted">{caseSourcesText(report)}</p>
+    </div>
+  );
+}
 
 export function CalibrationPanel({
   report,
+  burnIn,
   label = 'Reliability of stated P(target)',
 }: {
   report: CalibrationReport;
+  /** The run's burn-in summary (`RunInfo.burn_in`); omit where there is no single run (backtest reports). */
+  burnIn?: BurnInSummary | null;
   label?: string;
 }) {
   const bins = binSummary(report.bins);
   if (report.n === 0) {
     return (
-      <Empty title="No resolved plans yet.">
-        Calibration is scored on plans whose outcome is known (target, stop or time-out), so it starts after the first
-        resolution.
-      </Empty>
+      <div className="flex flex-col gap-2">
+        <Sources report={report} burnIn={burnIn} />
+        <Empty title="No resolved plans yet.">
+          Calibration is scored on plans whose outcome is known (target, stop or time-out), so it starts after the first
+          resolution.
+        </Empty>
+      </div>
     );
   }
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      <Sources report={report} burnIn={burnIn} />
       <p className="m-0 flex flex-wrap items-center gap-2 text-meta text-muted tabular" data-testid="calibration-n">
         <span>
           n={int(report.n)} resolved plans · base rate {pct(report.base_rate)} · {bins.filled} of {report.bins.length}{' '}

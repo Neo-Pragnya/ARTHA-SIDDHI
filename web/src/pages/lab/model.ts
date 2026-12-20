@@ -2,7 +2,7 @@
  * Lab (docs/12 §6.7): pure decisions for runs, the new-run form, comparison, backtests and their reports. Inputs
  * are wire types; outputs are rows and text the components draw. Ratios follow the Evaluation rule (n ≥ 30).
  */
-import { codeText, int, money, num, pct, pctSigned, probValue, rMultiple } from '../../lib/format.ts';
+import { codeText, int, money, moneySigned, num, pct, pctSigned, probValue, rMultiple } from '../../lib/format.ts';
 import type {
   BacktestListItem,
   BacktestReport,
@@ -12,6 +12,7 @@ import type {
   EvalSummary,
   Policy,
   RunConfig,
+  RunListItem,
 } from '../../lib/types.ts';
 import { gate, MIN_TRADES, SMALL } from '../evaluation/model.ts';
 
@@ -125,9 +126,21 @@ export interface RunDraft {
   startingCash: string;
   universe: string;
   label: string;
+  /** Burn-in sessions before the first reported session (0 = cold start). */
+  burnIn: string;
+  /** `exercise` or '' for none. */
+  preset: PresetChoice;
   /** Only overridden policy fields, as typed. */
   policy: Partial<Record<PolicyKey, string>>;
 }
+
+/** The preset choice of the forms: none, or `exercise` (edge floor −1 R, Kelly off, 0.25 % risk per trade). */
+export type PresetChoice = '' | 'exercise';
+export const PRESET_HELP =
+  'Exercise: edge floor −1 R, Kelly sizing off, 0.25 % risk per trade, so orders, fills, the ledger and settlement are exercised. Its results say nothing about any strategy.';
+
+/** Most burn-in sessions the form accepts (a console limit; the server has none). */
+export const MAX_BURN_IN = 60;
 
 export const emptyDraft = (defaults: ConfigDefaults): RunDraft => ({
   seed: '7',
@@ -135,11 +148,13 @@ export const emptyDraft = (defaults: ConfigDefaults): RunDraft => ({
   startingCash: '100000',
   universe: String(defaults.market.universe_size),
   label: '',
+  burnIn: String(defaults.burn_in_sessions),
+  preset: defaults.preset ?? '',
   policy: {},
 });
 
 export type DraftErrors = Partial<
-  Record<'seed' | 'sessions' | 'startingCash' | 'universe' | 'label' | PolicyKey, string>
+  Record<'seed' | 'sessions' | 'startingCash' | 'universe' | 'label' | 'burnIn' | PolicyKey, string>
 >;
 
 const wholeIn = (s: string, lo: number, hi: number): number | null => {
@@ -163,6 +178,8 @@ export function validateDraft(
   const universe = wholeIn(d.universe, 10, 500);
   if (universe === null) errors.universe = 'Between 10 and 500 symbols.';
   if (d.label.length > 80) errors.label = 'At most 80 characters.';
+  const burnIn = wholeIn(d.burnIn, 0, MAX_BURN_IN);
+  if (burnIn === null) errors.burnIn = `Between 0 and ${MAX_BURN_IN} sessions.`;
   const policy: Partial<Policy> = {};
   for (const f of policyFields(defaults.policy)) {
     const raw = d.policy[f.key];
@@ -176,9 +193,11 @@ export function validateDraft(
       else if (v !== defaults.policy[f.key]) (policy as Record<string, unknown>)[f.key] = v;
     }
   }
-  if (Object.keys(errors).length > 0 || seed === null || sessions === null || universe === null)
+  if (Object.keys(errors).length > 0 || seed === null || sessions === null || universe === null || burnIn === null)
     return { errors, body: null };
   const body: CreateRunBody = { mode: 'paper', seed, sessions, starting_cash: cash };
+  if (burnIn !== defaults.burn_in_sessions) body.burn_in_sessions = burnIn;
+  if (d.preset) body.preset = d.preset;
   if (d.label.trim()) body.label = d.label.trim();
   if (universe !== defaults.market.universe_size) body.market = { universe_size: universe };
   if (Object.keys(policy).length) body.policy = policy;
@@ -188,6 +207,11 @@ export function validateDraft(
 /** The overrides as a diff against `GET /config/defaults` (only changed, valid values). */
 export function overridesDiff(d: RunDraft, defaults: ConfigDefaults): DiffRow[] {
   const rows: DiffRow[] = [];
+  if (d.preset !== (defaults.preset ?? ''))
+    rows.push({ path: 'preset', from: valueText(defaults.preset ?? 'none'), to: valueText(d.preset || 'none') });
+  const b = Number(d.burnIn);
+  if (d.burnIn.trim() !== '' && Number.isFinite(b) && b !== defaults.burn_in_sessions)
+    rows.push({ path: 'burn_in_sessions', from: valueText(defaults.burn_in_sessions), to: valueText(b) });
   const u = Number(d.universe);
   if (d.universe.trim() !== '' && Number.isFinite(u) && u !== defaults.market.universe_size)
     rows.push({ path: 'market.universe_size', from: valueText(defaults.market.universe_size), to: valueText(u) });
@@ -209,6 +233,7 @@ export interface BacktestDraft {
   count: string;
   sessions: string;
   label: string;
+  preset: PresetChoice;
 }
 
 export const HELD_OUT: [number, number] = [1001, 1100];
@@ -232,11 +257,12 @@ export function validateBacktest(d: BacktestDraft): {
   if (from === null || count === null || sessions === null) return { errors, warning, body: null };
   const body: CreateBacktestBody = { seeds: { from, count }, sessions };
   if (d.label.trim()) body.label = d.label.trim();
+  if (d.preset) body.preset = d.preset;
   return { errors, warning, body };
 }
 
 export const anyRunning = (items: readonly BacktestListItem[] | undefined) =>
-  !!items?.some((i) => i.status === 'running');
+  !!items?.some((i) => i.status === 'running' || i.status === 'queued');
 
 export interface SpreadRow {
   id: string;
@@ -363,9 +389,14 @@ export function compareRows(a: EvalSummary, b: EvalSummary): CompareRow[] {
 }
 
 /** A run's headline for the runs table: net return and trade count. */
-export function headline(s: EvalSummary | undefined): string {
-  if (!s) return '—';
-  return `${pctSigned(s.net_return, 2)} · n=${int(s.overall.trades)}`;
+/**
+ * The run list's headline: net result in dollars and as a share of starting cash, and the trade count, from the list
+ * item (`net_pnl`, `trades`; null before the first session close).
+ */
+export function headline(r: Pick<RunListItem, 'net_pnl' | 'trades'> & { config: { starting_cash: number } }): string {
+  if (r.net_pnl === null || r.trades === null) return '—';
+  const frac = r.config.starting_cash > 0 ? r.net_pnl / r.config.starting_cash : null;
+  return `${moneySigned(r.net_pnl, 2)} (${pctSigned(frac, 2)}) · n=${int(r.trades)}`;
 }
 
 export { MIN_TRADES };

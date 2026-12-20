@@ -4,7 +4,7 @@
  * and the page puts the same numbers in an adjacent table (docs/12 §8).
  */
 import { int } from '../../lib/format.ts';
-import { domainOf, plotBox, rangeGeom, signedBars } from './stats-geometry.ts';
+import { bandGeom, domainOf, plotBox, rangeGeom, signedBars } from './stats-geometry.ts';
 
 /** Signed values as bars around a zero line: above is positive, below negative (position carries the sign). */
 export function SignedBars({
@@ -186,5 +186,60 @@ export function RangeBar({
       <rect x={g.lo} y={3} width={Math.max(1, g.hi - g.lo)} height={h - 6} rx={2} className="fill-p-2" />
       <line x1={g.median} x2={g.median} y1={1} y2={h - 1} className="stroke-text" strokeWidth={2} />
     </svg>
+  );
+}
+
+/**
+ * Equity across seeds: the 5–95 % band as an area and the median as a line, one point per session, as equity ÷
+ * starting cash; the dashed line is the starting cash. The page puts the numbers in an adjacent table.
+ */
+export function EquityBand({
+  points,
+  label,
+  width = 480,
+  height = 140,
+  format,
+}: {
+  points: readonly { day_index: number; p05: number; p50: number; p95: number }[];
+  label: string;
+  width?: number;
+  height?: number;
+  format: (x: number) => string;
+}) {
+  const g = bandGeom(points, width, height);
+  const last = points[points.length - 1];
+  return (
+    <figure className="m-0 flex min-w-0 flex-col gap-1">
+      <svg
+        width="100%"
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`${label}: ${points.length} sessions${last ? `, last session median ${format(last.p50)}, band ${format(last.p05)} to ${format(last.p95)}` : ''}`}
+        className="max-w-full"
+      >
+        <polygon points={g.area} className="fill-accent-bg stroke-none" />
+        <line
+          x1={0}
+          x2={width}
+          y1={g.base}
+          y2={g.base}
+          className="stroke-control"
+          strokeWidth={1}
+          strokeDasharray="4 3"
+        />
+        <polyline points={g.median} className="fill-none stroke-accent" strokeWidth={2} />
+      </svg>
+      <figcaption className="flex flex-wrap justify-between gap-2 text-meta text-muted tabular">
+        <span>
+          {int(points.length)} sessions · shaded: 5th–95th percentile across seeds · line: median · dashed: starting
+          cash
+        </span>
+        <span>
+          range {format(g.lo)} to {format(g.hi)}
+        </span>
+      </figcaption>
+    </figure>
   );
 }

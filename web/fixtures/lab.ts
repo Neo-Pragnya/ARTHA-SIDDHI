@@ -14,6 +14,7 @@ import type {
   ClockState,
   CreateBacktestBody,
   CreateRunBody,
+  EquityBandPoint,
   RunInfo,
   SeedResult,
   Spread,
@@ -74,6 +75,7 @@ function state(s: FixtureSession): LabState {
             label: 'Fixture backtest',
             status: 'completed',
             seeds: 20,
+            seeds_total: 20,
             seeds_done: 20,
             net_median: null,
             expectancy_r: null,
@@ -92,6 +94,7 @@ function state(s: FixtureSession): LabState {
             label: 'Wider targets sweep',
             status: 'running',
             seeds: 12,
+            seeds_total: 12,
             seeds_done: 3,
             net_median: null,
             expectancy_r: null,
@@ -182,8 +185,30 @@ function report(s: FixtureSession, st: LabState, bt: Backtest): BacktestReport {
     truth: { ...truthReport(s), sessions: bt.sessions * runs.length },
     trials: 4,
     dsr: runs.length >= 2 ? 0.41 : null,
-    notice: 'Results are on a synthetic market and are not evidence about real markets.',
+    notice: SYNTHETIC_NOTICE_FIXTURE,
+    equity_band: equityBand(runs, bt.sessions),
   };
+}
+
+/** The engine's synthetic-market sentence (artha-core `SYNTHETIC_NOTICE`). */
+export const SYNTHETIC_NOTICE_FIXTURE =
+  'Results on a synthetic market are statements about the code and the generator, not about any real market. Nothing here is financial advice.';
+
+/** Session-close equity ÷ starting cash across seeds, one point per session (the engine's `equity_band`). */
+function equityBand(runs: StoredRun[], sessions: number): EquityBandPoint[] {
+  const days = BT_DAYS.slice(0, sessions);
+  const curves = runs.map((r) => {
+    let eq = 100_000;
+    return days.map((d) => {
+      for (const t of r.trades) if (t.exit_ts.slice(0, 10) === d) eq += t.net;
+      return eq / 100_000;
+    });
+  });
+  return days.map((_, i) => {
+    const v = curves.map((c) => c[i] ?? 1).sort((a, b) => a - b);
+    const q = (p: number) => v[Math.min(v.length - 1, Math.max(0, Math.round(p * (v.length - 1))))] ?? 1;
+    return { day_index: i, p05: q(0.05), p50: q(0.5), p95: q(0.95) };
+  });
 }
 
 function listItem(s: FixtureSession, st: LabState, bt: Backtest): BacktestListItem {
@@ -272,6 +297,7 @@ function createBacktest(s: FixtureSession, st: LabState, r: FixtureRequest, h: L
       label: b?.label || null,
       status: 'running',
       seeds: seeds.length,
+      seeds_total: seeds.length,
       seeds_done: 0,
       net_median: null,
       expectancy_r: null,

@@ -14,6 +14,7 @@ import {
   probHistory,
   rsiPoints,
   rvPacePoints,
+  seriesPoints,
   stepTf,
   topIntradayKind,
 } from '../src/pages/symbol/chart-model.ts';
@@ -201,30 +202,14 @@ describe('panes', () => {
     expect(probHistory(h, 'trend_up').map((x) => x.value)).toEqual([0.3, 0.7]);
     expect(probHistory(h, null)).toEqual([]);
   });
-  it('computes realised-variance pace ≈ 1 when bars move at the forecast volatility', () => {
-    const sigma = 0.02;
-    const step = sigma / Math.sqrt(390);
-    const b: Bar[] = [];
-    let c = 10;
-    for (let i = 0; i < 60; i++) {
-      const o = c;
-      c = c * Math.exp(i % 2 ? step : -step);
-      b.push({
-        ts: new Date(Date.parse('2025-01-14T14:30:00.000Z') + i * 60_000).toISOString(),
-        o,
-        h: Math.max(o, c),
-        l: Math.min(o, c),
-        c,
-        v: 1,
-        vwap: c,
-        n: 1,
-        session: 'regular',
-      });
-    }
-    const p = rvPacePoints(b, sigma, DAY);
-    expect(p).toHaveLength(60);
-    expect(p[0]!.value).toBeNull();
-    expect(p[59]!.value).toBeCloseTo(1, 6);
-    expect(rvPacePoints(b, null, DAY)).toEqual([]);
+  it('reads the engine rv_pace and rsi series from the indicators response', () => {
+    const ind = {
+      ts: ['2025-01-14T14:30:00.000Z', '2025-01-14T14:31:00.000Z'],
+      series: { rsi: [55, null], rv_pace: [null, 1.2] },
+    } as unknown as IndicatorSeries;
+    expect(rvPacePoints(ind).map((p) => p.value)).toEqual([null, 1.2]);
+    expect(rsiPoints(ind).map((p) => p.value)).toEqual([55, null]);
+    expect(seriesPoints(ind, 'missing')).toEqual([]);
+    expect(rvPacePoints(undefined)).toEqual([]);
   });
 });

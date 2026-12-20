@@ -257,12 +257,21 @@ export function paneSummary(points: readonly PanePoint[], fmt: (x: number) => st
   return { last: fmt(v[v.length - 1]!), min: fmt(Math.min(...v)), max: fmt(Math.max(...v)), n: v.length };
 }
 
-/** RSI pane points from the indicators response (empty when the engine did not send `rsi`). */
-export function rsiPoints(ind: IndicatorSeries | undefined): PanePoint[] {
-  const rsi = ind?.series.rsi;
-  if (!ind || !rsi) return [];
-  return ind.ts.map((ts, i) => ({ ts, value: rsi[i] ?? null }));
+/** Pane points of one indicator series (`rsi`, `rv_pace`) from the indicators response; empty when not sent. */
+export function seriesPoints(ind: IndicatorSeries | undefined, key: string): PanePoint[] {
+  const xs = ind?.series[key];
+  if (!ind || !xs) return [];
+  return ind.ts.map((ts, i) => ({ ts, value: xs[i] ?? null }));
 }
+
+/** RSI pane points from the indicators response (empty when the engine did not send `rsi`). */
+export const rsiPoints = (ind: IndicatorSeries | undefined): PanePoint[] => seriesPoints(ind, 'rsi');
+
+/**
+ * Realised-variance pace pane points: the engine's `rv_pace` series (realised variance so far over the forecast for
+ * the same part of the session, docs/06), one value per minute; null for daily bars and for stored runs.
+ */
+export const rvPacePoints = (ind: IndicatorSeries | undefined): PanePoint[] => seriesPoints(ind, 'rv_pace');
 
 /** The kind with the highest probability in the latest snapshot. */
 export function topIntradayKind(history: readonly InferenceResult[]): PatternKind | null {
@@ -278,27 +287,6 @@ export function probHistory(history: readonly InferenceResult[], kind: PatternKi
     ts: h.as_of,
     value: h.intraday.find((x) => x.kind === kind)?.prob.p ?? h.multiday.find((x) => x.kind === kind)?.prob.p ?? null,
   }));
-}
-
-/**
- * Realised-variance pace from one-minute bars of the regular session: Σ r² so far ÷ (σ_day² × elapsed fraction),
- * with a flat intraday profile. An approximation for the pane only; the engine's `rv_pace` (seasonal profile) is
- * shown beside it.
- */
-export function rvPacePoints(bars: readonly Bar[], sigmaDay: number | null | undefined, day: TradingDay): PanePoint[] {
-  if (!sigmaDay || !(sigmaDay > 0)) return [];
-  const open = etInstant(day, 9, 30);
-  const reg = bars.filter((b) => b.session === 'regular' && (parseTs(b.ts) ?? 0) >= open);
-  const out: PanePoint[] = [];
-  let ss = 0;
-  for (let i = 0; i < reg.length; i++) {
-    const b = reg[i]!;
-    const prev = i === 0 ? b.o : reg[i - 1]!.c;
-    if (prev > 0 && b.c > 0) ss += Math.log(b.c / prev) ** 2;
-    const frac = (i + 1) / 390;
-    out.push({ ts: b.ts, value: i < 4 ? null : ss / (sigmaDay * sigmaDay * frac) });
-  }
-  return out;
 }
 
 /**

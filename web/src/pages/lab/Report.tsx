@@ -7,8 +7,9 @@ import { Link, useSearchParams } from 'react-router';
 import { backtestProgress, isStillRunning } from '../../lib/adapt/backtests.ts';
 import { int, num, pctSigned, rMultiple } from '../../lib/format.ts';
 import type { BacktestReport } from '../../lib/types.ts';
-import { RangeBar, SignedBars } from '../../ui/charts/stats.tsx';
-import { Badge, Button, Card, ErrorBox, Skeleton, StateBadge } from '../../ui/kit.tsx';
+import { EquityBand, RangeBar, SignedBars } from '../../ui/charts/stats.tsx';
+import { Button, Card, ErrorBox, Skeleton, StateBadge } from '../../ui/kit.tsx';
+import { ResultNotice } from '../../ui/ResultNotice.tsx';
 import { Attribution } from '../evaluation/Attribution.tsx';
 import { CalibrationPanel } from '../evaluation/Calibration.tsx';
 import { calibrationNote, gate, parseGroupBy } from '../evaluation/model.ts';
@@ -63,6 +64,52 @@ function Spread({ r }: { r: BacktestReport }) {
         })}
       </tbody>
     </table>
+  );
+}
+
+/** Equity ÷ starting cash as a signed percentage change: 1.0021 → +0.21%. */
+const bandPct = (x: number) => pctSigned(x - 1, 2);
+
+/** The across-seed equity band (docs/12 §6.7: median and 5–95 % band) with the same numbers in a table. */
+function EquityBandView({ r }: { r: BacktestReport }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="equity-band">
+      <EquityBand points={r.equity_band} label="Equity across seeds, change from starting cash" format={bandPct} />
+      <details>
+        <summary className="cursor-pointer text-meta text-muted">The band as a table</summary>
+        <div className="max-h-64 overflow-y-auto">
+          <table className="as-table">
+            <caption className="sr-only">Equity across seeds by session, change from starting cash</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="text-right">
+                  Session
+                </th>
+                <th scope="col" className="text-right">
+                  5th pct.
+                </th>
+                <th scope="col" className="text-right">
+                  Median
+                </th>
+                <th scope="col" className="text-right">
+                  95th pct.
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.equity_band.map((b) => (
+                <tr key={b.day_index}>
+                  <td className="num max-w-none">{int(b.day_index + 1)}</td>
+                  <td className="num max-w-none">{bandPct(b.p05)}</td>
+                  <td className="num max-w-none font-semibold">{bandPct(b.p50)}</td>
+                  <td className="num max-w-none">{bandPct(b.p95)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
   );
 }
 
@@ -184,21 +231,17 @@ export function ReportView({ id }: { id: string }) {
   const groups = r.groups.find((g) => g.by === by)?.stats;
   const p = backtestProgress({
     status: r.status,
-    seeds: item?.seeds ?? Math.max(r.seeds.length, 1),
+    seeds_total: item?.seeds_total ?? Math.max(r.seeds.length, 1),
     seeds_done: r.seeds.length,
     error: item?.error ?? null,
   });
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {header}
-      <p
-        className="m-0 flex flex-wrap items-center gap-2 rounded-2 border border-warn bg-warn-bg px-3 py-2 text-row text-text"
-        data-testid="synthetic-notice"
-      >
-        <Badge tone="warn">SYNTHETIC</Badge>
-        {r.notice}
-        <span className="text-meta text-muted">market model v{int(r.market_model_version)}</span>
-      </p>
+      <ResultNotice
+        notice={r.notice}
+        extra={<span className="text-meta text-muted">market model v{int(r.market_model_version)}</span>}
+      />
       <dl className="m-0 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <div className="rounded-2 border border-border bg-surface px-3 py-2">
           <dt className="text-meta text-muted">Seeds</dt>
@@ -241,6 +284,13 @@ export function ReportView({ id }: { id: string }) {
           {r.seeds.length === 0 ? <p className="m-0 text-muted">No seed has finished yet.</p> : <Seeds r={r} />}
         </Card>
       </div>
+      <Card title="Equity across seeds">
+        {r.equity_band.length === 0 ? (
+          <p className="m-0 text-muted">No session has finished yet.</p>
+        ) : (
+          <EquityBandView r={r} />
+        )}
+      </Card>
       <Card title={`Pooled over all seeds · ${int(r.pooled.sessions)} sessions`}>
         <HeadlineTiles summary={r.pooled} />
       </Card>

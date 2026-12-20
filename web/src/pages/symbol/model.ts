@@ -402,7 +402,7 @@ export function plansOf(plans: readonly TradePlan[] | undefined, symbol: number 
   return plans.filter((p) => p.symbol === symbol).sort((a, b) => b.created.localeCompare(a.created) || b.id - a.id);
 }
 
-/** Trades of one symbol, newest exit first (the trades endpoint has no symbol filter). */
+/** Trades of one symbol, newest exit first (the list is already asked with `?symbol=`; the filter is a guard). */
 export function tradesOf(trades: readonly Trade[] | undefined, symbol: number | null | undefined): Trade[] {
   if (!trades || symbol === null || symbol === undefined) return [];
   return trades.filter((t) => t.symbol === symbol).sort((a, b) => b.exit_ts.localeCompare(a.exit_ts) || b.id - a.id);

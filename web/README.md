@@ -41,7 +41,7 @@ test/                 Vitest (node) for pure modules;  e2e/  Playwright (fixture
 | `npm run check`        | Biome, `tsc --noEmit`, Vitest                                                                                  |
 | `npm run build`        | type check and production build into `dist/`                                                                   |
 | `npm run e2e`          | Playwright against `dev:fixtures` (first time: `npx playwright install chromium`); `AS_E2E_PORT` sets the port |
-| `npm run e2e:real`     | Playwright against the release binary (`$ARTHA_BIN` or `$CARGO_TARGET_DIR/release/artha`) on free ports       |
+| `npm run e2e:real`     | Playwright against the release binary (`$ARTHA_BIN` or `$CARGO_TARGET_DIR/release/artha`) on free ports        |
 | `npm run contracts`    | regenerate `src/lib/schema.d.ts` from the engine's `openapi.json`                                              |
 
 Open `/dev/kit` for the component gallery; `?state=empty|loading|error|long` shows other table states.

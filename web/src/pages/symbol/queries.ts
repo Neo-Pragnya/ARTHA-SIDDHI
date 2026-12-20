@@ -43,7 +43,7 @@ export function useIndicators(ticker: string, tf: Timeframe, version?: string) {
     queryFn: async () =>
       unwrap(
         await api.GET('/runs/{run_id}/symbols/{ticker}/indicators', {
-          params: { ...path(run, ticker), query: { tf, set: 'vwap,ema,rsi,volume' } },
+          params: { ...path(run, ticker), query: { tf, set: 'vwap,ema,rsi,volume,rv_pace' } },
         }),
       ),
   });
@@ -116,13 +116,25 @@ export function useSymbolPlans(ticker: string) {
   });
 }
 
-/** Recent fills of the run (the endpoint has no symbol filter; callers filter by symbol id). */
-export function useFills() {
+/** Fills of one symbol (`?symbol=`), newest first, one page of 500. */
+export function useFills(ticker: string) {
   const run = useRunId();
+  const query = { symbol: ticker, limit: 500 };
   return useQuery({
-    queryKey: runScope(run, 'fills'),
-    queryFn: async () =>
-      unwrap(await api.GET('/runs/{run_id}/fills', { params: { path: { run_id: run }, query: { limit: 500 } } })),
+    queryKey: runScope(run, 'fills', query),
+    enabled: !!ticker,
+    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/fills', { params: { path: { run_id: run }, query } })),
+  });
+}
+
+/** Closed trades of one symbol (`?symbol=`), newest first, one page of 500. */
+export function useSymbolTrades(ticker: string) {
+  const run = useRunId();
+  const query = { symbol: ticker, limit: 500 };
+  return useQuery({
+    queryKey: runScope(run, 'trades', query),
+    enabled: !!ticker,
+    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/trades', { params: { path: { run_id: run }, query } })),
   });
 }
 

@@ -92,12 +92,14 @@ describe('new paper run form', () => {
 
 describe('backtests', () => {
   it('validates the form and warns on held-out seeds', () => {
-    expect(validateBacktest({ from: '1', count: '20', sessions: '20', label: '' })).toMatchObject({
+    expect(validateBacktest({ from: '1', count: '20', sessions: '20', label: '', preset: '' })).toMatchObject({
       warning: null,
       body: { seeds: { from: 1, count: 20 }, sessions: 20 },
     });
-    expect(validateBacktest({ from: '995', count: '10', sessions: '5', label: '' }).warning).toMatch(/held out/);
-    expect(validateBacktest({ from: 'a', count: '0', sessions: '', label: '' }).body).toBeNull();
+    expect(validateBacktest({ from: '995', count: '10', sessions: '5', label: '', preset: '' }).warning).toMatch(
+      /held out/,
+    );
+    expect(validateBacktest({ from: 'a', count: '0', sessions: '', label: '', preset: '' }).body).toBeNull();
   });
 });
 

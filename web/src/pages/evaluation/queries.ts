@@ -50,14 +50,14 @@ export function useEquity(run: RunId) {
   });
 }
 
-/** Equity at each session close (`every=session`), for the daily results. */
+/** The daily equity series (`every=day`: one point per session close), for the daily results. */
 export function useSessionEquity(run: RunId) {
   return useQuery({
-    queryKey: runScope(run, 'portfolio-history', { every: 'session' }),
+    queryKey: runScope(run, 'portfolio-history', { every: 'day' }),
     queryFn: async () =>
       unwrap(
         await api.GET('/runs/{run_id}/portfolio/history', {
-          params: { path: { run_id: run }, query: { every: 'session' } },
+          params: { path: { run_id: run }, query: { every: 'day' } },
         }),
       ),
   });

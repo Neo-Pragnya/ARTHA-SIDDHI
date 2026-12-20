@@ -9,7 +9,6 @@ import { ApiError, useRunId } from '../../lib/api.ts';
 import { change, multiple, num, pct, price } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
 import { useChannels, useLive } from '../../lib/live.ts';
-import { useTrades } from '../../lib/queries.ts';
 import { formatTime, parseTs, tradingDayOf } from '../../lib/time.ts';
 import type { FeatureSet, SymbolLive, Ts } from '../../lib/types.ts';
 import { Badge, ErrorBox, PageHeader, Skeleton, Tabs, useTab } from '../../ui/kit.tsx';
@@ -28,6 +27,7 @@ import {
   useInferenceHistory,
   useSymbolDetail,
   useSymbolPlans,
+  useSymbolTrades,
 } from './queries.ts';
 import { SymbolChart } from './SymbolChart.tsx';
 import { TruthTab } from './TruthTab.tsx';
@@ -49,7 +49,7 @@ function SymbolScreen() {
   const features = useFeatures(ticker);
   const inference = useInference(ticker);
   const plans = useSymbolPlans(ticker);
-  const trades = useTrades();
+  const trades = useSymbolTrades(ticker);
   const catalysts = useCatalysts(ticker);
   const bars = useBars(ticker, tf);
   const bars1m = useBars(ticker, '1m');
@@ -74,9 +74,11 @@ function SymbolScreen() {
   const axis = span ? chartBars.map((b) => b.ts) : undefined;
   const top = topIntradayKind(history.data ?? []);
   const topStatus = history.data?.[history.data.length - 1]?.intraday.find((h) => h.kind === top)?.prob;
-  const sigma = inference.data?.vol.sigma_day ?? null;
-  const pace = useMemo(() => (today ? rvPacePoints(bars1m.data ?? [], sigma, today) : []), [bars1m.data, sigma, today]);
-  const todaySpan: [Ts, Ts] | null = pace.length > 1 ? [pace[0]!.ts, pace[pace.length - 1]!.ts] : null;
+  const pace = useMemo(() => rvPacePoints(ind.data), [ind.data]);
+  const paceKnown = pace.some((p) => p.value !== null);
+  const todayBars = today ? (bars1m.data ?? []).filter((b) => tradingDayOf(parseTs(b.ts) ?? 0) === today) : [];
+  const todaySpan: [Ts, Ts] | null =
+    todayBars.length > 1 ? [todayBars[0]!.ts, todayBars[todayBars.length - 1]!.ts] : null;
 
   const d = detail.data;
   const notFound = detail.error instanceof ApiError && detail.error.status === 404;
@@ -159,13 +161,21 @@ function SymbolScreen() {
             />
             <Pane
               title="Realised-variance pace"
-              points={pace}
+              points={paceKnown ? pace : []}
               refs={[1]}
               span={span ?? todaySpan}
               axis={axis}
               fmt={(x) => multiple(x, 2)}
-              note={`Console estimate, flat profile · engine ${multiple(fs?.intraday.rv_pace, 2)}`}
-              empty="Needs σ day and today's bars"
+              note={paceKnown ? `Engine series · now ${multiple(fs?.intraday.rv_pace, 2)}` : undefined}
+              empty={
+                tf === '1d'
+                  ? 'Not defined for daily bars'
+                  : readOnly
+                    ? 'The engine keeps no pace series for stored runs'
+                    : ind.error
+                      ? 'Indicators failed to load'
+                      : 'No pace yet (needs regular-session minutes)'
+              }
             />
           </div>
         </section>

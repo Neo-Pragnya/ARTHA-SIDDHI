@@ -9,12 +9,14 @@ import { sessionBars } from '../../lib/adapt/evaluation.ts';
 import { ApiError, useRunId } from '../../lib/api.ts';
 import { int, moneySigned } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
+import { isExercise, resultNotice } from '../../lib/notice.ts';
 import { useTrades } from '../../lib/queries.ts';
 import { formatDateTime, formatDay } from '../../lib/time.ts';
 import { EquityChart } from '../../ui/charts/EquityChart.tsx';
 import { SignedBars } from '../../ui/charts/stats.tsx';
 import { Card, Empty, ErrorBox, PageHeader, Skeleton } from '../../ui/kit.tsx';
-import { useSymbols } from '../../ui/shell/queries.ts';
+import { ResultNotice } from '../../ui/ResultNotice.tsx';
+import { useMeta } from '../../ui/shell/queries.ts';
 import { NoActiveRun } from '../../ui/shell/RunGate.tsx';
 import { withRun } from '../../ui/shell/screens.ts';
 import { Attribution } from './Attribution.tsx';
@@ -105,7 +107,7 @@ export default function EvaluationPage() {
   const groups = useGroups(run, by);
   const calibration = useCalibration(run);
   const trades = useTrades(run);
-  const symbols = useSymbols();
+  const meta = useMeta();
 
   if (summary.error instanceof ApiError && summary.error.status === 404 && run === CURRENT) {
     return (
@@ -120,6 +122,11 @@ export default function EvaluationPage() {
 
   const s = summary.data;
   const label = info.data?.config.label;
+  // The server's notice for the active run; for a stored run the same words built from its configuration.
+  const notice =
+    run === CURRENT && meta.data && meta.data.active_run?.run_id === info.data?.config.id
+      ? meta.data.notice
+      : resultNotice(isExercise(info.data?.config));
   const subtitle = (
     <>
       {label ? `${label} · ` : ''}
@@ -141,6 +148,7 @@ export default function EvaluationPage() {
         }
       />
       <div className="flex min-w-0 flex-col gap-3 px-4">
+        {info.data && <ResultNotice notice={notice} />}
         {summary.error ? (
           <ErrorBox error={summary.error} title="Could not load the results." onRetry={() => void summary.refetch()} />
         ) : (
@@ -168,7 +176,7 @@ export default function EvaluationPage() {
           {calibration.error ? (
             <ErrorBox error={calibration.error} onRetry={() => void calibration.refetch()} />
           ) : calibration.data ? (
-            <CalibrationPanel report={calibration.data} />
+            <CalibrationPanel report={calibration.data} burnIn={info.data ? info.data.burn_in : undefined} />
           ) : (
             <Skeleton rows={8} />
           )}
@@ -205,7 +213,6 @@ export default function EvaluationPage() {
         <Card title={`Closed trades${trades.data ? ` · n=${int(trades.data.length)}` : ''}`}>
           <TradesTable
             trades={trades.data}
-            symbols={symbols.data}
             loading={trades.isLoading}
             error={trades.error}
             onRetry={() => void trades.refetch()}

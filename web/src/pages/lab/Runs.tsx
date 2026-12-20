@@ -7,14 +7,15 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { errorText } from '../../lib/api.ts';
 import { int } from '../../lib/format.ts';
+import { isExercise } from '../../lib/notice.ts';
 import { formatDateTime } from '../../lib/time.ts';
-import type { EvalSummary, RunInfo } from '../../lib/types.ts';
+import type { RunListItem } from '../../lib/types.ts';
 import { FilterBar } from '../../ui/filters.tsx';
-import { Button, Dialog, Empty, StateBadge, useTab } from '../../ui/kit.tsx';
+import { Badge, Button, Dialog, Empty, StateBadge, useTab } from '../../ui/kit.tsx';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { headline, parseCompare, toggleCompare } from './model.ts';
 import { NewRunForm } from './NewRunForm.tsx';
-import { useDeleteRun, useRunInfoOf, useRunSummaries, useRuns } from './queries.ts';
+import { useDeleteRun, useRunInfoOf, useRuns } from './queries.ts';
 
 const MODES = [
   { id: 'all', label: 'All' },
@@ -45,10 +46,6 @@ export function RunsTab() {
     for (const r of all) out[r.config.mode] = (out[r.config.mode] ?? 0) + 1;
     return out;
   }, [runs.data]);
-  const summaries = useRunSummaries(rows.slice(0, 60).map((r) => r.config.id));
-  const byId = new Map<string, EvalSummary | undefined>(
-    rows.slice(0, 60).map((r, i) => [r.config.id, summaries[i]?.data]),
-  );
 
   const setParam = (k: string, v: string | null) => {
     const next = new URLSearchParams(sp);
@@ -60,7 +57,7 @@ export function RunsTab() {
   const selected = rows.find((r) => r.config.id === sel) ?? null;
   const canDelete = !!selected && selected.config.id !== activeId && selected.status !== 'running';
 
-  const columns: Column<RunInfo>[] = [
+  const columns: Column<RunListItem>[] = [
     {
       id: 'cmp',
       header: 'Compare',
@@ -101,8 +98,22 @@ export function RunsTab() {
       id: 'label',
       header: 'Label',
       sortValue: (r) => r.config.label ?? '',
-      cell: (r) =>
-        r.config.label ? <span title={r.config.label}>{r.config.label}</span> : <span className="text-muted">—</span>,
+      cell: (r) => (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          {isExercise(r.config) && (
+            <Badge tone="danger" title="Exercise run: edge floor below zero; results say nothing about a strategy">
+              EXERCISE
+            </Badge>
+          )}
+          {r.config.label ? (
+            <span className="truncate" title={r.config.label}>
+              {r.config.label}
+            </span>
+          ) : (
+            <span className="text-muted">—</span>
+          )}
+        </span>
+      ),
     },
     {
       id: 'status',
@@ -141,8 +152,8 @@ export function RunsTab() {
       id: 'result',
       header: 'Net · trades',
       numeric: true,
-      sortValue: (r) => byId.get(r.config.id)?.net_return,
-      cell: (r) => <span className="tabular">{headline(byId.get(r.config.id))}</span>,
+      sortValue: (r) => r.net_pnl ?? undefined,
+      cell: (r) => <span className="tabular">{headline(r)}</span>,
       className: 'w-40',
     },
   ];

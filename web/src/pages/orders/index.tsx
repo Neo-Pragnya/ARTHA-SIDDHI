@@ -10,7 +10,7 @@ import { useChannels } from '../../lib/live.ts';
 import { parseId } from '../../lib/plan.ts';
 import { useSymbolIndex } from '../../lib/queries.ts';
 import { formatTime } from '../../lib/time.ts';
-import type { Order, SymbolInfo } from '../../lib/types.ts';
+import type { OrderItem, SymbolInfo } from '../../lib/types.ts';
 import { FilterBar } from '../../ui/filters.tsx';
 import { InspectorPane, InspectorToggle, useInspectorDrawer } from '../../ui/inspector.tsx';
 import { Empty, Missing, PageHeader, StateBadge } from '../../ui/kit.tsx';
@@ -32,7 +32,7 @@ import { OrderPanel } from './OrderPanel.tsx';
 import { useCancelOrder, useOrder, useOrders } from './queries.ts';
 
 interface Row {
-  o: Order;
+  o: OrderItem;
   ticker: string;
   tick: number | undefined;
   relation: string;
@@ -152,13 +152,13 @@ const columns: Column<Row>[] = [
   },
 ];
 
-function useRows(orders: readonly Order[] | undefined, symbols: Map<number, SymbolInfo>) {
+function useRows(orders: readonly OrderItem[] | undefined, symbols: Map<number, SymbolInfo>) {
   return useMemo(
     () =>
       orders?.map(
         (o): Row => ({
           o,
-          ticker: symbols.get(o.intent.symbol)?.ticker ?? `#${o.intent.symbol}`,
+          ticker: o.ticker,
           tick: symbols.get(o.intent.symbol)?.tick,
           relation: relationText(o, orders),
         }),

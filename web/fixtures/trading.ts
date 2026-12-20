@@ -5,24 +5,28 @@
  */
 import { toTs } from '../src/lib/time.ts';
 import type {
+  AbstainCode,
   Abstention,
   AllocationDecision,
   BucketId,
   BucketState,
   CashState,
-  Fill,
+  FillItem,
   KillState,
   LedgerEntry,
   LedgerKind,
-  Order,
+  OrderItem,
   OrderKind,
   OrderRole,
+  PlanItem,
+  PlanResolution,
   PlanStatus,
   PortfolioSnapshot,
-  Position,
+  PositionItem,
   RiskDecision,
+  SettlementDue,
   Trade,
-  TradePlan,
+  TradeItem,
 } from '../src/lib/types.ts';
 import { BUCKETS, evidence, PLAYBOOKS, POLICY_DEFAULTS, prob, riskChecks } from './builders.ts';
 import { type Market, nextWeekday } from './market.ts';
@@ -45,15 +49,17 @@ export const noChanges = (): Changes => ({
 });
 
 export class Account {
-  plans: TradePlan[] = [];
+  plans: PlanItem[] = [];
   allocations = new Map<number, AllocationDecision>();
   decisions: RiskDecision[] = [];
-  orders: Order[] = [];
-  fills: Fill[] = [];
-  trades: Trade[] = [];
+  orders: OrderItem[] = [];
+  fills: FillItem[] = [];
+  trades: TradeItem[] = [];
   ledger: LedgerEntry[] = [];
   abstentions: Abstention[] = [];
-  positions = new Map<number, Position>();
+  /** Shadow resolutions by plan id (the fixture resolves shadow plans 30 minutes after they are made). */
+  resolutions = new Map<number, PlanResolution>();
+  positions = new Map<number, PositionItem>();
   cash: CashState = { settled: 0, unsettled: 0, reserved: 0 };
   kill: KillState = { type: 'armed' };
   equityAtOpen = 100_000;
@@ -63,7 +69,8 @@ export class Account {
   private planBorn = new Map<number, number>();
   /** Notional bought per bucket this session: never decreases until the next session (docs/09 §3). */
   private usedDay = new Map<BucketId, number>();
-  private ids = { plan: 0, decision: 0, intent: 0, order: 0, fill: 0, trade: 0, oco: 0 };
+  // Shadow plans number from 901 so the real plans keep the ids the scenarios refer to (the engine uses one sequence).
+  private ids = { plan: 0, shadow: 900, decision: 0, intent: 0, order: 0, fill: 0, trade: 0, oco: 0 };
 
   constructor(
     private readonly m: Market,
@@ -101,11 +108,16 @@ export class Account {
     });
   }
 
+  /** The ticker of a symbol id (every item the API lists carries it). */
+  ticker(symbol: number): string {
+    return this.m.bySymbolId(symbol)?.spec.info.ticker ?? `#${symbol}`;
+  }
+
   private last(symbol: number): number {
     return this.m.bySymbolId(symbol)?.last ?? 0;
   }
 
-  private setStatus(p: TradePlan, s: PlanStatus): void {
+  private setStatus(p: PlanItem, s: PlanStatus): void {
     p.status = s;
     this.changes.plans.add(p.id);
   }
@@ -127,12 +139,16 @@ export class Account {
     picks.forEach((c, i) => {
       const strategy = { id: playbooks[(c.symbol + i) % playbooks.length]!, version: 1 };
       if (i === 2 || active.length + i >= 6) {
+        const code = c.symbol % 2 ? 'no_setup' : 'negative_edge';
+        // Like the engine, a well-formed setup that failed the edge rule is kept as a shadow plan, linked here.
+        const plan = code === 'negative_edge' ? this.propose(c.symbol, bucket, strategy, 'negative_edge') : null;
         this.abstentions.push({
           symbol: c.symbol,
           as_of: toTs(this.m.now),
           strategy,
-          code: c.symbol % 2 ? 'no_setup' : 'negative_edge',
+          code,
           detail: [evidence('outcome.exp_r_net_lo', -0.04, 0.2, 1)],
+          plan,
         });
         return;
       }
@@ -140,11 +156,16 @@ export class Account {
     });
   }
 
-  private propose(symbol: number, bucket: BucketId, strategy: { id: string; version: number }): void {
+  private propose(
+    symbol: number,
+    bucket: BucketId,
+    strategy: { id: string; version: number },
+    shadowReason: AbstainCode | null = null,
+  ): number | null {
     const s = this.m.bySymbolId(symbol);
     const f = this.m.features(symbol);
-    if (!s || !f) return;
-    const id = ++this.ids.plan;
+    if (!s || !f) return null;
+    const id = shadowReason ? ++this.ids.shadow : ++this.ids.plan;
     const ref = s.last;
     const tick = s.spec.info.tick;
     const atr = f.intraday.atr_5m ?? ref * 0.004;
@@ -154,9 +175,13 @@ export class Account {
     const target = cents(entryPx + 2 * r);
     const status = (['uncalibrated', 'shrunk', 'calibrated'] as const)[id % 3]!;
     const pT = 0.38 + (id % 5) * 0.04;
-    const plan: TradePlan = {
+    const plan: PlanItem = {
       id,
       symbol,
+      ticker: s.spec.info.ticker,
+      qty: null,
+      binding: null,
+      shadow_reason: shadowReason,
       created: toTs(this.m.now),
       strategy,
       bucket,
@@ -186,6 +211,7 @@ export class Account {
         exp_r_gross: pT * 2 - (1 - pT - 0.15),
         exp_r_net: pT * 2 - (1 - pT - 0.15) - 0.05,
         exp_r_net_lo: pT * 2 - (1 - pT - 0.15) - 0.15,
+        r2_net_lo: 2 - 0.15,
         r_quantiles: [-1, -1, 0.2, 2, 2],
         mae_r_q50: 0.45,
         mae_r_q95: 1,
@@ -206,11 +232,30 @@ export class Account {
         evidence('daytype.p_trend_up', pT, pT, 0.4),
         evidence('intraday.adx_5m', null, null, 0.1, 'not computed in fixtures'),
       ],
-      status: 'proposed',
+      status: shadowReason ? 'shadow' : 'proposed',
     };
     this.plans.push(plan);
     this.planBorn.set(id, this.m.now);
     this.changes.plans.add(id);
+    return id;
+  }
+
+  /** Resolves a shadow plan 30 minutes after it was made: target, stop, timeout or not entered, by its id. */
+  private resolveShadow(p: PlanItem, age: number): void {
+    if (p.status !== 'shadow' || this.resolutions.has(p.id) || age < 30) return;
+    const outcome = (['target', 'stop', 'timeout', 'not_entered'] as const)[p.id % 4]!;
+    const r = outcome === 'target' ? 2 : outcome === 'stop' ? -1 : outcome === 'timeout' ? 0.31 : 0;
+    const born = this.planBorn.get(p.id) ?? this.m.now;
+    this.resolutions.set(p.id, {
+      plan: p.id,
+      resolved: toTs(this.m.now),
+      outcome,
+      r,
+      mae_r: outcome === 'stop' ? 1 : 0.35,
+      mfe_r: outcome === 'target' ? 2.1 : 0.6,
+      entered: outcome === 'not_entered' ? null : toTs(born + 2 * 60_000),
+    });
+    this.changes.plans.add(p.id);
   }
 
   // ─────────────────────────── minute processing ───────────────────────────
@@ -220,7 +265,8 @@ export class Account {
     const minute = this.m.minuteOfSession;
     for (const p of this.plans) {
       const age = Math.round((this.m.now - (this.planBorn.get(p.id) ?? this.m.now)) / 60_000);
-      if (p.status === 'proposed' && age >= 1) this.size(p);
+      if (p.status === 'shadow') this.resolveShadow(p, age);
+      else if (p.status === 'proposed' && age >= 1) this.size(p);
       else if (p.status === 'approved') this.work(p);
       else if (p.status === 'working') this.maybeFill(p, age);
       else if (p.status === 'open') this.manage(p, age);
@@ -241,7 +287,7 @@ export class Account {
     if (eq > this.peak) this.peak = eq;
   }
 
-  private size(p: TradePlan): void {
+  private size(p: PlanItem): void {
     const eq = this.equity();
     const s = this.m.bySymbolId(p.symbol)!;
     const entry = p.entry.type === 'limit' ? p.entry.px : p.entry.type === 'stop_limit' ? p.entry.trigger : s.last;
@@ -280,6 +326,8 @@ export class Account {
       kelly_scale: 0.25,
     };
     this.allocations.set(p.id, alloc);
+    p.qty = alloc.qty;
+    p.binding = alloc.binding;
     this.setStatus(p, 'sized');
     const envelope = cents((this.equityAtOpen * bucket.weight_num) / bucket.weight_den);
     const overEnvelope = cents(this.bucketUsed(p.bucket) + qty * entry) > envelope;
@@ -323,8 +371,9 @@ export class Account {
           bucket_envelope: envelope,
           invalid_stop: 3 * s.spec.info.tick,
         },
-      ),
+      ).map((c) => (c.code === 'zero_quantity' && qty === 0 ? { ...c, binding } : c)),
       policy_version: 1,
+      client_ref: null,
     };
     this.decisions.push(decision);
     this.changes.decisions.add(decision.id);
@@ -332,7 +381,7 @@ export class Account {
   }
 
   private newOrder(
-    p: TradePlan | null,
+    p: PlanItem | null,
     symbol: number,
     side: 'buy' | 'sell',
     qty: number,
@@ -340,11 +389,13 @@ export class Account {
     role: OrderRole,
     parent: number | null,
     oco: number | null,
-  ): Order {
+    clientRef: string | null = null,
+  ): OrderItem {
     const id = ++this.ids.order;
     const intent = ++this.ids.intent;
-    const o: Order = {
+    const o: OrderItem = {
       id,
+      ticker: this.ticker(symbol),
       intent: {
         id: intent,
         key: `${this.runId}:${p ? p.id : 'm'}:${role}:1`,
@@ -360,6 +411,7 @@ export class Account {
         oco,
         env: 'paper',
         created: toTs(this.m.now),
+        client_ref: clientRef,
       },
       status: 'new',
       filled_qty: 0,
@@ -373,18 +425,18 @@ export class Account {
     return o;
   }
 
-  private setOrder(o: Order, status: Order['status'], reason: string | null = null): void {
+  private setOrder(o: OrderItem, status: OrderItem['status'], reason: string | null = null): void {
     o.status = status;
     o.updated = toTs(this.m.now);
     o.reason = reason;
     this.changes.orders.add(o.id);
   }
 
-  private planOrders(p: TradePlan) {
+  private planOrders(p: PlanItem) {
     return this.orders.filter((o) => o.intent.plan === p.id);
   }
 
-  private work(p: TradePlan): void {
+  private work(p: PlanItem): void {
     const a = this.allocations.get(p.id)!;
     const kind: OrderKind =
       p.entry.type === 'stop_limit'
@@ -397,7 +449,7 @@ export class Account {
     this.setStatus(p, 'working');
   }
 
-  private expire(p: TradePlan): void {
+  private expire(p: PlanItem): void {
     const entry = this.planOrders(p).find((o) => o.intent.role === 'entry');
     if (entry && entry.status === 'new') {
       this.setOrder(entry, 'expired', 'entry not filled before expiry');
@@ -406,7 +458,7 @@ export class Account {
     this.setStatus(p, 'expired');
   }
 
-  private maybeFill(p: TradePlan, age: number): void {
+  private maybeFill(p: PlanItem, age: number): void {
     if (p.id % 7 === 6) {
       if (age >= 12) this.expire(p);
       return;
@@ -423,6 +475,7 @@ export class Account {
     this.usedDay.set(p.bucket, cents((this.usedDay.get(p.bucket) ?? 0) + px * entry.intent.qty));
     this.positions.set(p.symbol, {
       symbol: p.symbol,
+      ticker: p.ticker,
       qty: entry.intent.qty,
       avg_px: px,
       cost: cents(px * entry.intent.qty),
@@ -460,14 +513,15 @@ export class Account {
     this.setStatus(p, 'open');
   }
 
-  private fill(o: Order, px: number, refPx: number): Fill {
+  private fill(o: OrderItem, px: number, refPx: number): FillItem {
     const qty = o.intent.qty;
     const notional = px * qty;
     const fees = o.intent.side === 'sell' ? cents(notional * 27.8e-6 + Math.min(8.3, qty * 0.000166)) : 0;
-    const f: Fill = {
+    const f: FillItem = {
       id: ++this.ids.fill,
       order: o.id,
       symbol: o.intent.symbol,
+      ticker: o.ticker,
       side: o.intent.side,
       qty,
       px,
@@ -484,14 +538,14 @@ export class Account {
     return f;
   }
 
-  private manage(p: TradePlan, age: number): void {
+  private manage(p: PlanItem, age: number): void {
     const last = this.last(p.symbol);
     if (last <= p.stop_px) this.exit(p, 'stop', p.stop_px);
     else if (last >= p.targets[0]!.px) this.exit(p, 'target', p.targets[0]!.px);
     else if (age >= 45 + (p.id % 4) * 10) this.exit(p, 'time_stop', last);
   }
 
-  exit(p: TradePlan, reason: Trade['exit_reason'], refPx: number): void {
+  exit(p: PlanItem, reason: Trade['exit_reason'], refPx: number): void {
     const pos = this.positions.get(p.symbol);
     if (!pos) return;
     const s = this.m.bySymbolId(p.symbol)!;
@@ -514,10 +568,11 @@ export class Account {
     const net = cents(gross - f.fees);
     const risk = pos.qty * (p.r_per_share + p.est_cost_per_share);
     const entryFill = this.fills.find((x) => x.order === this.planOrders(p).find((o) => o.intent.role === 'entry')?.id);
-    const trade: Trade = {
+    const trade: TradeItem = {
       id: ++this.ids.trade,
       plan: p.id,
       symbol: p.symbol,
+      ticker: this.ticker(p.symbol),
       strategy: p.strategy,
       bucket: p.bucket,
       thesis: p.thesis,
@@ -612,7 +667,22 @@ export class Account {
       open_risk: this.openRisk(),
       buckets,
       kill: this.kill,
+      pending_settlements: this.pendingSettlements(),
     };
+  }
+
+  /** Sale proceeds not yet settled, summed by settlement day, ascending (from the ledger since the last settle). */
+  pendingSettlements(): SettlementDue[] {
+    let from = 0;
+    this.ledger.forEach((e, i) => {
+      if (e.kind === 'settle') from = i + 1;
+    });
+    const by = new Map<string, number>();
+    for (const e of this.ledger.slice(from))
+      if (e.kind === 'sell' && e.settles_on) by.set(e.settles_on, cents((by.get(e.settles_on) ?? 0) + e.d_unsettled));
+    return [...by.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([settle_day, amount]) => ({ settle_day, amount }));
   }
 
   setKill(engage: boolean, reason: string): void {

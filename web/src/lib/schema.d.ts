@@ -506,7 +506,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The current market regime. */
+        /**
+         * The current market regime.
+         * @description The state probabilities are a filtered model posterior, not calibrated frequencies: they carry no
+         *     calibration status (docs/04 §5).
+         */
         get: operations["regime"];
         put?: never;
         post?: never;
@@ -796,7 +800,7 @@ export interface components {
          * @description Why a strategy (or inference) did not propose.
          * @enum {string}
          */
-        AbstainCode: "not_warm" | "stale_data" | "low_confidence" | "halted" | "no_setup" | "negative_edge" | "outside_bucket" | "regime_blocked" | "costs_exceed_edge";
+        AbstainCode: "not_warm" | "stale_data" | "low_confidence" | "halted" | "no_setup" | "negative_edge" | "outside_bucket" | "regime_blocked" | "costs_exceed_edge" | "burn_in";
         /** @description Count of abstentions with one code. */
         AbstainCount: {
             /** @description Code. */
@@ -815,6 +819,7 @@ export interface components {
             code: components["schemas"]["AbstainCode"];
             /** @description Details. */
             detail: components["schemas"]["Evidence"][];
+            plan?: components["schemas"]["PlanId"] | null;
             /** @description Strategy. */
             strategy: components["schemas"]["StrategyRef"];
             /** @description Symbol. */
@@ -945,7 +950,7 @@ export interface components {
             report_id: string;
             /**
              * Format: int32
-             * @description Seeds in the backtest.
+             * @description Seeds in the backtest (same as `seeds_total`, kept for older readers).
              */
             seeds: number;
             /**
@@ -953,6 +958,11 @@ export interface components {
              * @description Seeds finished so far.
              */
             seeds_done: number;
+            /**
+             * Format: int32
+             * @description Seeds in the backtest.
+             */
+            seeds_total: number;
             /** @description "queued" | "running" | "completed" | "failed". */
             status: string;
         };
@@ -967,6 +977,8 @@ export interface components {
              * @description Deflated Sharpe ratio.
              */
             dsr?: number | null;
+            /** @description Session-close equity ÷ starting cash across seeds, one point per reported session. */
+            equity_band?: components["schemas"]["EquityBandPoint"][];
             /** @description Expectancy across seeds. */
             expectancy_r: components["schemas"]["Spread"];
             /** @description Grouped statistics. */
@@ -1112,6 +1124,31 @@ export interface components {
              */
             weight_num: number;
         };
+        /** @description What the burn-in sessions before the first reported session produced (docs/11 §8). */
+        BurnInSummary: {
+            /** @description Entered cases by strategy, sorted by strategy. */
+            by_strategy: components["schemas"]["StrategyCases"][];
+            /**
+             * Format: int32
+             * @description Of those, plans whose entry condition was met.
+             */
+            entered: number;
+            /**
+             * Format: int32
+             * @description Shadow plans made (all with `shadow_reason = burn_in`).
+             */
+            plans: number;
+            /**
+             * Format: int32
+             * @description Of those, plans resolved (entered or not).
+             */
+            resolved: number;
+            /**
+             * Format: int32
+             * @description Burn-in sessions stepped.
+             */
+            sessions: number;
+        };
         /** @description Calendar bounds of the built-in trading calendar. */
         CalendarBounds: {
             /** @description First day of the table. */
@@ -1150,6 +1187,16 @@ export interface components {
              * @description Expected calibration error.
              */
             ece: number;
+            /**
+             * Format: int32
+             * @description Cases from shadow plans made during burn-in sessions.
+             */
+            from_burn_in?: number;
+            /**
+             * Format: int32
+             * @description Cases from shadow plans of the reported sessions; with `from_burn_in`, the rest are real plans.
+             */
+            from_shadow?: number;
             /**
              * Format: double
              * @description Log loss.
@@ -1274,10 +1321,16 @@ export interface components {
         };
         /** @description `GET /config/defaults`: the configuration a new run starts from. */
         ConfigDefaults: {
+            /**
+             * Format: int32
+             * @description Burn-in sessions of a run that names none (docs/11 §8).
+             */
+            burn_in_sessions: number;
             /** @description Synthetic market. */
             market: components["schemas"]["MarketConfig"];
             /** @description Policy. */
             policy: components["schemas"]["Policy"];
+            preset?: components["schemas"]["Preset"] | null;
             /** @description Screener. */
             screener: components["schemas"]["ScreenerConfig"];
             /** @description Inference. */
@@ -1294,12 +1347,18 @@ export interface components {
         };
         /** @description `POST /backtests`. Overrides are merged over the server's defaults, as in `POST /runs`. */
         CreateBacktestBody: {
+            /**
+             * Format: int32
+             * @description Burn-in sessions per seed (default 5; 0 = none).
+             */
+            burn_in_sessions?: number | null;
             /** @description Label (reports with the same label form a family for the deflated Sharpe). */
             label?: string | null;
             /** @description Market overrides. */
             market?: Record<string, never> | null;
             /** @description Policy overrides. */
             policy?: Record<string, never> | null;
+            preset?: components["schemas"]["Preset"] | null;
             /** @description Screener overrides. */
             screener?: Record<string, never> | null;
             /** @description Seeds. */
@@ -1318,6 +1377,11 @@ export interface components {
         };
         /** @description `POST /runs`. Omitted sections take the server's defaults; a given section is merged over them. */
         CreateRunBody: {
+            /**
+             * Format: int32
+             * @description Burn-in sessions stepped before `start_day` to fit the calibration maps (default 5; 0 = none).
+             */
+            burn_in_sessions?: number | null;
             /** @description Optional label. */
             label?: string | null;
             /** @description Market overrides (partial `MarketConfig`). */
@@ -1326,6 +1390,7 @@ export interface components {
             mode: components["schemas"]["RunMode"];
             /** @description Policy overrides (partial `Policy`). */
             policy?: Record<string, never> | null;
+            preset?: components["schemas"]["Preset"] | null;
             /** @description Screener overrides (partial `ScreenerConfig`). */
             screener?: Record<string, never> | null;
             /**
@@ -1607,6 +1672,8 @@ export interface components {
                  * @description Deflated Sharpe ratio.
                  */
                 dsr?: number | null;
+                /** @description Session-close equity ÷ starting cash across seeds, one point per reported session. */
+                equity_band?: components["schemas"]["EquityBandPoint"][];
                 /** @description Expectancy across seeds. */
                 expectancy_r: components["schemas"]["Spread"];
                 /** @description Grouped statistics. */
@@ -1686,6 +1753,16 @@ export interface components {
                  */
                 ece: number;
                 /**
+                 * Format: int32
+                 * @description Cases from shadow plans made during burn-in sessions.
+                 */
+                from_burn_in?: number;
+                /**
+                 * Format: int32
+                 * @description Cases from shadow plans of the reported sessions; with `from_burn_in`, the rest are real plans.
+                 */
+                from_shadow?: number;
+                /**
                  * Format: double
                  * @description Log loss.
                  */
@@ -1758,10 +1835,16 @@ export interface components {
         Envelope_ConfigDefaults: {
             /** @description `GET /config/defaults`: the configuration a new run starts from. */
             data: {
+                /**
+                 * Format: int32
+                 * @description Burn-in sessions of a run that names none (docs/11 §8).
+                 */
+                burn_in_sessions: number;
                 /** @description Synthetic market. */
                 market: components["schemas"]["MarketConfig"];
                 /** @description Policy. */
                 policy: components["schemas"]["Policy"];
+                preset?: components["schemas"]["Preset"] | null;
                 /** @description Screener. */
                 screener: components["schemas"]["ScreenerConfig"];
                 /** @description Inference. */
@@ -1915,7 +1998,13 @@ export interface components {
         Envelope_IndicatorSeriesBody: {
             /** @description `GET /runs/{id}/symbols/{ticker}/indicators`: series aligned to the bars. */
             data: {
-                /** @description Series by name (`vwap`, `ema9`, `ema20`, `bb_mid`, `bb_upper`, `bb_lower`, `atr`, `rsi`, `volume`). */
+                /**
+                 * @description Series by key, one value per bar (`null` while warming up or where undefined). `set=` value →
+                 *     keys: `vwap` → `vwap` (intraday timeframes only); `ema` → `ema9`, `ema20`; `bands` → `bb_mid`,
+                 *     `bb_upper`, `bb_lower`; `atr` → `atr`; `rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`
+                 *     (intraday timeframes, active run only: realised variance of today's one-minute log returns so far
+                 *     over the forecast variance for the same part of the session, at the bar's last minute).
+                 */
                 series: {
                     [key: string]: (number | null)[];
                 };
@@ -1952,6 +2041,22 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
+        Envelope_ManualOrderAck: {
+            /** @description `202` response of `POST /runs/{id}/orders`: the command acknowledgement and the order's reference. */
+            data: {
+                /** @description Always true. */
+                accepted: boolean;
+                applies_after?: components["schemas"]["Ts"] | null;
+                /**
+                 * @description Server-generated reference (`mo-<n>`, unique within the run); the `RiskDecision` and the orders
+                 *     the command produces carry it (`client_ref`, `intent.client_ref`).
+                 */
+                client_ref: string;
+            };
+            /** @description Run, clock and paging information. */
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The envelope of every successful response. */
         Envelope_MarketRegime: {
             /** @description Filtered market regime probabilities. */
             data: {
@@ -1979,6 +2084,8 @@ export interface components {
                 active_run?: components["schemas"]["ActiveRunSummary"] | null;
                 /** @description Calendar bounds. */
                 calendar: components["schemas"]["CalendarBounds"];
+                /** @description True when the active run (or, without one, the server's default preset) is an exercise run. */
+                exercise: boolean;
                 /**
                  * Format: int32
                  * @description `FEATURE_SCHEMA`.
@@ -1989,7 +2096,7 @@ export interface components {
                  * @description `MARKET_MODEL_VERSION` of the synthetic market.
                  */
                 market_model_version: number;
-                /** @description The sentence every synthetic-market result carries. */
+                /** @description The sentence every synthetic-market result carries (two sentences for an exercise run). */
                 notice: string;
                 /**
                  * Format: int32
@@ -2065,9 +2172,9 @@ export interface components {
             /** @description `GET /runs/{id}/orders/{order_id}`. */
             data: {
                 /** @description Its fills. */
-                fills: components["schemas"]["Fill"][];
+                fills: components["schemas"]["FillItem"][];
                 /** @description The order. */
-                order: components["schemas"]["Order"];
+                order: components["schemas"]["OrderItem"];
             };
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
@@ -2079,13 +2186,13 @@ export interface components {
                 allocation?: components["schemas"]["AllocationDecision"] | null;
                 decision?: components["schemas"]["RiskDecision"] | null;
                 /** @description Fills of those orders. */
-                fills: components["schemas"]["Fill"][];
+                fills: components["schemas"]["FillItem"][];
                 /** @description Orders of the plan. */
-                orders: components["schemas"]["Order"][];
-                /** @description The plan, with its current status. */
-                plan: components["schemas"]["TradePlan"];
+                orders: components["schemas"]["OrderItem"][];
+                /** @description The plan, with its current status, ticker and latest allocation's `qty` and `binding`. */
+                plan: components["schemas"]["PlanItem"];
                 resolution?: components["schemas"]["PlanResolution"] | null;
-                trade?: components["schemas"]["Trade"] | null;
+                trade?: components["schemas"]["TradeItem"] | null;
             };
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
@@ -2286,6 +2393,11 @@ export interface components {
                  */
                 illustrative_buckets: boolean;
                 /**
+                 * @description Size by the growth-optimal (Kelly) term (true); false gives fixed-fraction sizing at `risk_per_trade`.
+                 * @default true
+                 */
+                kelly_enabled: boolean;
+                /**
                  * Format: double
                  * @description Fraction of the Kelly size (0.25).
                  * @default 0.25
@@ -2455,6 +2567,8 @@ export interface components {
                 open_risk: components["schemas"]["Money"];
                 /** @description Highest equity seen. */
                 peak_equity: components["schemas"]["Money"];
+                /** @description Unsettled sale proceeds by settlement day, ascending; their sum is `cash.unsettled`. */
+                pending_settlements?: components["schemas"]["SettlementDue"][];
                 /** @description Realised result today. */
                 realized_day: components["schemas"]["Money"];
                 /** @description Unrealised result. */
@@ -2467,6 +2581,7 @@ export interface components {
         Envelope_RunInfo: {
             /** @description A stored run and its progress. */
             data: {
+                burn_in?: components["schemas"]["BurnInSummary"] | null;
                 clock?: components["schemas"]["Ts"] | null;
                 /** @description Configuration. */
                 config: components["schemas"]["RunConfig"];
@@ -2670,6 +2785,7 @@ export interface components {
                 code: components["schemas"]["AbstainCode"];
                 /** @description Details. */
                 detail: components["schemas"]["Evidence"][];
+                plan?: components["schemas"]["PlanId"] | null;
                 /** @description Strategy. */
                 strategy: components["schemas"]["StrategyRef"];
                 /** @description Symbol. */
@@ -2699,7 +2815,7 @@ export interface components {
                 report_id: string;
                 /**
                  * Format: int32
-                 * @description Seeds in the backtest.
+                 * @description Seeds in the backtest (same as `seeds_total`, kept for older readers).
                  */
                 seeds: number;
                 /**
@@ -2707,6 +2823,11 @@ export interface components {
                  * @description Seeds finished so far.
                  */
                 seeds_done: number;
+                /**
+                 * Format: int32
+                 * @description Seeds in the backtest.
+                 */
+                seeds_total: number;
                 /** @description "queued" | "running" | "completed" | "failed". */
                 status: string;
             }[];
@@ -2790,41 +2911,11 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
-        Envelope_Vec_Fill: {
-            data: {
-                /** @description Fees. */
-                fees: components["schemas"]["Money"];
-                /** @description Fill id. */
-                id: components["schemas"]["FillId"];
-                /** @description Order. */
-                order: components["schemas"]["OrderId"];
-                /**
-                 * Format: double
-                 * @description Price, dollars.
-                 */
-                px: number;
-                /**
-                 * Format: int64
-                 * @description Shares.
-                 */
-                qty: number;
-                /**
-                 * Format: double
-                 * @description Mid at decision time for entries; trigger price for stops.
-                 */
-                ref_px: number;
-                /** @description Side. */
-                side: components["schemas"]["OrderSide"];
-                /**
-                 * Format: double
-                 * @description Signed slippage in basis points, positive = worse than `ref_px`.
-                 */
-                slippage_bps: number;
-                /** @description Symbol. */
-                symbol: components["schemas"]["SymbolId"];
-                /** @description Time. */
-                ts: components["schemas"]["Ts"];
-            }[];
+        Envelope_Vec_FillItem: {
+            data: (components["schemas"]["Fill"] & {
+                /** @description Ticker of `symbol`. */
+                ticker: string;
+            })[];
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
         };
@@ -3002,31 +3093,27 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
-        Envelope_Vec_Order: {
-            data: {
-                /**
-                 * Format: double
-                 * @description Average fill price, dollars.
-                 */
-                avg_px: number;
-                /** @description Creation time. */
-                created: components["schemas"]["Ts"];
+        Envelope_Vec_OrderItem: {
+            data: (components["schemas"]["Order"] & {
+                /** @description Ticker of `intent.symbol`. */
+                ticker: string;
+            })[];
+            /** @description Run, clock and paging information. */
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The envelope of every successful response. */
+        Envelope_Vec_PlanItem: {
+            data: (components["schemas"]["TradePlan"] & {
+                binding?: components["schemas"]["SizingBound"] | null;
                 /**
                  * Format: int64
-                 * @description Shares filled.
+                 * @description Shares of the latest allocation (0 = not funded); `null` when the plan was never sized
+                 *     (shadow plans, plans not reached by allocation).
                  */
-                filled_qty: number;
-                /** @description Order id. */
-                id: components["schemas"]["OrderId"];
-                /** @description The intent it carries. */
-                intent: components["schemas"]["OrderIntent"];
-                /** @description Why cancelled, rejected or expired. */
-                reason?: string | null;
-                /** @description State. */
-                status: components["schemas"]["OrderStatus"];
-                /** @description Last change. */
-                updated: components["schemas"]["Ts"];
-            }[];
+                qty?: number | null;
+                /** @description Ticker of `symbol`. */
+                ticker: string;
+            })[];
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
         };
@@ -3051,52 +3138,11 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
-        Envelope_Vec_Position: {
-            data: {
-                /**
-                 * Format: double
-                 * @description Average entry price, dollars.
-                 */
-                avg_px: number;
-                /** @description Capital bucket. */
-                bucket: components["schemas"]["BucketId"];
-                /** @description Cost basis. */
-                cost: components["schemas"]["Money"];
-                /**
-                 * Format: double
-                 * @description Last price, dollars.
-                 */
-                last_px: number;
-                /**
-                 * Format: double
-                 * @description Worst price seen while open.
-                 */
-                mae_px: number;
-                /**
-                 * Format: double
-                 * @description Best price seen while open.
-                 */
-                mfe_px: number;
-                /** @description Open time. */
-                opened: components["schemas"]["Ts"];
-                plan?: components["schemas"]["PlanId"] | null;
-                /**
-                 * Format: int64
-                 * @description Shares; 0 = closed.
-                 */
-                qty: number;
-                /** @description Realised result. */
-                realized: components["schemas"]["Money"];
-                /**
-                 * Format: double
-                 * @description Current stop, if any.
-                 */
-                stop_px?: number | null;
-                /** @description Symbol. */
-                symbol: components["schemas"]["SymbolId"];
-                /** @description Unrealised result. */
-                unrealized: components["schemas"]["Money"];
-            }[];
+        Envelope_Vec_PositionItem: {
+            data: (components["schemas"]["Position"] & {
+                /** @description Ticker of `symbol`. */
+                ticker: string;
+            })[];
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
         };
@@ -3109,6 +3155,8 @@ export interface components {
                 as_of: components["schemas"]["Ts"];
                 /** @description Every check that ran, in `RiskCode` order; failed ones are the rejection reasons. */
                 checks: components["schemas"]["RiskCheck"][];
+                /** @description The manual order's `client_ref` (docs/04 §7); `None` for plans, exits by rule and closes. */
+                client_ref?: string | null;
                 /** @description Decision id. */
                 id: components["schemas"]["DecisionId"];
                 /**
@@ -3123,26 +3171,15 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
-        Envelope_Vec_RunInfo: {
-            data: {
-                clock?: components["schemas"]["Ts"] | null;
-                /** @description Configuration. */
-                config: components["schemas"]["RunConfig"];
-                /** @description Wall-clock creation time (RFC 3339), set by the shell. */
-                created_wall: string;
-                /**
-                 * Format: int64
-                 * @description Last output event sequence number.
-                 */
-                last_seq: number;
+        Envelope_Vec_RunListItem: {
+            data: (components["schemas"]["RunInfo"] & {
+                net_pnl?: components["schemas"]["Money"] | null;
                 /**
                  * Format: int32
-                 * @description Sessions completed.
+                 * @description Closed trades at the latest session close (`null` before the first close).
                  */
-                sessions_done: number;
-                /** @description Status. */
-                status: components["schemas"]["RunStatus"];
-            }[];
+                trades?: number | null;
+            })[];
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
         };
@@ -3203,141 +3240,11 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
-        Envelope_Vec_Trade: {
-            data: {
-                /** @description Capital bucket. */
-                bucket: components["schemas"]["BucketId"];
-                /**
-                 * Format: double
-                 * @description Quantity-weighted entry price.
-                 */
-                entry_px: number;
-                /** @description Entry time. */
-                entry_ts: components["schemas"]["Ts"];
-                /**
-                 * Format: double
-                 * @description Quantity-weighted exit price.
-                 */
-                exit_px: number;
-                /** @description Exit reason. */
-                exit_reason: components["schemas"]["ExitReason"];
-                /** @description Exit time. */
-                exit_ts: components["schemas"]["Ts"];
-                /** @description Fees. */
-                fees: components["schemas"]["Money"];
-                /** @description Gross result. */
-                gross: components["schemas"]["Money"];
-                /** @description True when the first target was reached. */
-                hit_target: boolean;
-                /**
-                 * Format: int32
-                 * @description Holding time, minutes.
-                 */
-                hold_min: number;
-                /** @description Trade id. */
-                id: components["schemas"]["TradeId"];
-                /**
-                 * Format: double
-                 * @description Adverse excursion in R.
-                 */
-                mae_r: number;
-                /**
-                 * Format: double
-                 * @description Favourable excursion in R.
-                 */
-                mfe_r: number;
-                /** @description Net result. */
-                net: components["schemas"]["Money"];
-                /**
-                 * Format: double
-                 * @description The probability stated at entry.
-                 */
-                p_target?: number | null;
-                plan?: components["schemas"]["PlanId"] | null;
-                /**
-                 * Format: int64
-                 * @description Shares.
-                 */
-                qty: number;
-                /**
-                 * Format: double
-                 * @description Net ÷ planned risk.
-                 */
-                r: number;
-                /** @description Market regime at entry. */
-                regime: components["schemas"]["RegimeState"];
-                /**
-                 * Format: double
-                 * @description Entry slippage, basis points.
-                 */
-                slip_entry_bps: number;
-                /**
-                 * Format: double
-                 * @description Exit slippage, basis points.
-                 */
-                slip_exit_bps: number;
-                strategy?: components["schemas"]["StrategyRef"] | null;
-                /** @description Symbol. */
-                symbol: components["schemas"]["SymbolId"];
-                thesis?: components["schemas"]["PatternKind"] | null;
-            }[];
-            /** @description Run, clock and paging information. */
-            meta: components["schemas"]["Meta"];
-        };
-        /** @description The envelope of every successful response. */
-        Envelope_Vec_TradePlan: {
-            data: {
-                /** @description Capital bucket. */
-                bucket: components["schemas"]["BucketId"];
-                /** @description Creation time. */
-                created: components["schemas"]["Ts"];
-                /** @description Entry. */
-                entry: components["schemas"]["EntrySpec"];
-                /**
-                 * Format: double
-                 * @description Spread, impact and fees, round trip, per share.
-                 */
-                est_cost_per_share: number;
-                /** @description Evidence. */
-                evidence: components["schemas"]["Evidence"][];
-                /** @description Entry not filled by then → `Expired`. */
-                expiry: components["schemas"]["Ts"];
-                /** @description Plan id. */
-                id: components["schemas"]["PlanId"];
-                /** @description Stable invalidation codes, e.g. `"close_below_vwap_2bars"`. */
-                invalidation: string[];
-                /** @description Outcome estimate. */
-                outcome: components["schemas"]["OutcomeEstimate"];
-                /**
-                 * Format: double
-                 * @description Planned entry price − stop, > 0.
-                 */
-                r_per_share: number;
-                /**
-                 * Format: double
-                 * @description Price the plan was built from (last completed close).
-                 */
-                ref_px: number;
-                /** @description Direction. */
-                side: components["schemas"]["Side"];
-                /** @description Current status. */
-                status: components["schemas"]["PlanStatus"];
-                /**
-                 * Format: double
-                 * @description Stop price.
-                 */
-                stop_px: number;
-                /** @description Proposing strategy. */
-                strategy: components["schemas"]["StrategyRef"];
-                /** @description Symbol. */
-                symbol: components["schemas"]["SymbolId"];
-                /** @description At least one target; ascending for longs. */
-                targets: components["schemas"]["Target"][];
-                /** @description Pattern the plan relies on. */
-                thesis: components["schemas"]["PatternKind"];
-                /** @description Position still open then → exit at market. */
-                time_stop: components["schemas"]["Ts"];
-            }[];
+        Envelope_Vec_TradeItem: {
+            data: (components["schemas"]["Trade"] & {
+                /** @description Ticker of `symbol`. */
+                ticker: string;
+            })[];
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
         };
@@ -3352,6 +3259,29 @@ export interface components {
          * @enum {string}
          */
         Environment: "backtest" | "paper" | "live";
+        /** @description One point of the across-seed equity band: session-close equity as a fraction of starting cash. */
+        EquityBandPoint: {
+            /**
+             * Format: int32
+             * @description Reported session, 0 for the first one.
+             */
+            day_index: number;
+            /**
+             * Format: double
+             * @description 5th percentile across the seeds that have this session.
+             */
+            p05: number;
+            /**
+             * Format: double
+             * @description Median.
+             */
+            p50: number;
+            /**
+             * Format: double
+             * @description 95th percentile.
+             */
+            p95: number;
+        };
         /** @description Body of every error response: `{ "error": { code, message, request_id, details } }`. */
         ErrorBody: {
             /** @description The error. */
@@ -3467,6 +3397,11 @@ export interface components {
          * @description Position of an output event in the run's stream, starting at 1.
          */
         EventSeq: number;
+        /**
+         * @description `?every=5m|session|day` of the portfolio history.
+         * @enum {string}
+         */
+        Every: "5m" | "session" | "day";
         /** @description One named input to a score or decision, with its raw and normalised value. */
         Evidence: {
             /** @description Stable dotted name, e.g. `"intraday.rvol_tod"`. */
@@ -3611,6 +3546,11 @@ export interface components {
          * @description Per-run sequence number of a fill, starting at 1.
          */
         FillId: number;
+        /** @description A fill with its ticker. */
+        FillItem: components["schemas"]["Fill"] & {
+            /** @description Ticker of `symbol`. */
+            ticker: string;
+        };
         /** @description Distribution of the earliest checkpoint at which the true day type's probability exceeded 0.5. */
         FirstConfident: {
             /** @description Per checkpoint, in clock order (10:00, 11:00, 13:00, 15:00). */
@@ -3646,6 +3586,11 @@ export interface components {
              */
             seed: number;
         };
+        /**
+         * @description Grouping keys of `GET …/evaluation/groups`.
+         * @enum {string}
+         */
+        GroupKey: "strategy" | "bucket" | "regime" | "thesis" | "exit_reason" | "day";
         /** @description Group statistics under one grouping key (strategy, bucket, regime, thesis, exit reason, session). */
         GroupSet: {
             /** @description Grouping key. */
@@ -3759,7 +3704,13 @@ export interface components {
         };
         /** @description `GET /runs/{id}/symbols/{ticker}/indicators`: series aligned to the bars. */
         IndicatorSeriesBody: {
-            /** @description Series by name (`vwap`, `ema9`, `ema20`, `bb_mid`, `bb_upper`, `bb_lower`, `atr`, `rsi`, `volume`). */
+            /**
+             * @description Series by key, one value per bar (`null` while warming up or where undefined). `set=` value →
+             *     keys: `vwap` → `vwap` (intraday timeframes only); `ema` → `ema9`, `ema20`; `bands` → `bb_mid`,
+             *     `bb_upper`, `bb_lower`; `atr` → `atr`; `rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`
+             *     (intraday timeframes, active run only: realised variance of today's one-minute log returns so far
+             *     over the forecast variance for the same part of the session, at the bar's last minute).
+             */
             series: {
                 [key: string]: (number | null)[];
             };
@@ -4091,6 +4042,17 @@ export interface components {
          * @enum {string}
          */
         LedgerKind: "deposit" | "buy" | "sell" | "fee" | "reserve" | "release" | "settle";
+        /** @description `202` response of `POST /runs/{id}/orders`: the command acknowledgement and the order's reference. */
+        ManualOrderAck: {
+            /** @description Always true. */
+            accepted: boolean;
+            applies_after?: components["schemas"]["Ts"] | null;
+            /**
+             * @description Server-generated reference (`mo-<n>`, unique within the run); the `RiskDecision` and the orders
+             *     the command produces carry it (`client_ref`, `intent.client_ref`).
+             */
+            client_ref: string;
+        };
         /** @description `POST /runs/{id}/orders`: a manual paper order, gated like any other. */
         ManualOrderBody: {
             /** @description Order type. */
@@ -4129,8 +4091,8 @@ export interface components {
             initial_regime: components["schemas"]["RegimeState"] | null;
             /**
              * Format: int32
-             * @description Sessions of minute history delivered at warm-up (10).
-             * @default 10
+             * @description Sessions of minute history delivered at warm-up (22: the `rv_m` term of the volatility forecast).
+             * @default 22
              */
             intraday_history_days: number;
             /**
@@ -4208,6 +4170,8 @@ export interface components {
             active_run?: components["schemas"]["ActiveRunSummary"] | null;
             /** @description Calendar bounds. */
             calendar: components["schemas"]["CalendarBounds"];
+            /** @description True when the active run (or, without one, the server's default preset) is an exercise run. */
+            exercise: boolean;
             /**
              * Format: int32
              * @description `FEATURE_SCHEMA`.
@@ -4218,7 +4182,7 @@ export interface components {
              * @description `MARKET_MODEL_VERSION` of the synthetic market.
              */
             market_model_version: number;
-            /** @description The sentence every synthetic-market result carries. */
+            /** @description The sentence every synthetic-market result carries (two sentences for an exercise run). */
             notice: string;
             /**
              * Format: int32
@@ -4318,9 +4282,9 @@ export interface components {
         /** @description `GET /runs/{id}/orders/{order_id}`. */
         OrderDetailBody: {
             /** @description Its fills. */
-            fills: components["schemas"]["Fill"][];
+            fills: components["schemas"]["FillItem"][];
             /** @description The order. */
-            order: components["schemas"]["Order"];
+            order: components["schemas"]["OrderItem"];
         };
         /**
          * Format: int64
@@ -4329,6 +4293,8 @@ export interface components {
         OrderId: number;
         /** @description An approved instruction to the broker. */
         OrderIntent: {
+            /** @description The manual order's `client_ref` (docs/04 §7); `None` for orders of plans and exits by rule. */
+            client_ref?: string | null;
             /** @description Creation time. */
             created: components["schemas"]["Ts"];
             /** @description Approving risk decision. */
@@ -4361,6 +4327,11 @@ export interface components {
             symbol: components["schemas"]["SymbolId"];
             /** @description Time in force. */
             tif: components["schemas"]["Tif"];
+        };
+        /** @description An order with its ticker. */
+        OrderItem: components["schemas"]["Order"] & {
+            /** @description Ticker of `intent.symbol`. */
+            ticker: string;
         };
         /** @description Order type. */
         OrderKind: {
@@ -4467,6 +4438,12 @@ export interface components {
              * @description Neither within the horizon (`p_target.raw + p_stop + p_timeout = 1` before calibration).
              */
             p_timeout: number;
+            /**
+             * Format: double
+             * @description Second moment `E[R_net²]` in R² under the same conservative reweighting as `exp_r_net_lo`
+             *     (mass `p − lo` moved from the target to the stop outcome, costs subtracted from every outcome).
+             */
+            r2_net_lo: number;
             /** @description Result quantiles in R at 5, 25, 50, 75, 95 %. */
             r_quantiles: number[];
             /**
@@ -4562,7 +4539,10 @@ export interface components {
             summary: components["schemas"]["EvalSummary"];
             /** @enum {string} */
             type: "session_summary";
-        };
+        } | (components["schemas"]["BurnInSummary"] & {
+            /** @enum {string} */
+            type: "burn_in_done";
+        });
         /** @description An event the kernel emits, with its position in the run's stream. */
         OutputEvent: {
             /** @description Payload. */
@@ -4591,6 +4571,18 @@ export interface components {
          * @description Per-run sequence number of a trade plan, starting at 1.
          */
         PlanId: number;
+        /** @description A plan as `GET …/plans` lists it: the plan, its ticker and its latest allocation. */
+        PlanItem: components["schemas"]["TradePlan"] & {
+            binding?: components["schemas"]["SizingBound"] | null;
+            /**
+             * Format: int64
+             * @description Shares of the latest allocation (0 = not funded); `null` when the plan was never sized
+             *     (shadow plans, plans not reached by allocation).
+             */
+            qty?: number | null;
+            /** @description Ticker of `symbol`. */
+            ticker: string;
+        };
         /** @description The shadow tracker's result for one plan (one share, no impact, no participation limit). */
         PlanResolution: {
             entered?: components["schemas"]["Ts"] | null;
@@ -4620,19 +4612,19 @@ export interface components {
          * @description Life-cycle state of a plan.
          * @enum {string}
          */
-        PlanStatus: "proposed" | "sized" | "approved" | "rejected" | "working" | "open" | "closed" | "expired" | "cancelled";
+        PlanStatus: "proposed" | "sized" | "approved" | "rejected" | "working" | "open" | "closed" | "expired" | "cancelled" | "shadow" | "superseded";
         /** @description `GET /runs/{id}/plans/{plan_id}`: the whole trail of one plan. */
         PlanTrailBody: {
             allocation?: components["schemas"]["AllocationDecision"] | null;
             decision?: components["schemas"]["RiskDecision"] | null;
             /** @description Fills of those orders. */
-            fills: components["schemas"]["Fill"][];
+            fills: components["schemas"]["FillItem"][];
             /** @description Orders of the plan. */
-            orders: components["schemas"]["Order"][];
-            /** @description The plan, with its current status. */
-            plan: components["schemas"]["TradePlan"];
+            orders: components["schemas"]["OrderItem"][];
+            /** @description The plan, with its current status, ticker and latest allocation's `qty` and `binding`. */
+            plan: components["schemas"]["PlanItem"];
             resolution?: components["schemas"]["PlanResolution"] | null;
-            trade?: components["schemas"]["Trade"] | null;
+            trade?: components["schemas"]["TradeItem"] | null;
         };
         /** @description Plans of one strategy on one true day type. */
         PlansByDayType: {
@@ -4855,6 +4847,11 @@ export interface components {
              */
             illustrative_buckets: boolean;
             /**
+             * @description Size by the growth-optimal (Kelly) term (true); false gives fixed-fraction sizing at `risk_per_trade`.
+             * @default true
+             */
+            kelly_enabled: boolean;
+            /**
              * Format: double
              * @description Fraction of the Kelly size (0.25).
              * @default 0.25
@@ -5035,6 +5032,8 @@ export interface components {
             open_risk: components["schemas"]["Money"];
             /** @description Highest equity seen. */
             peak_equity: components["schemas"]["Money"];
+            /** @description Unsettled sale proceeds by settlement day, ascending; their sum is `cash.unsettled`. */
+            pending_settlements?: components["schemas"]["SettlementDue"][];
             /** @description Realised result today. */
             realized_day: components["schemas"]["Money"];
             /** @description Unrealised result. */
@@ -5086,6 +5085,16 @@ export interface components {
             /** @description Unrealised result. */
             unrealized: components["schemas"]["Money"];
         };
+        /** @description An open position with its ticker. */
+        PositionItem: components["schemas"]["Position"] & {
+            /** @description Ticker of `symbol`. */
+            ticker: string;
+        };
+        /**
+         * @description A named set of configuration changes applied over the defaults before any override.
+         * @enum {string}
+         */
+        Preset: "exercise";
         /** @description A probability with its raw value, 90% interval and calibration status. */
         Prob: {
             /**
@@ -5173,6 +5182,7 @@ export interface components {
         };
         /** @description The result of one check. */
         RiskCheck: {
+            binding?: components["schemas"]["SizingBound"] | null;
             /** @description Check. */
             code: components["schemas"]["RiskCode"];
             /**
@@ -5211,6 +5221,8 @@ export interface components {
             as_of: components["schemas"]["Ts"];
             /** @description Every check that ran, in `RiskCode` order; failed ones are the rejection reasons. */
             checks: components["schemas"]["RiskCheck"][];
+            /** @description The manual order's `client_ref` (docs/04 §7); `None` for plans, exits by rule and closes. */
+            client_ref?: string | null;
             /** @description Decision id. */
             id: components["schemas"]["DecisionId"];
             /**
@@ -5241,6 +5253,12 @@ export interface components {
         /** @description Everything that determines a run's output. */
         RunConfig: {
             /**
+             * Format: int32
+             * @description Burn-in sessions stepped before `start_day` to fit the calibration maps (docs/11 §8);
+             *     they trade nothing and are not reported. 0 turns burn-in off.
+             */
+            burn_in_sessions?: number;
+            /**
              * @description Hex SHA-256 of the canonical JSON of everything except `id`, `label` and `config_hash`
              *     (plus the market model version); see [`RunConfig::compute_hash`].
              */
@@ -5266,12 +5284,12 @@ export interface components {
             seed: number;
             /**
              * Format: int32
-             * @description Trading sessions to run after warm-up.
+             * @description Reported trading sessions, from `start_day`.
              */
             sessions: number;
             /** @description Inference configuration (docs/07). */
             siddhi: components["schemas"]["SiddhiConfig"];
-            /** @description First trading day after warm-up. */
+            /** @description First reported trading day (after warm-up and burn-in). */
             start_day: components["schemas"]["TradingDay"];
             /** @description Opening deposit. */
             starting_cash: components["schemas"]["Money"];
@@ -5282,6 +5300,7 @@ export interface components {
         RunId: string;
         /** @description A stored run and its progress. */
         RunInfo: {
+            burn_in?: components["schemas"]["BurnInSummary"] | null;
             clock?: components["schemas"]["Ts"] | null;
             /** @description Configuration. */
             config: components["schemas"]["RunConfig"];
@@ -5299,6 +5318,15 @@ export interface components {
             sessions_done: number;
             /** @description Status. */
             status: components["schemas"]["RunStatus"];
+        };
+        /** @description One entry of `GET /runs`: the run record with its headline result. */
+        RunListItem: components["schemas"]["RunInfo"] & {
+            net_pnl?: components["schemas"]["Money"] | null;
+            /**
+             * Format: int32
+             * @description Closed trades at the latest session close (`null` before the first close).
+             */
+            trades?: number | null;
         };
         /**
          * @description Kind of run.
@@ -5549,12 +5577,7 @@ export interface components {
             spread_bps?: number | null;
             /** @description Ticker. */
             ticker: string;
-            top_pattern?: components["schemas"]["PatternKind"] | null;
-            /**
-             * Format: double
-             * @description Its calibrated probability.
-             */
-            top_pattern_p?: number | null;
+            top_pattern?: components["schemas"]["TopPattern"] | null;
         };
         /** @description `GET /runs/{id}/screener` and the `screener` channel. */
         ScreenerSnapshot: {
@@ -5640,11 +5663,23 @@ export interface components {
          * @enum {string}
          */
         Session: "pre" | "regular" | "post" | "closed";
+        /** @description Sale proceeds that settle on one trading day (docs/09 §2): the sum of every unsettled sale due then. */
+        SettlementDue: {
+            /** @description Net proceeds due that day. */
+            amount: components["schemas"]["Money"];
+            /** @description Trading day on which the amount becomes settled cash. */
+            settle_day: components["schemas"]["TradingDay"];
+        };
         /**
          * @description Shadow resolution of a proposed plan, funded or not (docs/10 §6).
          * @enum {string}
          */
         ShadowOutcome: "not_entered" | "target" | "stop" | "timeout";
+        /**
+         * @description Which plans `GET …/plans` lists by `shadow_reason`.
+         * @enum {string}
+         */
+        ShadowQuery: "only" | "exclude" | "include";
         /** @description Model and calibration parameters (`config/siddhi.toml`). */
         SiddhiConfig: {
             /**
@@ -5788,7 +5823,7 @@ export interface components {
          * @description The bound that set a plan's quantity.
          * @enum {string}
          */
-        SizingBound: "risk" | "cash" | "position_cap" | "liquidity" | "bucket" | "kelly" | "slots" | "zero";
+        SizingBound: "risk" | "cash" | "position_cap" | "liquidity" | "bucket" | "kelly" | "slots" | "min_notional" | "zero";
         /** @description Median and 5th–95th percentile across seeds. */
         Spread: {
             /**
@@ -5827,10 +5862,22 @@ export interface components {
             cooldown_after_stop_min: number;
             /**
              * Format: int32
+             * @description Live shadow plans in total; at this count no new ones are made (400).
+             * @default 400
+             */
+            max_live_shadow: number;
+            /**
+             * Format: int32
              * @description New plans per scan (6).
              * @default 6
              */
             max_plans_per_scan: number;
+            /**
+             * Format: int32
+             * @description New shadow plans per scan, highest `p_raw` first (12).
+             * @default 12
+             */
+            max_shadow_per_scan: number;
             /**
              * Format: double
              * @description Minimum conservative net edge in R (0.05).
@@ -5843,6 +5890,17 @@ export interface components {
              * @default 1.2
              */
             min_rr: number;
+            /**
+             * Format: int32
+             * @description No new shadow plan for a (strategy, symbol) for this long after its last shadow plan resolved, minutes (30).
+             * @default 30
+             */
+            shadow_cooldown_min: number;
+            /**
+             * @description Keep well-formed setups that fail the edge rule or the per-scan cap as shadow plans (true).
+             * @default true
+             */
+            shadow_enabled: boolean;
             /**
              * @description One entry per playbook, in registry order.
              * @default [
@@ -5998,6 +6056,31 @@ export interface components {
              * @description Cases.
              */
             n: number;
+        };
+        /** @description Entered burn-in cases of one strategy and how they ended. */
+        StrategyCases: {
+            /**
+             * Format: int32
+             * @description Entered cases.
+             */
+            entered: number;
+            /**
+             * Format: int32
+             * @description Ended at the stop.
+             */
+            stop: number;
+            /** @description Strategy. */
+            strategy: components["schemas"]["StrategyRef"];
+            /**
+             * Format: int32
+             * @description Ended at the target.
+             */
+            target: number;
+            /**
+             * Format: int32
+             * @description Ended at the time stop.
+             */
+            timeout: number;
         };
         /** @description One playbook's switches and parameters. */
         StrategyConfig: {
@@ -6177,6 +6260,18 @@ export interface components {
              */
             top1: number;
         };
+        /**
+         * @description Bar timeframe. Wire form: `"1m"`, `"5m"`, `"15m"`, `"1d"`.
+         * @enum {string}
+         */
+        Timeframe: "1m" | "5m" | "15m" | "1d";
+        /** @description The most probable day type of a symbol (`ScreenerRow.top_pattern`). */
+        TopPattern: {
+            /** @description Pattern. */
+            kind: components["schemas"]["PatternKind"];
+            /** @description Its probability: value, raw value, 90% interval, calibration status and resolved cases. */
+            prob: components["schemas"]["Prob"];
+        };
         /** @description A completed round trip. */
         Trade: {
             /** @description Capital bucket. */
@@ -6260,6 +6355,11 @@ export interface components {
          * @description Per-run sequence number of a closed trade, starting at 1.
          */
         TradeId: number;
+        /** @description A closed trade with its ticker. */
+        TradeItem: components["schemas"]["Trade"] & {
+            /** @description Ticker of `symbol`. */
+            ticker: string;
+        };
         /** @description A conditional trade plan proposed by a strategy. */
         TradePlan: {
             /** @description Capital bucket. */
@@ -6293,6 +6393,7 @@ export interface components {
              * @description Price the plan was built from (last completed close).
              */
             ref_px: number;
+            shadow_reason?: components["schemas"]["AbstainCode"] | null;
             /** @description Direction. */
             side: components["schemas"]["Side"];
             /** @description Current status. */
@@ -6489,12 +6590,6 @@ export interface components {
          * @enum {string}
          */
         VolMethod: "ewma" | "har" | "blend";
-        /** @enum {string} */
-        GroupKey: "strategy" | "bucket" | "regime" | "thesis" | "exit_reason" | "day";
-        /** @enum {string} */
-        Every: "5m" | "session";
-        /** @enum {string} */
-        Timeframe: "1m" | "5m" | "15m" | "1d";
     };
     responses: never;
     parameters: never;
@@ -6762,13 +6857,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Runs */
+            /** @description Runs with their headline result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_Vec_RunInfo"];
+                    "application/json": components["schemas"]["Envelope_Vec_RunListItem"];
                 };
             };
             /** @description Error */
@@ -6886,6 +6981,8 @@ export interface operations {
                 strategy?: string;
                 /** @description Abstention code. */
                 code?: components["schemas"]["AbstainCode"];
+                /** @description Abstentions on this day (`YYYY-MM-DD`, America/New_York calendar day). */
+                day?: components["schemas"]["TradingDay"];
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
                 /** @description Cursor returned with the previous page. */
@@ -7131,6 +7228,8 @@ export interface operations {
     fills: {
         parameters: {
             query?: {
+                /** @description Ticker. */
+                symbol?: string;
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
                 /** @description Cursor returned with the previous page. */
@@ -7145,13 +7244,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Fills */
+            /** @description Fills with ticker */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_Vec_Fill"];
+                    "application/json": components["schemas"]["Envelope_Vec_FillItem"];
                 };
             };
             /** @description Error */
@@ -7296,13 +7395,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Orders */
+            /** @description Orders with ticker */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_Vec_Order"];
+                    "application/json": components["schemas"]["Envelope_Vec_OrderItem"];
                 };
             };
             /** @description Error */
@@ -7332,13 +7431,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Accepted */
+            /** @description Accepted, with the order's client_ref */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_CommandAck"];
+                    "application/json": components["schemas"]["Envelope_ManualOrderAck"];
                 };
             };
             /** @description Error */
@@ -7425,12 +7524,16 @@ export interface operations {
             query?: {
                 /** @description Status. */
                 status?: components["schemas"]["PlanStatus"];
+                /** @description Real plans, shadow plans or both: `only`, `exclude` (default) or `include`. */
+                shadow?: components["schemas"]["ShadowQuery"];
                 /** @description Strategy id. */
                 strategy?: string;
                 /** @description Bucket. */
                 bucket?: components["schemas"]["BucketId"];
                 /** @description Ticker. */
                 symbol?: string;
+                /** @description Plans created on this day (`YYYY-MM-DD`, America/New_York calendar day). */
+                day?: components["schemas"]["TradingDay"];
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
                 /** @description Cursor returned with the previous page. */
@@ -7445,13 +7548,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Plans */
+            /** @description Plans with ticker and latest allocation */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_Vec_TradePlan"];
+                    "application/json": components["schemas"]["Envelope_Vec_PlanItem"];
                 };
             };
             /** @description Error */
@@ -7570,7 +7673,7 @@ export interface operations {
                 from?: components["schemas"]["Ts"];
                 /** @description Latest time. */
                 to?: components["schemas"]["Ts"];
-                /** @description `5m` (default) or `session`. */
+                /** @description `5m` (default), `session` or `day`. */
                 every?: components["schemas"]["Every"];
             };
             header?: never;
@@ -7614,13 +7717,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Positions */
+            /** @description Positions with ticker */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_Vec_Position"];
+                    "application/json": components["schemas"]["Envelope_Vec_PositionItem"];
                 };
             };
             /** @description Error */
@@ -7680,7 +7783,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Market regime */
+            /** @description Market regime (a filtered model posterior; no calibration status) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7717,7 +7820,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Regime history */
+            /** @description Regime history (filtered model posteriors; no calibration status) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7965,7 +8068,11 @@ export interface operations {
                 to?: components["schemas"]["Ts"];
                 /** @description At most this many bars, the latest ones. */
                 limit?: number;
-                /** @description Indicator groups, comma separated (`vwap,ema,bands,atr,rsi,volume`; indicators only). */
+                /**
+                 * @description Indicator groups, comma separated, for `indicators` only (default: all): `vwap` → `vwap`;
+                 *     `ema` → `ema9`, `ema20`; `bands` → `bb_mid`, `bb_upper`, `bb_lower`; `atr` → `atr`;
+                 *     `rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`.
+                 */
                 set?: string;
             };
             header?: never;
@@ -8078,7 +8185,11 @@ export interface operations {
                 to?: components["schemas"]["Ts"];
                 /** @description At most this many bars, the latest ones. */
                 limit?: number;
-                /** @description Indicator groups, comma separated (`vwap,ema,bands,atr,rsi,volume`; indicators only). */
+                /**
+                 * @description Indicator groups, comma separated, for `indicators` only (default: all): `vwap` → `vwap`;
+                 *     `ema` → `ema9`, `ema20`; `bands` → `bb_mid`, `bb_upper`, `bb_lower`; `atr` → `atr`;
+                 *     `rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`.
+                 */
                 set?: string;
             };
             header?: never;
@@ -8194,6 +8305,8 @@ export interface operations {
                 bucket?: components["schemas"]["BucketId"];
                 /** @description Exit reason. */
                 exit_reason?: components["schemas"]["ExitReason"];
+                /** @description Ticker. */
+                symbol?: string;
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
                 /** @description Cursor returned with the previous page. */
@@ -8208,13 +8321,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Trades */
+            /** @description Trades with ticker */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_Vec_Trade"];
+                    "application/json": components["schemas"]["Envelope_Vec_TradeItem"];
                 };
             };
             /** @description Error */

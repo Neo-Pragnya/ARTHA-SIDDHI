@@ -23,6 +23,9 @@ export const STATE_STYLE: Record<string, StateStyle> = {
   closed: { tone: 'muted', mark: '■' },
   expired: { tone: 'muted', mark: '◌' },
   cancelled: { tone: 'muted', mark: '⊘' },
+  shadow: { tone: 'warn', mark: '◇' },
+  superseded: { tone: 'muted', mark: '◇' },
+  queued: { tone: 'neutral', mark: '…' },
   enabled: { tone: 'ok', mark: '✓' },
   disabled: { tone: 'muted', mark: '⊘' },
   // orders

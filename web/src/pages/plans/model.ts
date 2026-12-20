@@ -21,6 +21,7 @@ import type {
   TradePlan,
   TradingDay,
 } from '../../lib/types.ts';
+import { ZERO_BOUND_WORDS } from '../../ui/evidence/model.ts';
 
 // ─────────────────────────── pipeline ───────────────────────────
 
@@ -35,10 +36,32 @@ export const PIPELINE: readonly PlanStatus[] = [
   'closed',
   'expired',
   'cancelled',
+  'shadow',
+  'superseded',
 ];
 
+/** Statuses of shadow plans: tracked for calibration, never sized, gated or traded (docs/08 §5). */
+export const SHADOW_STATUSES: ReadonlySet<PlanStatus> = new Set(['shadow', 'superseded']);
+
+/** True for a shadow plan (it has a `shadow_reason`; status `shadow` or `superseded`). */
+export const isShadow = (p: Pick<TradePlan, 'status' | 'shadow_reason'>): boolean =>
+  p.shadow_reason !== null || SHADOW_STATUSES.has(p.status);
+
 /** Statuses after which a plan no longer changes. */
-export const TERMINAL: ReadonlySet<PlanStatus> = new Set(['rejected', 'closed', 'expired', 'cancelled']);
+export const TERMINAL: ReadonlySet<PlanStatus> = new Set(['rejected', 'closed', 'expired', 'cancelled', 'superseded']);
+
+/** The Real / Shadow / All filter of the plans list (`?shadow=`), as the API's `shadow=` value. */
+export type ShadowView = 'real' | 'shadow' | 'all';
+export const SHADOW_VIEWS: readonly ShadowView[] = ['real', 'shadow', 'all'];
+export const SHADOW_QUERY: Record<ShadowView, 'exclude' | 'only' | 'include'> = {
+  real: 'exclude',
+  shadow: 'only',
+  all: 'include',
+};
+/** The filter from the query string; anything else is the default, Real. */
+export function parseShadowView(s: string | null | undefined): ShadowView {
+  return s === 'shadow' || s === 'all' ? s : 'real';
+}
 
 /** A status from the query string, or null for "all". */
 export function parseStatus(s: string | null | undefined): PlanStatus | null {
@@ -67,7 +90,7 @@ export interface PlanFilter {
 }
 
 /** Plans of the day (all filters but status); the status filter is applied separately so counts stay whole. */
-export function plansOfScope(plans: readonly TradePlan[], f: Omit<PlanFilter, 'status'>): TradePlan[] {
+export function plansOfScope<P extends TradePlan>(plans: readonly P[], f: Omit<PlanFilter, 'status'>): P[] {
   return plans.filter(
     (p) =>
       (!f.strategy || p.strategy.id === f.strategy) &&
@@ -76,7 +99,7 @@ export function plansOfScope(plans: readonly TradePlan[], f: Omit<PlanFilter, 's
   );
 }
 
-export function filterPlans(plans: readonly TradePlan[], f: PlanFilter): TradePlan[] {
+export function filterPlans<P extends TradePlan>(plans: readonly P[], f: PlanFilter): P[] {
   return plansOfScope(plans, f).filter((p) => !f.status || p.status === f.status);
 }
 
@@ -166,6 +189,7 @@ export const BOUND_LABEL: Record<SizingBound, string> = {
   bucket: 'Bucket envelope',
   kelly: 'Kelly',
   slots: 'Open-position slots',
+  min_notional: 'Minimum notional',
   zero: 'Zero',
 };
 
@@ -178,6 +202,7 @@ export const BOUND_SHORT: Record<SizingBound, string> = {
   bucket: 'bucket',
   kelly: 'kelly',
   slots: 'slots',
+  min_notional: 'min notional',
   zero: 'zero',
 };
 
@@ -250,26 +275,10 @@ export function sizingNotes(a: AllocationDecision, plan: TradePlan, policy: Poli
         tone: 'warn',
         text: `Notional ${money(a.qty * E)} is below the minimum notional ${money(policy.min_notional)}; sizing should have given 0.`,
       });
-  } else if (a.kelly_scale <= 0) {
-    out.push({
-      tone: 'muted',
-      text: 'Not funded: the Kelly fraction f* is zero or negative (no edge at P(target) low).',
-    });
-  } else if (min.qty <= 0) {
-    out.push({
-      tone: 'muted',
-      text: `Not funded: the ${BOUND_LABEL[min.bound].toLowerCase()} bound allows no shares.`,
-    });
-  } else if (policy && min.qty * E < policy.min_notional) {
-    out.push({
-      tone: 'muted',
-      text: `Not funded: ${int(min.qty)} shares × ${price(E)} = ${money(min.qty * E)} is below the minimum notional ${money(policy.min_notional)}.`,
-    });
   } else {
-    out.push({
-      tone: 'muted',
-      text: 'Not funded: an allocation budget (open positions or open risk) was used up earlier in the scan.',
-    });
+    // The engine names the bound that reached zero (Kelly, Risk, Cash, PositionCap, Liquidity, Bucket, Slots,
+    // MinNotional; Zero only for a non-positive loss per share), so the sentence comes from `binding`.
+    out.push({ tone: 'muted', text: `Not funded: zero quantity, ${ZERO_BOUND_WORDS[a.binding]}.` });
   }
   const expectRisk = a.qty * perShare;
   if (Math.abs(expectRisk - a.risk) > Math.max(1, 0.01 * expectRisk))
@@ -326,6 +335,7 @@ export const ABSTAIN_MEANING: Record<AbstainCode, string> = {
   outside_bucket: "The setup formed outside the playbook's time bucket.",
   regime_blocked: 'The market regime was hostile: P(stress) at or above the block level.',
   costs_exceed_edge: 'The gross edge was enough, but estimated costs pulled the net edge below the minimum.',
+  burn_in: 'Made during a burn-in session: kept as a shadow plan to seed calibration, never traded.',
 };
 
 export const ABSTAIN_CODES = Object.keys(ABSTAIN_MEANING) as AbstainCode[];

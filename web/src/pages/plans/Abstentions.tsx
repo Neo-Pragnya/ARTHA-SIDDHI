@@ -1,9 +1,10 @@
 /**
  * Abstentions (docs/12 §6.3 second tab): every recorded "a setup was forming but something stopped it", by code
- * with its meaning, so "why was nothing proposed" is answerable. Selecting one shows its evidence.
+ * with its meaning, so "why was nothing proposed" is answerable. Selecting one shows its evidence. An abstention
+ * the engine kept as a shadow plan (`plan` set) links to that plan on the Plans tab (Shadow view).
  */
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { codeText, int } from '../../lib/format.ts';
 import { formatTime } from '../../lib/time.ts';
 import type { Abstention, SymbolInfo } from '../../lib/types.ts';
@@ -18,12 +19,15 @@ import {
   abstentionKey,
   abstentionSummary,
   evidenceLine,
+  hrefWithRun,
   parseAbstainCode,
 } from './model.ts';
 
 interface Row {
   a: Abstention;
   ticker: string;
+  /** Link to the shadow plan made from this abstention, or null. */
+  planHref: string | null;
 }
 
 const columns: Column<Row>[] = [
@@ -65,6 +69,23 @@ const columns: Column<Row>[] = [
     cell: (r) => <span title={ABSTAIN_MEANING[r.a.code]}>{ABSTAIN_MEANING[r.a.code]}</span>,
   },
   {
+    id: 'shadow',
+    header: 'Shadow plan',
+    sortValue: (r) => r.a.plan ?? undefined,
+    filterText: (r) => (r.a.plan !== null ? `shadow plan ${r.a.plan}` : undefined),
+    cell: (r) =>
+      r.planHref ? (
+        <Link to={r.planHref} onClick={(e) => e.stopPropagation()} data-testid="abstention-plan-link">
+          plan {r.a.plan}
+        </Link>
+      ) : (
+        <span className="text-faint" title="Not kept as a shadow plan">
+          none
+        </span>
+      ),
+    className: 'w-24',
+  },
+  {
     id: 'detail',
     header: 'Evidence',
     filterText: (r) => evidenceLine(r.a.detail),
@@ -75,6 +96,14 @@ const columns: Column<Row>[] = [
     ),
   },
 ];
+
+/** The Plans tab with the shadow plan selected, keeping the run and the day in view. */
+function shadowPlanHref(plan: number, sp: URLSearchParams): string {
+  const q: Record<string, string> = { shadow: 'all', plan: String(plan) };
+  const day = sp.get('day');
+  if (day) q.day = day;
+  return hrefWithRun('/plans', q, `?${sp.toString()}`);
+}
 
 export function AbstentionsView({
   list,
@@ -101,8 +130,14 @@ export function AbstentionsView({
     () =>
       list
         ?.filter((a) => !code || a.code === code)
-        .map((a): Row => ({ a, ticker: symbols.get(a.symbol)?.ticker ?? `#${a.symbol}` })),
-    [list, code, symbols],
+        .map(
+          (a): Row => ({
+            a,
+            ticker: symbols.get(a.symbol)?.ticker ?? `#${a.symbol}`,
+            planHref: a.plan !== null ? shadowPlanHref(a.plan, sp) : null,
+          }),
+        ),
+    [list, code, symbols, sp],
   );
   const selected = rows?.find((r) => abstentionKey(r.a) === sel) ?? null;
   return (
@@ -179,6 +214,10 @@ export function AbstentionsView({
                 },
                 { label: 'At', value: formatTime(selected.a.as_of, { seconds: true }) },
                 { label: 'Code', value: codeText(selected.a.code) },
+                {
+                  label: 'Shadow plan',
+                  value: selected.planHref ? <Link to={selected.planHref}>plan {selected.a.plan}</Link> : 'none',
+                },
               ]}
             />
             <p className="m-0 text-meta text-muted">{ABSTAIN_MEANING[selected.a.code]}</p>

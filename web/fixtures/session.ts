@@ -13,6 +13,7 @@ import type {
   ClockState,
   CommandAck,
   Halt,
+  ManualOrderAck,
   ManualOrderBody,
   RunInfo,
   ScreenerSnapshot,
@@ -236,21 +237,28 @@ export class FixtureSession {
     });
   }
 
-  /** A manual order through a (fixture) gate: approved when it has a stop, rejected otherwise. */
-  manualOrder(body: ManualOrderBody): CommandAck {
+  private manualSeq = 0;
+
+  /**
+   * A manual order through a (fixture) gate: approved when it has a stop, rejected otherwise. Like the engine, the
+   * acknowledgement carries a server-made `client_ref` (`mo-N`) and the decision that follows carries the same one.
+   */
+  manualOrder(body: ManualOrderBody): ManualOrderAck {
     const s = this.market.byTicker(body.ticker);
     const acc = this.account;
+    const clientRef = `mo-${++this.manualSeq}`;
     if (s) {
       acc.decisions.push({
         id: acc.decisions.length + 1000,
         subject: { type: 'manual', symbol: s.spec.info.id },
         as_of: toTs(this.market.now),
         approved: body.stop_px !== undefined && body.stop_px !== null,
-        checks: [{ code: 'invalid_stop', passed: !!body.stop_px, value: body.stop_px ?? 0, limit: 0 }],
+        checks: [{ code: 'invalid_stop', passed: !!body.stop_px, value: body.stop_px ?? 0, limit: 0, binding: null }],
         policy_version: 1,
+        client_ref: clientRef,
       });
       acc.changes.decisions.add(acc.decisions.length + 999);
     }
-    return { accepted: true, applies_after: toTs(this.market.now) };
+    return { accepted: true, applies_after: toTs(this.market.now), client_ref: clientRef };
   }
 }

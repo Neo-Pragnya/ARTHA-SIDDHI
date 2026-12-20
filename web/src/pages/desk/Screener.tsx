@@ -5,11 +5,12 @@
  */
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { bps, change, codeText, compact, multiple, pct, pctSigned, price, probValue } from '../../lib/format.ts';
+import { bps, change, codeText, compact, multiple, pct, pctSigned, price } from '../../lib/format.ts';
 import { quoteKey, useLive } from '../../lib/live.ts';
 import { formatTime } from '../../lib/time.ts';
 import type { QuoteRow, ScreenerRow, ScreenerSnapshot } from '../../lib/types.ts';
 import { Sparkline } from '../../ui/charts/svg.tsx';
+import { ProbCell } from '../../ui/evidence/ProbCell.tsx';
 import { Badge, Empty, Missing, Tabs } from '../../ui/kit.tsx';
 import { type Column, DataTable } from '../../ui/table/DataTable.tsx';
 import {
@@ -163,15 +164,16 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     {
       id: 'pattern',
       header: 'Top pattern',
-      className: 'max-w-32',
-      sortValue: (r) => r.top_pattern_p,
+      className: 'w-44',
+      sortValue: (r) => r.top_pattern?.prob.p,
       firstDir: 'desc',
       cell: (r) =>
         r.top_pattern === null ? (
           missing('No hypothesis yet')
         ) : (
-          <span title="Calibration status of this probability is in the inspector (the scan row carries the value only)">
-            {codeText(r.top_pattern)} <span className="tabular text-muted">{probValue(r.top_pattern_p)}</span>
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <span className="truncate">{codeText(r.top_pattern.kind)}</span>
+            <ProbCell prob={r.top_pattern.prob} label={`P(${codeText(r.top_pattern.kind)}) for ${r.ticker}`} />
           </span>
         ),
     },

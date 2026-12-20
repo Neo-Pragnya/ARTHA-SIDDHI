@@ -1,6 +1,6 @@
 /**
- * "New paper run" (docs/12 §6.7): seed, sessions, starting cash, universe size, label and policy overrides, shown
- * as a diff against `GET /config/defaults`. Submitting creates the run (it becomes the active run) and opens the Desk.
+ * "New paper run" (docs/12 §6.7): seed, sessions, starting cash, universe size, label, burn-in sessions, the
+ * exercise preset and policy overrides, shown as a diff against `GET /config/defaults`. Submitting creates the run (it becomes the active run) and opens the Desk.
  */
 import { type FormEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -13,6 +13,8 @@ import {
   emptyDraft,
   overridesDiff,
   type PolicyKey,
+  PRESET_HELP,
+  type PresetChoice,
   policyFields,
   type RunDraft,
   validateDraft,
@@ -30,7 +32,7 @@ function Form({ defaults, onCancel }: { defaults: ConfigDefaults; onCancel: () =
   const diff = overridesDiff(d, defaults);
   const fields = policyFields(defaults.policy);
   const shown = showAll ? fields : fields.filter((f) => d.policy[f.key] !== undefined);
-  const set = (k: keyof Omit<RunDraft, 'policy'>) => (e: { target: { value: string } }) =>
+  const set = (k: keyof Omit<RunDraft, 'policy' | 'preset'>) => (e: { target: { value: string } }) =>
     setD((x) => ({ ...x, [k]: e.target.value }));
   const setPolicy = (k: PolicyKey, v: string | undefined) =>
     setD((x) => {
@@ -68,6 +70,23 @@ function Form({ defaults, onCancel }: { defaults: ConfigDefaults; onCancel: () =
         </Field>
         <Field label="Label" error={errors.label} hint="Optional">
           <input value={d.label} onChange={set('label')} maxLength={120} />
+        </Field>
+        <Field
+          label="Burn-in sessions"
+          error={errors.burnIn}
+          hint={`Default ${defaults.burn_in_sessions}; 0 = cold start. Learning only, never shown`}
+        >
+          <input inputMode="numeric" value={d.burnIn} onChange={set('burnIn')} data-testid="burn-in-input" />
+        </Field>
+        <Field label="Preset" hint={PRESET_HELP}>
+          <select
+            value={d.preset}
+            onChange={(e) => setD((x) => ({ ...x, preset: e.target.value as PresetChoice }))}
+            data-testid="preset-select"
+          >
+            <option value="">None (the defaults)</option>
+            <option value="exercise">Exercise (machinery test)</option>
+          </select>
         </Field>
       </div>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 rounded-2 border border-border p-3">
@@ -144,7 +163,11 @@ function Form({ defaults, onCancel }: { defaults: ConfigDefaults; onCancel: () =
                         onClick={() =>
                           r.path === 'market.universe_size'
                             ? setD((x) => ({ ...x, universe: String(defaults.market.universe_size) }))
-                            : setPolicy(r.path.slice(7) as PolicyKey, undefined)
+                            : r.path === 'burn_in_sessions'
+                              ? setD((x) => ({ ...x, burnIn: String(defaults.burn_in_sessions) }))
+                              : r.path === 'preset'
+                                ? setD((x) => ({ ...x, preset: defaults.preset ?? '' }))
+                                : setPolicy(r.path.slice(7) as PolicyKey, undefined)
                         }
                       >
                         Reset

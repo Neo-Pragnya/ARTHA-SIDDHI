@@ -7,18 +7,20 @@ import { useCallback } from 'react';
 import { api, unwrap, useRunId } from '../../lib/api.ts';
 import { runScope } from '../../lib/keys.ts';
 import { MAX_PAGE } from '../../lib/queries.ts';
-import type { PlanTrailResponse } from '../../lib/types.ts';
+import type { PlanTrailResponse, TradingDay } from '../../lib/types.ts';
 
 export const LIST_LIMIT = MAX_PAGE;
 
-export function usePlans() {
+/**
+ * Plans of the run: `shadow=` from the Real / Shadow / All filter and `day=` when one session is in view (the server
+ * filters both, so the 500-row page holds the plans asked for).
+ */
+export function usePlans(shadow: 'exclude' | 'only' | 'include' = 'exclude', day: TradingDay | null = null) {
   const run = useRunId();
+  const query = { limit: LIST_LIMIT, shadow, ...(day ? { day } : {}) };
   return useQuery({
-    queryKey: runScope(run, 'plans', { limit: LIST_LIMIT }),
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/runs/{run_id}/plans', { params: { path: { run_id: run }, query: { limit: LIST_LIMIT } } }),
-      ),
+    queryKey: runScope(run, 'plans', query),
+    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/plans', { params: { path: { run_id: run }, query } })),
   });
 }
 
@@ -35,8 +37,8 @@ export function usePlanTrail(id: number | null) {
 }
 
 /**
- * Trails for several plans, for the list's quantity and binding-bound columns: `GET /plans` carries no allocation
- * (an API gap, see the WP-21 report), so each listed plan's trail is read; the cache is shared with the inspector.
+ * Trails for several plans. The list items carry the allocation (`qty`, `binding`), so this is used only for shadow
+ * plans, whose resolution (target, stop, timeout, not entered) is in the trail; the cache is shared with the inspector.
  */
 export function usePlanTrails(ids: readonly number[]): Map<number, PlanTrailResponse | undefined> {
   const run = useRunId();
@@ -47,15 +49,13 @@ export function usePlanTrails(ids: readonly number[]): Map<number, PlanTrailResp
   return useQueries({ queries: ids.map((id) => trailQuery(run, id)), combine });
 }
 
-export function useAbstentions() {
+/** Abstentions of the run, `day=` when one session is in view. */
+export function useAbstentions(day: TradingDay | null = null) {
   const run = useRunId();
+  const query = { limit: LIST_LIMIT, ...(day ? { day } : {}) };
   return useQuery({
-    queryKey: runScope(run, 'abstentions', { limit: LIST_LIMIT }),
+    queryKey: runScope(run, 'abstentions', query),
     queryFn: async () =>
-      unwrap(
-        await api.GET('/runs/{run_id}/abstentions', {
-          params: { path: { run_id: run }, query: { limit: LIST_LIMIT } },
-        }),
-      ),
+      unwrap(await api.GET('/runs/{run_id}/abstentions', { params: { path: { run_id: run }, query } })),
   });
 }

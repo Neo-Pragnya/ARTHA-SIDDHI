@@ -41,11 +41,11 @@ test('new paper run: validation, overrides as a diff, then the Desk', async ({ p
   await expect(page).toHaveURL(/new=1/);
   const form = page.getByRole('form', { name: 'New paper run' });
   await expect(form.getByTestId('overrides-diff')).toContainText('No overrides');
-  await form.getByLabel('Sessions').fill('0');
+  await form.getByLabel('Sessions', { exact: true }).fill('0');
   await form.getByRole('button', { name: 'Create and open Desk' }).click();
   await expect(form.getByText('Between 1 and 250 sessions.')).toBeVisible();
-  await expect(form.getByLabel('Sessions')).toBeFocused();
-  await form.getByLabel('Sessions').fill('3');
+  await expect(form.getByLabel('Sessions', { exact: true })).toBeFocused();
+  await form.getByLabel('Sessions', { exact: true }).fill('3');
   await form.getByLabel('Universe size').fill('60');
   await form.getByRole('button', { name: /Edit policy fields/ }).click();
   await form.getByLabel('risk per trade').fill('0.0025');

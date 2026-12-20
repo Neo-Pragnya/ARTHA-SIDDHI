@@ -4,7 +4,6 @@
  * and the manual order form (validation and the gate decision that answers it).
  */
 import { codeText } from '../../lib/format.ts';
-import { parseTs } from '../../lib/time.ts';
 import {
   type Evidence,
   type InferenceResult,
@@ -19,7 +18,6 @@ import {
   type ScreenerRow,
   type Tag,
   type TradePlan,
-  type Ts,
 } from '../../lib/types.ts';
 
 // ─────────────────────────── screener ───────────────────────────
@@ -67,7 +65,7 @@ export function filterScreener(rows: readonly ScreenerRow[], q: string, tag: Tag
   return rows.filter((r) => {
     if (tag && !r.tags.includes(tag)) return false;
     if (terms.length === 0) return true;
-    const hay = [r.ticker, ...r.tags.map(tagText), ...r.rejections.map(codeText), r.top_pattern ?? '']
+    const hay = [r.ticker, ...r.tags.map(tagText), ...r.rejections.map(codeText), r.top_pattern?.kind ?? '']
       .join(' ')
       .toLowerCase();
     return terms.every((t) => hay.includes(t));
@@ -268,20 +266,13 @@ export function buildOrder(
 }
 
 /**
- * The gate's decision on a manual order: the newest decision about this symbol with subject `manual` at or after
- * the time the command was accepted for, ignoring decisions that existed before the order was sent (`seen`).
+ * The gate's decision on a manual order: the decision carrying the `client_ref` the acknowledgement returned
+ * (docs/04 §7; the engine stamps it on the decision, the order and its intent).
  */
 export function matchDecision(
   decisions: readonly RiskDecision[] | undefined,
-  symbol: number | null | undefined,
-  after: Ts | null,
-  seen: ReadonlySet<number> = new Set(),
+  clientRef: string | null | undefined,
 ): RiskDecision | null {
-  if (!decisions || symbol === null || symbol === undefined) return null;
-  const t = after ? (parseTs(after) ?? 0) : 0;
-  const xs = decisions.filter(
-    (d) =>
-      d.subject.type === 'manual' && d.subject.symbol === symbol && !seen.has(d.id) && (parseTs(d.as_of) ?? 0) >= t,
-  );
-  return xs.sort((a, b) => b.as_of.localeCompare(a.as_of) || b.id - a.id)[0] ?? null;
+  if (!decisions || !clientRef) return null;
+  return decisions.find((d) => d.client_ref === clientRef) ?? null;
 }

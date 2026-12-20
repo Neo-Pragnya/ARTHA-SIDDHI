@@ -118,6 +118,41 @@ test('abstentions tab answers why nothing was proposed', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Abstention evidence' })).toBeVisible();
 });
 
+test('shadow plans: Real by default, Shadow and All in the URL, marked rows, no size or gate sections', async ({
+  page,
+}) => {
+  await page.goto('/plans');
+  const views = page.getByRole('group', { name: 'Real or shadow plans' });
+  await expect(views.getByRole('button', { name: /^Real/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(plansTable(page).locator('tbody tr.as-row-shadow')).toHaveCount(0);
+  await views.getByRole('button', { name: /^Shadow/ }).click();
+  await expect(page).toHaveURL(/shadow=shadow/);
+  const shadowRows = plansTable(page).locator('tbody tr');
+  await expect(shadowRows.first()).toBeVisible();
+  await expect(plansTable(page).locator('tbody tr:not(.as-row-shadow)')).toHaveCount(0);
+  await expect(shadowRows.first().getByTestId('shadow-status')).toBeVisible();
+  await shadowRows.first().click();
+  const t = trail(page);
+  await expect(t.getByRole('heading', { level: 2, name: /^Shadow plan \d+ ·/ })).toBeVisible();
+  await expect(t.getByTestId('shadow-note')).toContainText('never sized');
+  await expect(t.getByRole('heading', { name: /Shadow resolution/ })).toBeVisible();
+  await expect(t.getByRole('heading', { name: /Size|Why approved or rejected/ })).toHaveCount(0);
+  await views.getByRole('button', { name: /^All/ }).click();
+  await expect(page).toHaveURL(/shadow=all/);
+  await page.reload();
+  await expect(views.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('an abstention links to its shadow plan', async ({ page }) => {
+  await page.goto('/plans?tab=abstentions');
+  const link = page.getByTestId('abstention-plan-link').first();
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/shadow=all/);
+  await expect(page).toHaveURL(/plan=\d+/);
+  await expect(trail(page).getByTestId('shadow-note')).toBeVisible();
+});
+
 test('empty fixture: says what is missing', async ({ page }) => {
   await page.goto('/plans?fixture=empty');
   await expect(page.getByText(/^No plans for /)).toBeVisible();
