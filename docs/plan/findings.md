@@ -147,6 +147,14 @@ First written by WP-43 (first pass) at `phase-1` c98a518 from the package record
 91. **Fixtures live in `web/fixtures/`**, not `src/fixtures/` as docs/12 had said. Where: [wp-01](reports/wp-01.md). Package: WP-01.
 92. **Fifteen API needs** were found while building on fixtures (allocation on plan lists, day filters, pending settlements, `client_ref`, RV-pace series, …); fourteen decided yes in WP-33. Where: [console-integration](reports/console-integration.md), [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md). Package: WP-20 … WP-22.
 
+105. **50 symbols give no setup on seed 7**, in the default configuration and under the exercise preset alike, so the real end-to-end suite runs both of its runs on 200 symbols. Where: [wp-40](reports/wp-40.md), [contract-changes](contract-changes.md). Package: WP-40.
+106. **The console showed exposure and open-risk checks as percentages of equity** while the gate records dollars (and shares for the liquidity cap): "162,960.0% against 1,000,000.0%". Values are now shown in their units and the fixtures use the gate's units. Where: [wp-40](reports/wp-40.md). Package: found by WP-40 in the real run.
+107. **After a burn-in the first reported session opens with a scan already on the screener at 07:00 ET**, so a manual order sent then is refused as outside the session; the end-to-end test steps to the regular session's first scan before ordering. Where: [wp-40](reports/wp-40.md). Package: WP-40.
+108. **A list page stops at 500 rows** (`MAX_LIMIT`), and a 3-session, 200-symbol run has more abstentions than that; the console now says "The first 500 … choose one day to see the rest" instead of presenting the page as the whole list. Paging is not built. Where: [wp-40](reports/wp-40.md). Package: WP-40.
+109. **The live run's calibration counts no burn-in cases** (`from_burn_in = 0`) although its burn-in resolved 19: burn-in is never stored, as WP-32 recorded. The console prints both numbers side by side. Where: [wp-40](reports/wp-40.md), [wp-32](reports/wp-32.md). Package: WP-40.
+110. **Across-seed expectancy and Sharpe are 0, not null, when every seed is below the sample-size gate**; the console reads them as "n too small". Where: [wp-40](reports/wp-40.md). Package: WP-40 (engine side not changed).
+111. **The OpenAPI document referred to four schemas it did not define** (`Timeframe`, `Every`, `GroupKey`, `ShadowQuery`); the console's type generator had filled them in by hand. Now defined; the generator fails on any missing schema. Where: [contract-changes](contract-changes.md). Package: WP-40.
+
 ## Documentation site
 
 93. **The guides were written while the CLI was a skeleton**, so nine commands are stated from the specification and must be run in WP-42. Where: [wp-41](reports/wp-41.md). Package: WP-41.
