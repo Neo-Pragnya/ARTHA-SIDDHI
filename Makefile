@@ -6,7 +6,7 @@ SHELL := /bin/bash
 ENV := export PATH="$$HOME/.cargo/bin:$$PATH"; unset CONDA_PREFIX;
 PYTHON ?= python3
 
-.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run
+.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -39,6 +39,9 @@ e2e: ## Build the console, start the binary at a fixed seed, run Playwright (WP-
 docs-site: ## Build website/ and check links (WP-41)
 	@if [ -f website/package.json ]; then cd website && npm ci && npm run build; \
 	else echo "make docs-site: not available until WP-41 adds website/"; exit 2; fi
+
+market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10 (release build, WP-11)
+	@$(ENV) cargo test --release -p artha-market --test stats -- --ignored --nocapture
 
 codemap: ## Regenerate CODEMAP.md from the public items of every crate
 	@$(PYTHON) tools/codemap.py
