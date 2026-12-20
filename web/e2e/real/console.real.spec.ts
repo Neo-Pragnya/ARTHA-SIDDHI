@@ -150,8 +150,9 @@ test('the run plays unpaced to its end; the console shows it completed and stops
   const clock = await data<{ sessions_done: number }>(page.request, `/runs/${runId}/clock`);
   expect(clock.sessions_done).toBe(SESSIONS);
   await page.reload();
-  await expect(page.getByRole('banner').getByText('COMPLETED')).toBeVisible();
-  await expect(page.getByTestId('clock-play')).toBeDisabled();
+  await expect(page.getByTestId('run-ended')).toContainText('COMPLETED');
+  await expect(page.getByTestId('clock-play')).toHaveCount(0);
+  await expect(page.getByTestId('kill-switch')).toBeDisabled();
 });
 
 test('Plans: a funded plan shows its trail with allocation, gate decision, orders and fills', async ({ page }) => {

@@ -9,7 +9,9 @@ Phase 1 runs on a synthetic market. Every screen shows the footer "Synthetic mar
 src/main.tsx          router (createBrowserRouter, every screen lazy-loaded), query client, live binding
 src/tokens/           tokens.css (all --as- variables, dark + light) and tokens.json (same values, for tests)
 src/index.css         Tailwind 4 theme mapped to the tokens; .as-btn, .as-input, .as-table
-src/lib/types.ts      wire types: the ONLY place app code imports engine types from
+src/lib/types.ts      wire types: the ONLY place app code imports engine types from (aliases of schema.d.ts)
+src/lib/schema.d.ts   generated from the engine's openapi.json by `npm run contracts`; do not edit
+src/lib/adapt/        small functions that bridge the engine's answers to the screens; each says what it waits for
 src/lib/api.ts        typed REST client, ApiError, query client, refreshAfterChange
 src/lib/live*.ts      WebSocket client: live store, sequence/heartbeat/backoff, query invalidation
 src/lib/format.ts     every number, price, percentage and probability on screen goes through here
@@ -27,7 +29,7 @@ src/ui/BucketMark.tsx a bucket as its letter mark on its hue plus the name
 src/ui/shell/         Layout, GlobalBar, Rail, CommandMenu, shortcuts, screens list
 src/pages/<screen>/   one folder per route; index.tsx default-exports the page
 fixtures/             deterministic fixture engine used by `dev:fixtures` and tests
-test/                 Vitest (node) for pure modules;  e2e/  Playwright
+test/                 Vitest (node) for pure modules;  e2e/  Playwright (fixtures);  e2e/real/  against the binary
 ```
 
 ## Commands
@@ -39,6 +41,7 @@ test/                 Vitest (node) for pure modules;  e2e/  Playwright
 | `npm run check`        | Biome, `tsc --noEmit`, Vitest                                                                                  |
 | `npm run build`        | type check and production build into `dist/`                                                                   |
 | `npm run e2e`          | Playwright against `dev:fixtures` (first time: `npx playwright install chromium`); `AS_E2E_PORT` sets the port |
+| `npm run e2e:real`     | Playwright against the release binary (`$ARTHA_BIN` or `$CARGO_TARGET_DIR/release/artha`) on free ports       |
 | `npm run contracts`    | regenerate `src/lib/schema.d.ts` from the engine's `openapi.json`                                              |
 
 Open `/dev/kit` for the component gallery; `?state=empty|loading|error|long` shows other table states.

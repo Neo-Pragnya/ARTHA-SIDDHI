@@ -300,3 +300,24 @@ export function rvPacePoints(bars: readonly Bar[], sigmaDay: number | null | und
   }
   return out;
 }
+
+/**
+ * Position on the chart's own axis: the index of the last bar at or before `t`, as a fraction of the bar count.
+ * The price chart spaces bars evenly and closes the gaps between sessions, so a pane drawn on clock time would not
+ * line up with it (a weekend took most of the width). Null outside the bars.
+ */
+export function barAxis(barTimes: readonly Ts[]): (t: number) => number | null {
+  const ms = barTimes.map((x) => parseTs(x) ?? 0);
+  const n = ms.length;
+  return (t) => {
+    if (n === 0 || t < ms[0]! || t > ms[n - 1]! + 60_000) return null;
+    let lo = 0;
+    let hi = n - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (ms[mid]! <= t) lo = mid;
+      else hi = mid - 1;
+    }
+    return n > 1 ? lo / (n - 1) : 0;
+  };
+}

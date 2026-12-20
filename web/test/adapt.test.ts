@@ -3,6 +3,7 @@ import { backtestProgress, isStillRunning, listOrder } from '../src/lib/adapt/ba
 import { acceptsClock, endedText } from '../src/lib/adapt/clock.ts';
 import { appliesAfter } from '../src/lib/adapt/commands.ts';
 import { sessionBars, sessionCloses } from '../src/lib/adapt/evaluation.ts';
+import { evidenceKey, uniqueEvidence } from '../src/lib/adapt/evidence.ts';
 import { barsOf } from '../src/lib/adapt/live.ts';
 import { ApiError } from '../src/lib/api.ts';
 import type { BacktestListItem, Bar, ChannelFrame } from '../src/lib/types.ts';
@@ -99,5 +100,33 @@ describe('session bars', () => {
     expect(sessionCloses([pt('bad', 1), pt('2025-01-02T15:00:00.000Z', 5), pt('2025-01-02T14:00:00.000Z', 4)])).toEqual(
       [{ day: '2025-01-02', equity: 5 }],
     );
+  });
+});
+
+describe('evidence', () => {
+  const ev = (key: string, value: number | null) => ({ key, value, norm: null, weight: 1, missing: false, note: null });
+  it('drops exact repeats and keeps differing items that share a key', () => {
+    const items = [ev('a', 1), ev('b', 2), ev('a', 1), ev('a', 3)];
+    expect(uniqueEvidence(items).map((e) => [e.key, e.value])).toEqual([
+      ['a', 1],
+      ['b', 2],
+      ['a', 3],
+    ]);
+    expect(evidenceKey(ev('a', 1), 2)).toBe('a#2');
+  });
+});
+
+describe('barAxis', () => {
+  it('places points on the chart bar index, closing overnight gaps', async () => {
+    const { barAxis } = await import('../src/pages/symbol/chart-model.ts');
+    const bars = ['2026-03-02T20:58:00Z', '2026-03-02T20:59:00Z', '2026-03-03T14:30:00Z', '2026-03-03T14:31:00Z'];
+    const at = barAxis(bars);
+    expect(at(Date.parse('2026-03-02T20:58:00Z'))).toBe(0);
+    // Overnight time sits on the last bar before it, not halfway across the pane.
+    expect(at(Date.parse('2026-03-03T02:00:00Z'))).toBeCloseTo(1 / 3);
+    expect(at(Date.parse('2026-03-03T14:30:30Z'))).toBeCloseTo(2 / 3);
+    expect(at(Date.parse('2026-03-03T14:31:00Z'))).toBe(1);
+    expect(at(Date.parse('2026-03-01T00:00:00Z'))).toBeNull();
+    expect(barAxis([])(0)).toBeNull();
   });
 });

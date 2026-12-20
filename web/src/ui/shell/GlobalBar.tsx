@@ -3,7 +3,7 @@
  * portfolio figures from the `portfolio` channel, kill switch (confirmed), theme and command menu.
  */
 import { useState } from 'react';
-import { acceptsClock } from '../../lib/adapt/clock.ts';
+import { acceptsClock, endedText } from '../../lib/adapt/clock.ts';
 import { change, money, moneySigned, pct } from '../../lib/format.ts';
 import { toggleTheme, useTheme } from '../../lib/theme.ts';
 import { formatClock } from '../../lib/time.ts';
@@ -118,8 +118,14 @@ export function GlobalBar() {
         <span className="sr-only xl:not-sr-only">ARTHA SIDDHI</span>
       </span>
       <RunBadge />
-      {clock && !acceptsClock(clock.status) && <StateBadge state={clock.status} />}
-      <TransportControls />
+      {/* Once the run has ended the clock takes no commands (409): its status replaces the transport. */}
+      {clock && !acceptsClock(clock.status) ? (
+        <span title={endedText(clock.status) ?? undefined} data-testid="run-ended">
+          <StateBadge state={clock.status} />
+        </span>
+      ) : (
+        <TransportControls />
+      )}
       <span className="flex items-baseline gap-1 whitespace-nowrap">
         <span className="sr-only text-meta text-muted xl:not-sr-only">Virtual</span>
         <time className="tabular font-semibold" dateTime={clock?.now ?? undefined} data-testid="virtual-clock">

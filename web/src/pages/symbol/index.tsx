@@ -70,6 +70,8 @@ function SymbolScreen() {
   const chartBars = bars.data ?? [];
   const span: [Ts, Ts] | null =
     tf !== '1d' && chartBars.length > 1 ? [chartBars[0]!.ts, chartBars[chartBars.length - 1]!.ts] : null;
+  // The panes follow the chart's evenly spaced bars, so their lines sit under the candles they belong to.
+  const axis = span ? chartBars.map((b) => b.ts) : undefined;
   const top = topIntradayKind(history.data ?? []);
   const topStatus = history.data?.[history.data.length - 1]?.intraday.find((h) => h.kind === top)?.prob;
   const sigma = inference.data?.vol.sigma_day ?? null;
@@ -140,6 +142,7 @@ function SymbolScreen() {
               domain={[0, 100]}
               refs={[30, 70]}
               span={span}
+              axis={axis}
               fmt={(x) => num(x, 1)}
               empty={ind.error ? 'Indicators failed to load' : 'Not in the indicator response'}
             />
@@ -149,6 +152,7 @@ function SymbolScreen() {
               domain={[0, 1]}
               refs={[0.5]}
               span={span ?? todaySpan}
+              axis={axis}
               fmt={(x) => num(x, 2)}
               note={topStatus ? `${topStatus.status} n=${topStatus.n} · top day type now` : undefined}
               empty={history.error ? 'History failed to load' : 'No inference history yet'}
@@ -158,6 +162,7 @@ function SymbolScreen() {
               points={pace}
               refs={[1]}
               span={span ?? todaySpan}
+              axis={axis}
               fmt={(x) => multiple(x, 2)}
               note={`Console estimate, flat profile · engine ${multiple(fs?.intraday.rv_pace, 2)}`}
               empty="Needs σ day and today's bars"

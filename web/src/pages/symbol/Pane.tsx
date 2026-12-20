@@ -6,7 +6,7 @@
 import { parseTs } from '../../lib/time.ts';
 import type { Ts } from '../../lib/types.ts';
 import { linear } from '../../ui/charts/geometry.ts';
-import { type PanePoint, paneSummary } from './chart-model.ts';
+import { barAxis, type PanePoint, paneSummary } from './chart-model.ts';
 
 const W = 1000;
 const H = 40;
@@ -17,6 +17,7 @@ export function Pane({
   domain,
   refs = [],
   span,
+  axis,
   fmt,
   note,
   empty,
@@ -28,28 +29,40 @@ export function Pane({
   refs?: readonly number[];
   /** Time range of the x axis (the chart's bars). */
   span: [Ts, Ts] | null;
+  /** The chart's bar times: when given, x follows the chart's evenly spaced bars instead of clock time. */
+  axis?: readonly Ts[];
   fmt: (x: number) => string;
   note?: string;
   empty: string;
 }) {
-  const s = paneSummary(points, fmt);
-  const finite = points.filter((p) => p.value !== null && Number.isFinite(p.value)) as { ts: Ts; value: number }[];
-  const t0 = parseTs(span?.[0]) ?? parseTs(finite[0]?.ts) ?? 0;
-  const t1 = parseTs(span?.[1]) ?? parseTs(finite[finite.length - 1]?.ts) ?? 1;
+  const s0 = parseTs(span?.[0]);
+  const s1 = parseTs(span?.[1]);
+  // Only what lies on the chart's range is drawn and summarised.
+  const shown = points.filter((p) => {
+    const t = parseTs(p.ts);
+    return t !== null && (s0 === null || t >= s0) && (s1 === null || t <= s1 + 60_000);
+  });
+  const s = paneSummary(shown, fmt);
+  const finite = shown.filter((p) => p.value !== null && Number.isFinite(p.value)) as { ts: Ts; value: number }[];
+  const t0 = s0 ?? parseTs(finite[0]?.ts) ?? 0;
+  const t1 = s1 ?? parseTs(finite[finite.length - 1]?.ts) ?? 1;
+  const onBars = axis && axis.length > 1 ? barAxis(axis) : null;
   const vals = finite.map((p) => p.value);
   const lo = domain?.[0] ?? Math.min(...vals, ...refs);
   const hi = domain?.[1] ?? Math.max(...vals, ...refs);
-  const x = linear([t0, t1 > t0 ? t1 : t0 + 1], [0, W]);
+  const clock = linear([t0, t1 > t0 ? t1 : t0 + 1], [0, W]);
+  const x = (t: number): number | null => (onBars ? ((f) => (f === null ? null : f * W))(onBars(t)) : clock(t));
   const y = linear([lo, hi > lo ? hi : lo + 1], [H - 4, 4]);
   let d = '';
   let pen = false;
-  for (const p of points) {
+  for (const p of shown) {
     const t = parseTs(p.ts);
-    if (p.value === null || !Number.isFinite(p.value) || t === null || t < t0) {
+    const px = t === null ? null : x(t);
+    if (p.value === null || !Number.isFinite(p.value) || t === null || t < t0 || px === null) {
       pen = false;
       continue;
     }
-    d += `${pen ? 'L' : 'M'}${x(t).toFixed(1)},${y(p.value).toFixed(1)}`;
+    d += `${pen ? 'L' : 'M'}${px.toFixed(1)},${y(p.value).toFixed(1)}`;
     pen = true;
   }
   return (

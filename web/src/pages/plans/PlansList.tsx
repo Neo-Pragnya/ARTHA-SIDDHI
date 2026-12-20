@@ -86,7 +86,7 @@ const columns: Column<PlanRow>[] = [
         {entryShort(r.plan.entry, r.tick)}
       </span>
     ),
-    className: 'w-24',
+    className: 'w-28',
   },
   {
     id: 'stop',
@@ -94,7 +94,7 @@ const columns: Column<PlanRow>[] = [
     numeric: true,
     sortValue: (r) => r.plan.stop_px,
     cell: (r) => price(r.plan.stop_px, r.tick),
-    className: 'w-16',
+    className: 'w-20',
   },
   {
     id: 'target',
@@ -107,7 +107,7 @@ const columns: Column<PlanRow>[] = [
         {r.plan.targets.length > 1 ? ` +${r.plan.targets.length - 1}` : ''}
       </span>
     ),
-    className: 'hidden w-16 min-[90rem]:table-cell',
+    className: 'hidden w-20 min-[90rem]:table-cell',
   },
   {
     id: 'rps',
