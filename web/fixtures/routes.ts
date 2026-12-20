@@ -61,7 +61,7 @@ const STATUS: Record<ApiErrorCode, number> = {
 
 export function fail(code: ApiErrorCode, message: string): FixtureResponse {
   const id = `req_${(++requestCounter).toString(16).padStart(8, '0')}fixture`;
-  const body: ApiErrorBody = { error: { code, message, request_id: id } };
+  const body: ApiErrorBody = { error: { code, message, request_id: id, details: null } };
   return { status: STATUS[code], body };
 }
 
@@ -140,7 +140,7 @@ on('POST', '/runs/{run}/clock', (s, _m, r) => {
   const cmd = r.body as ClockCommand;
   if (!cmd || !['play', 'pause', 'step', 'stop'].includes(cmd.action))
     return fail('bad_request', 'Unknown clock action.');
-  if (cmd.speed !== undefined && ![0, 1, 10, 60, 300, 600].includes(cmd.speed))
+  if (cmd.speed !== undefined && cmd.speed !== null && ![0, 1, 10, 60, 300, 600].includes(cmd.speed))
     return fail('unprocessable', 'Speed must be 0, 1, 10, 60, 300 or 600.');
   return ok(s, s.command(cmd), 202, true);
 });
@@ -266,6 +266,7 @@ on('GET', '/runs/{run}/plans/{id}', (s, m) => {
     orders,
     fills: a.fills.filter((f) => orders.some((o) => o.id === f.order)),
     trade: a.trades.find((t) => t.plan === plan.id) ?? null,
+    resolution: null,
   };
   return ok(s, trail);
 });
@@ -420,16 +421,18 @@ on('GET', '/backtests', (s, _m, r) => {
     report_id: 'bt_fixture01',
     label: 'Fixture backtest',
     status: 'completed',
-    created_wall: '2025-01-13T20:00:00.000Z',
     seeds: 20,
+    seeds_done: 20,
     net_median: 412.5,
+    expectancy_r: 0.08,
+    error: null,
   };
   return ok(s, emptyish(r) ? [] : [item]);
 });
 on('GET', '/backtests/{id}', (s, m) =>
   m.id === 'bt_fixture01' ? ok<BacktestReport>(s, backtestReport(s)) : fail('not_found', `No report ${m.id}.`),
 );
-on('DELETE', '/backtests/{id}', (s) => accepted(s, false));
+on('DELETE', '/backtests/{id}', (s, m) => ok(s, { deleted: m.id ?? '' }, 200, false));
 
 /** Routes one request (path relative to `/api/v1`). */
 export function route(s: FixtureSession, req: FixtureRequest): FixtureResponse {

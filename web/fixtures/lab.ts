@@ -71,9 +71,11 @@ function state(s: FixtureSession): LabState {
             report_id: 'bt_fixture01',
             label: 'Fixture backtest',
             status: 'completed',
-            created_wall: '2025-01-13T20:00:00.000Z',
             seeds: 20,
+            seeds_done: 20,
             net_median: null,
+            expectancy_r: null,
+            error: null,
           },
           seeds: Array.from({ length: 20 }, (_, i) => i + 1),
           sessions: 20,
@@ -86,9 +88,11 @@ function state(s: FixtureSession): LabState {
             report_id: 'bt_k3v9m2x7p4q1',
             label: 'Wider targets sweep',
             status: 'running',
-            created_wall: '2025-01-14T14:05:00.000Z',
             seeds: 12,
+            seeds_done: 3,
             net_median: null,
+            expectancy_r: null,
+            error: null,
           },
           seeds: Array.from({ length: 12 }, (_, i) => i + 21),
           sessions: 10,
@@ -119,7 +123,7 @@ function seedRun(st: LabState, bt: Backtest, seed: number): StoredRun {
   cfg.config_hash = bt.hash;
   const trades = storedTrades(seed + 100, 26 + ((seed * 7) % 30), days);
   const info = { ...runInfo(cfg, 'completed', trades.at(-1)?.exit_ts ?? null, days.length, 900 + seed) };
-  info.created_wall = bt.item.created_wall;
+  info.created_wall = '2025-01-13T20:00:00.000Z';
   const run = { info, trades, days };
   st.cache.set(id, run);
   return run;
@@ -179,11 +183,17 @@ function report(s: FixtureSession, st: LabState, bt: Backtest): BacktestReport {
 }
 
 function listItem(s: FixtureSession, st: LabState, bt: Backtest): BacktestListItem {
-  if (bt.item.status !== 'completed') return bt.item;
-  return { ...bt.item, net_median: Math.round(report(s, st, bt).net_return.median * 100_000 * 100) / 100 };
+  if (bt.item.status !== 'completed') return { ...bt.item, seeds_done: bt.done };
+  const r = report(s, st, bt);
+  return {
+    ...bt.item,
+    seeds_done: bt.seeds.length,
+    net_median: Math.round(r.net_return.median * 100_000 * 100) / 100,
+    expectancy_r: r.expectancy_r.median,
+  };
 }
 
-/** Advances a running backtest by one poll. */
+/** Advances a running backtest by one poll of the list (the engine's list shows `seeds_done`). */
 function poll(bt: Backtest): void {
   if (bt.item.status !== 'running') return;
   bt.done = Math.min(bt.seeds.length, bt.done + bt.step);
@@ -257,9 +267,11 @@ function createBacktest(s: FixtureSession, st: LabState, r: FixtureRequest, h: L
       report_id: id,
       label: b?.label || null,
       status: 'running',
-      created_wall: toTs(s.market.now),
       seeds: seeds.length,
+      seeds_done: 0,
       net_median: null,
+      expectancy_r: null,
+      error: null,
     },
     seeds,
     sessions: Math.min(20, b?.sessions ?? 20),
@@ -277,6 +289,7 @@ function storedClock(run: StoredRun): ClockState {
     speed: 60,
     paused: true,
     day: run.days.at(-1) ?? '',
+    status: run.info.status,
     session: 'closed',
     bucket: null,
     minute_of_session: null,
@@ -299,8 +312,14 @@ export function labRoute(s: FixtureSession, r: FixtureRequest, h: LabHelpers): F
   const { method: m, path } = r;
   if (path === '/runs' && m === 'GET') return h.ok(s, runsList(s, st, r));
   if (path === '/runs' && m === 'POST') return createRun(s, st, r, h);
-  if (path === '/backtests' && m === 'GET')
-    return h.ok(s, r.variant === 'empty' ? [] : st.backtests.map((bt) => listItem(s, st, bt)));
+  if (path === '/backtests' && m === 'GET') {
+    if (r.variant === 'empty') return h.ok(s, []);
+    for (const bt of st.backtests) poll(bt);
+    return h.ok(
+      s,
+      st.backtests.map((bt) => listItem(s, st, bt)),
+    );
+  }
   if (path === '/backtests' && m === 'POST') return createBacktest(s, st, r, h);
   const bm = /^\/backtests\/([^/]+)$/.exec(path);
   if (bm) {
@@ -308,11 +327,11 @@ export function labRoute(s: FixtureSession, r: FixtureRequest, h: LabHelpers): F
     if (!bt) return fail('not_found', `No report ${bm[1]}.`);
     if (m === 'DELETE') {
       st.backtests = st.backtests.filter((x) => x !== bt);
-      return h.accepted(s, false);
+      return h.ok(s, { deleted: bt.item.report_id }, 200, false);
     }
-    const out = report(s, st, bt);
-    poll(bt);
-    return h.ok(s, out);
+    // Like the engine: the report exists once every seed has finished (409 until then).
+    if (bt.item.status === 'running') return fail('conflict', `Backtest ${bm[1]} is still running.`);
+    return h.ok(s, report(s, st, bt));
   }
   const rm = /^\/runs\/([^/]+)(\/.*)?$/.exec(path);
   if (!rm) return null;
@@ -338,7 +357,7 @@ export function labRoute(s: FixtureSession, r: FixtureRequest, h: LabHelpers): F
   if (m === 'DELETE' && sub === '') {
     st.stored = st.stored.filter((x) => x !== run);
     st.cache.delete(id);
-    return h.accepted(s, false);
+    return h.ok(s, { deleted: id }, 200, false);
   }
   if (m === 'GET') {
     const by = r.query.get('by') ?? 'strategy';

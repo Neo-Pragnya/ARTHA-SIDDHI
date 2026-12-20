@@ -152,6 +152,15 @@ export function truthReport(s: FixtureSession): TruthReport {
   const labels = ['spike_fade', 'trend_up', 'plunge_recover', 'trend_down', 'range'] as const;
   return {
     sessions: s.sessionsDone,
+    day_type_first_confident: {
+      by_checkpoint: [
+        { at: '10:00', count: 23 },
+        { at: '11:00', count: 26 },
+        { at: '13:00', count: 18 },
+        { at: '15:00', count: 14 },
+      ],
+      never: 66,
+    },
     regime_accuracy: 0.71,
     regime_log_loss: 0.82,
     regime_log_loss_uniform: 1.386,

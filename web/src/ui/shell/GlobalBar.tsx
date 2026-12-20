@@ -119,7 +119,7 @@ export function GlobalBar() {
       <TransportControls />
       <span className="flex items-baseline gap-1 whitespace-nowrap">
         <span className="sr-only text-meta text-muted xl:not-sr-only">Virtual</span>
-        <time className="tabular font-semibold" dateTime={clock?.now} data-testid="virtual-clock">
+        <time className="tabular font-semibold" dateTime={clock?.now ?? undefined} data-testid="virtual-clock">
           {formatClock(clock?.now)}
         </time>
       </span>

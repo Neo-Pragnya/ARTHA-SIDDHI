@@ -4,6 +4,7 @@
  * invalidation coalescer, the reconnect schedule and the connection state machine. `lib/live.ts` wires them to the
  * real WebSocket, `requestAnimationFrame`, `document.hidden` and TanStack Query.
  */
+import { ALERTS_STATE_KEY, barsOf } from './adapt/live.ts';
 import type { Channel, ChannelFrame, ClientFrame, IdsChannel, ServerFrame } from './types.ts';
 
 // ─────────────────────────── store ───────────────────────────
@@ -205,12 +206,26 @@ export const SILENCE_MS = 30_000;
 
 // ─────────────────────────── applying frames ───────────────────────────
 
-/** Writes a data frame into the store; returns the ids channel when the frame is an ids notification. */
+/**
+ * Writes a data frame into the store; returns the ids channel when the frame is an ids notification (a `changed`
+ * frame, or the empty `snapshot` sent on subscribe, after which the client refetches). A `bars.*` key holds the
+ * latest completed bar, whether it came alone or in the subscribe snapshot; the `alerts` subscribe snapshot (run
+ * status and kill state) is kept under its own key so the `alerts` key always holds an alert.
+ */
 export function applyFrame(store: LiveStore, frame: ChannelFrame): IdsChannel | null {
   if (isIdsChannel(frame.ch)) return frame.ch;
   if (frame.ch === 'quotes' && frame.type === 'delta') {
     for (const row of frame.data.rows) store.set(quoteKey(row[0]), row);
     store.set('quotes', frame.data);
+    return null;
+  }
+  if (frame.ch.startsWith('bars.')) {
+    const last = barsOf(frame).at(-1);
+    if (last) store.set(frame.ch, last);
+    return null;
+  }
+  if (frame.ch === 'alerts' && frame.type === 'snapshot') {
+    store.set(ALERTS_STATE_KEY, frame.data);
     return null;
   }
   store.set(frame.ch, frame.data);

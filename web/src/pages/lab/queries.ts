@@ -3,9 +3,10 @@
  * backtests (polled while running) and truth reports.
  */
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isStillRunning } from '../../lib/adapt/backtests.ts';
 import { api, errorText, refreshAfterChange, unwrap } from '../../lib/api.ts';
 import { globalKeys, runScope } from '../../lib/keys.ts';
-import type { BacktestListItem, CreateBacktestBody, CreateRunBody, RunId } from '../../lib/types.ts';
+import type { CreateBacktestBody, CreateRunBody, RunId } from '../../lib/types.ts';
 import { announce } from '../../ui/store.ts';
 
 /** Poll interval while a backtest runs (ms). */
@@ -85,28 +86,16 @@ export function useBacktests() {
   });
 }
 
-/** One report, polled every second while it is running. */
+/**
+ * One report. The engine answers `409` until every seed has finished, so while that is the answer the report is
+ * asked for again every second (progress comes from the list item, `lib/adapt/backtests.ts`).
+ */
 export function useBacktest(id: string | null) {
   return useQuery({
     queryKey: globalKeys.backtest(id ?? '-'),
     enabled: !!id,
     queryFn: async () => unwrap(await api.GET('/backtests/{report_id}', { params: { path: { report_id: id ?? '' } } })),
-    refetchInterval: (q) => (q.state.data?.status === 'running' ? POLL_MS : false),
-  });
-}
-
-/** Reports of running backtests, for their progress in the list. */
-export function useRunningReports(items: readonly BacktestListItem[]) {
-  return useQueries({
-    queries: items
-      .filter((i) => i.status === 'running')
-      .map((i) => ({
-        queryKey: globalKeys.backtest(i.report_id),
-        queryFn: async () =>
-          unwrap(await api.GET('/backtests/{report_id}', { params: { path: { report_id: i.report_id } } })),
-        refetchInterval: (q: { state: { data?: { status: string } } }) =>
-          q.state.data?.status === 'running' ? POLL_MS : false,
-      })),
+    refetchInterval: (q) => (q.state.data?.status === 'running' || isStillRunning(q.state.error) ? POLL_MS : false),
   });
 }
 

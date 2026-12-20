@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "check": "biome check . && tsc --noEmit && vitest run",
     "test": "vitest run",
-    "contracts": "openapi-typescript openapi.json -o src/lib/schema.d.ts",
+    "contracts": "node scripts/contracts.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {

@@ -4,13 +4,13 @@
  */
 import { type FormEvent, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { int, moneySigned } from '../../lib/format.ts';
-import { formatDateTime } from '../../lib/time.ts';
-import type { BacktestListItem, BacktestReport } from '../../lib/types.ts';
+import { backtestProgress, listOrder } from '../../lib/adapt/backtests.ts';
+import { int, moneySigned, rMultiple } from '../../lib/format.ts';
+import type { BacktestListItem } from '../../lib/types.ts';
 import { Badge, Button, Card, Empty, ErrorBox, Field, StateBadge } from '../../ui/kit.tsx';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
-import { type BacktestDraft, progressOf, validateBacktest } from './model.ts';
-import { useBacktests, useRunningReports, useStartBacktest } from './queries.ts';
+import { type BacktestDraft, validateBacktest } from './model.ts';
+import { useBacktests, useStartBacktest } from './queries.ts';
 
 /** A progress bar with its words (the words carry the meaning). */
 export function ProgressBar({ fraction, text }: { fraction: number; text: string }) {
@@ -77,9 +77,7 @@ export function BacktestsTab() {
   const [sp, setSp] = useSearchParams();
   const list = useBacktests();
   const items = list.data ?? [];
-  const running = useRunningReports(items);
-  const reports = new Map<string, BacktestReport>();
-  for (const q of running) if (q.data) reports.set(q.data.report_id, q.data);
+  const order = listOrder(items);
   const [sel, setSel] = useUrlSelection('bt');
   const open = (id: string) => {
     const next = new URLSearchParams(sp);
@@ -112,7 +110,7 @@ export function BacktestsTab() {
       id: 'progress',
       header: 'Progress',
       cell: (b) => {
-        const p = progressOf(b, reports.get(b.report_id));
+        const p = backtestProgress(b);
         return <ProgressBar fraction={p.fraction} text={p.text} />;
       },
       className: 'w-60',
@@ -131,11 +129,26 @@ export function BacktestsTab() {
       className: 'w-28',
     },
     {
-      id: 'created',
-      header: 'Created',
-      sortValue: (b) => b.created_wall,
-      cell: (b) => <span className="tabular">{formatDateTime(b.created_wall)}</span>,
+      id: 'exp',
+      header: 'Median expectancy',
+      numeric: true,
+      sortValue: (b) => b.expectancy_r,
+      cell: (b) =>
+        b.expectancy_r === null ? (
+          <span className="text-muted">—</span>
+        ) : (
+          <span className="tabular">{rMultiple(b.expectancy_r)}</span>
+        ),
       className: 'w-36',
+    },
+    {
+      // The list has no creation time; the engine's order is newest first (queued and running ones first).
+      id: 'order',
+      header: 'Order',
+      numeric: true,
+      sortValue: (b) => -(order.get(b.report_id) ?? 0),
+      cell: (b) => <span className="tabular text-muted">{int((order.get(b.report_id) ?? 0) + 1)}</span>,
+      className: 'w-20',
     },
   ];
   return (
@@ -163,7 +176,7 @@ export function BacktestsTab() {
         onSelect={setSel}
         onOpen={open}
         param="b-"
-        defaultSort="created:desc"
+        defaultSort="order:desc"
         filterable
         loading={list.isLoading}
         error={list.error}

@@ -28,7 +28,7 @@ describe('fixture session', () => {
     const s = new FixtureSession(7);
     const before = s.clock().now;
     s.command({ action: 'step', step: 'minute' });
-    expect(Date.parse(s.clock().now) - Date.parse(before)).toBe(60_000);
+    expect(Date.parse(s.clock().now ?? '') - Date.parse(before ?? '')).toBe(60_000);
     s.command({ action: 'step', step: 'scan' });
     expect((s.clock().minute_of_session ?? 0) % 5).toBe(0);
     s.command({ action: 'play', speed: 300 });

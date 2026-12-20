@@ -13,7 +13,6 @@ import {
   overridesDiff,
   parseCompare,
   policyFields,
-  progressOf,
   spreadRows,
   toggleCompare,
   validateBacktest,
@@ -100,23 +99,6 @@ describe('backtests', () => {
     expect(validateBacktest({ from: '995', count: '10', sessions: '5', label: '' }).warning).toMatch(/held out/);
     expect(validateBacktest({ from: 'a', count: '0', sessions: '', label: '' }).body).toBeNull();
   });
-  it('derives progress from the list item and the report', () => {
-    const item: BacktestListItem = {
-      report_id: 'bt',
-      label: null,
-      status: 'running',
-      created_wall: '',
-      seeds: 12,
-      net_median: null,
-    };
-    expect(progressOf(item).text).toBe('starting · 12 seeds');
-    expect(progressOf(item, { seeds: new Array(3) } as BacktestReport)).toMatchObject({
-      done: 3,
-      fraction: 0.25,
-      text: '3 of 12 seeds',
-    });
-    expect(progressOf({ ...item, status: 'completed' }).fraction).toBe(1);
-  });
 });
 
 describe('compare two runs', () => {
@@ -184,16 +166,22 @@ describe('WP-22 fixtures', () => {
     s.paused = false;
     expect(post(s, '/runs', body).status).toBe(409);
   });
-  it('progresses a backtest as it is polled', () => {
+  it('progresses a backtest as the list is polled and answers 409 for its report until it is done', () => {
     const s = new FixtureSession(7);
     const r = post(s, '/backtests', { seeds: { from: 1, count: 8 }, sessions: 5 });
     expect(r.status).toBe(202);
     const id = (r.body as Envelope<{ report_id: string }>).data.report_id;
+    expect(get(s, `/backtests/${id}`).status).toBe(409);
     const seen: number[] = [];
-    for (let i = 0; i < 5; i++)
-      seen.push((get(s, `/backtests/${id}`).body as Envelope<BacktestReport>).data.seeds.length);
-    expect(seen).toEqual([0, 2, 4, 6, 8]);
-    expect((get(s, `/backtests/${id}`).body as Envelope<BacktestReport>).data.status).toBe('completed');
+    for (let i = 0; i < 4; i++) {
+      const list = (get(s, '/backtests').body as Envelope<BacktestListItem[]>).data;
+      seen.push(list.find((b) => b.report_id === id)!.seeds_done);
+    }
+    expect(seen).toEqual([2, 4, 6, 8]);
+    const done = get(s, `/backtests/${id}`);
+    expect(done.status).toBe(200);
+    expect((done.body as Envelope<BacktestReport>).data.status).toBe('completed');
+    expect((done.body as Envelope<BacktestReport>).data.seeds).toHaveLength(8);
   });
   it('keeps strategy switches and refuses commands on stored runs', () => {
     const s = new FixtureSession(7);

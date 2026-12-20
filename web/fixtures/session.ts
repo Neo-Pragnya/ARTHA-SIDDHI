@@ -111,6 +111,7 @@ export class FixtureSession {
       minute_of_session: m >= 0 && m <= 390 ? m : null,
       sessions_done: this.sessionsDone,
       sessions: SESSIONS,
+      status: this.runInfo().status,
     };
   }
 
@@ -131,7 +132,7 @@ export class FixtureSession {
     const m = this.market.minuteOfSession;
     if (m >= 15 && m < 390 && m % 5 === 0) {
       this.lastScan = this.market.screener(this.holding());
-      this.scanTimes.push(this.lastScan.as_of);
+      this.scanTimes.push(toTs(this.market.now));
       this.account.onScan(this.lastScan, this.bucket());
       this.scanned = true;
     }
@@ -144,6 +145,8 @@ export class FixtureSession {
         kind: 'run_status',
         message: `Session ${this.sessionsDone} of ${SESSIONS} complete`,
         at: toTs(this.market.now),
+        kill: null,
+        status: this.runInfo().status,
       });
     }
     if (prevBucket !== this.bucket() && this.lastScan === null) this.lastScan = this.market.screener(this.holding());
@@ -209,7 +212,7 @@ export class FixtureSession {
   }
 
   command(cmd: ClockCommand): CommandAck {
-    if (cmd.speed !== undefined) this.speed = cmd.speed;
+    if (cmd.speed !== undefined && cmd.speed !== null) this.speed = cmd.speed as ClockSpeed;
     if (cmd.action === 'play') this.paused = false;
     else if (cmd.action === 'pause') this.paused = true;
     else if (cmd.action === 'stop') {
@@ -229,6 +232,7 @@ export class FixtureSession {
       message: engage ? `Kill switch engaged: ${reason}` : 'Kill switch armed',
       at: toTs(this.market.now),
       kill: this.account.kill,
+      status: null,
     });
   }
 

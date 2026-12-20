@@ -219,7 +219,10 @@ describe('manual order', () => {
     ];
     expect(matchDecision(ds, 7, '2025-01-14T15:20:00.000Z')?.id).toBe(2);
     expect(matchDecision(ds, 7, '2025-01-14T15:20:00.000Z', new Set([2]))).toBeNull();
-    expect(matchDecision(ds, 7, null)).toBeNull();
+    // No time from the acknowledgement or the clock (the engine answers `applies_after: null` while paused):
+    // the newest decision not on screen before the order was sent.
+    expect(matchDecision(ds, 7, null, new Set([1]))?.id).toBe(2);
+    expect(matchDecision(ds, 7, null, new Set([1, 2]))).toBeNull();
     expect(matchDecision(undefined, 7, '2025-01-14T15:20:00.000Z')).toBeNull();
   });
 });

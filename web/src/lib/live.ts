@@ -13,6 +13,7 @@ import {
   Coalescer,
   type FrameScheduler,
   IDS_CHANNELS,
+  isIdsChannel,
   LiveConnection,
   type LiveStatus,
   LiveStore,
@@ -67,8 +68,11 @@ const connection = new LiveConnection({
     liveStore.set('live:status', s);
     for (const l of statusListeners) l();
   },
-  onGap: () => {
+  onGap: (ch) => {
     gapCount++;
+    // The resubscribe answers with a fresh snapshot, but it repeats the channel's current seq and can be dropped
+    // as a duplicate if a newer frame overtakes it; refetch ids channels now rather than rely on it.
+    if (isIdsChannel(ch)) invalidator.add(ch);
   },
 });
 

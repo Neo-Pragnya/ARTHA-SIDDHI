@@ -127,7 +127,7 @@ function DeskScreen() {
                 timeframes={DESK_TFS}
                 height={420}
                 levels={levels}
-                version={snapshot?.as_of}
+                version={snapshot?.as_of ?? undefined}
                 startAt={DESK_START}
                 showEvents
               />

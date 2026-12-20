@@ -1,12 +1,13 @@
 /**
  * REST client (docs/04). The call shape follows `openapi-fetch` (`api.GET(path, { params: { path, query } })` →
- * `{ data, error, response }`) so that a later package can swap the thin implementation below for
- * `createClient<paths>()` from the generated schema without touching call sites. Until then `Paths` lists every
- * endpoint with its provisional types from `lib/types.ts`.
+ * `{ data, error, response }`). `Paths` lists every endpoint the console calls with its wire types from
+ * `lib/types.ts`; `ContractDrift` below checks each entry against the generated schema (`lib/schema.d.ts`), so a
+ * contract change that a screen's type does not accept fails `tsc` here, at one place.
  */
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 import { runFromSearch } from './keys.ts';
+import type { paths as GeneratedPaths } from './schema';
 import type {
   Abstention,
   ApiErrorBody,
@@ -22,6 +23,7 @@ import type {
   ConfigDefaults,
   CreateBacktestBody,
   CreateRunBody,
+  Deleted,
   Envelope,
   EvalSummary,
   FeatureSet,
@@ -57,6 +59,7 @@ import type {
   TruthReport,
   TruthSymbolDay,
   Ts,
+  Wire,
 } from './types.ts';
 
 export const BASE = '/api/v1';
@@ -75,7 +78,7 @@ export interface Paths {
   '/metrics': { get: Op<Metrics> };
   '/config/defaults': { get: Op<ConfigDefaults> };
   '/runs': { get: Op<RunInfo[]>; post: Op<RunInfo, CreateRunBody> };
-  '/runs/{run_id}': { get: Op<RunInfo>; delete: Op<CommandAck> };
+  '/runs/{run_id}': { get: Op<RunInfo>; delete: Op<Deleted> };
   '/runs/{run_id}/clock': { get: Op<ClockState>; post: Op<CommandAck, ClockCommand> };
   '/runs/{run_id}/symbols': { get: Op<SymbolInfo[]> };
   '/runs/{run_id}/symbols/{ticker}': { get: Op<SymbolDetail> };
@@ -114,10 +117,37 @@ export interface Paths {
   '/runs/{run_id}/truth/report': { get: Op<TruthReport> };
   '/runs/{run_id}/truth/symbols/{ticker}': { get: Op<TruthSymbolDay> };
   '/backtests': { get: Op<BacktestListItem[]>; post: Op<BacktestCreated, CreateBacktestBody> };
-  '/backtests/{report_id}': { get: Op<BacktestReport>; delete: Op<CommandAck> };
+  '/backtests/{report_id}': { get: Op<BacktestReport>; delete: Op<Deleted> };
 }
 
 type Method = 'get' | 'post' | 'delete';
+
+// ─────────────────────────── contract drift check ───────────────────────────
+
+type SuccessStatus = 200 | 201 | 202;
+/** The `data` of the generated success response of one operation, as it arrives (`Wire`). */
+type GeneratedData<P extends keyof Paths, M extends Method> = `/api/v1${P}` extends keyof GeneratedPaths
+  ? GeneratedPaths[`/api/v1${P}`] extends Record<M, { responses: infer R }>
+    ? R[keyof R & SuccessStatus] extends { content: { 'application/json': { data: infer D } } }
+      ? Wire<D>
+      : 'no JSON success response'
+    : 'method missing from the contract'
+  : 'path missing from the contract';
+/**
+ * Endpoints whose console type is not a reading of the generated response (should be `never`). The console's type
+ * may be narrower (tuples the document writes as arrays, string enums it writes as strings) but must not name a
+ * field or a type the contract does not have.
+ */
+export type ContractDrift = {
+  [P in keyof Paths]: {
+    [M in keyof Paths[P] & Method]: [OpOf<P, M> extends { res: infer T } ? T : never] extends [GeneratedData<P, M>]
+      ? never
+      : `${Uppercase<M>} ${P}`;
+  }[keyof Paths[P] & Method];
+}[keyof Paths];
+/** Fails to compile while `ContractDrift` names an endpoint (hover it to see which). */
+const contractInSync: [ContractDrift] extends [never] ? true : ContractDrift = true;
+void contractInSync;
 type PathsWith<M extends Method> = { [P in keyof Paths]: M extends keyof Paths[P] ? P : never }[keyof Paths];
 type OpOf<P extends keyof Paths, M extends Method> = Paths[P] extends Record<M, infer O> ? O : never;
 type PathParamNames<P extends string> = P extends `${string}{${infer N}}${infer Rest}`

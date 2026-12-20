@@ -149,7 +149,12 @@ export default function KitGallery() {
   const chartRef = useRef<PriceChartHandle>(null);
   const state = useTab(TABS, 'state');
   const apiError = new ApiError(503, {
-    error: { code: 'internal', message: 'The engine did not answer in time.', request_id: 'a1b2c3d4e5f60718' },
+    error: {
+      code: 'internal',
+      message: 'The engine did not answer in time.',
+      request_id: 'a1b2c3d4e5f60718',
+      details: null,
+    },
   });
 
   const rows = s.lastScan?.candidates ?? [];
@@ -173,6 +178,7 @@ export default function KitGallery() {
         orders: a.orders.filter((o) => o.intent.plan === plan.id),
         fills: a.fills.filter((x) => a.orders.some((o) => o.id === x.order && o.intent.plan === plan.id)),
         trade: a.trades.find((t) => t.plan === plan.id) ?? null,
+        resolution: null,
       }
     : null;
   const rejected = a.decisions.find((d) => !d.approved) ?? a.decisions[0];

@@ -17,6 +17,7 @@ import type {
   RiskCode,
   RunConfig,
   RunInfo,
+  ScreenerConfig,
   SiddhiConfig,
   StrategiesConfig,
 } from '../src/lib/types.ts';
@@ -239,11 +240,35 @@ export const STRATEGIES_DEFAULTS: StrategiesConfig = {
   })),
 };
 
+/** The engine's screener defaults (config/screener.toml, as `GET /config/defaults` returned them on 2026-12-19). */
+export const SCREENER_DEFAULTS: ScreenerConfig = {
+  version: 1,
+  min_price: 5,
+  max_price: 1000,
+  min_dollar_adv: 5_000_000,
+  min_atr_pct: 0.012,
+  max_atr_pct: 0.15,
+  max_spread_bps: 25,
+  pump_block: 60,
+  pump_tag: 40,
+  max_candidates: 20,
+  max_rejected: 30,
+  early_session_min: 15,
+  gap_tag_sigma: 1.5,
+  high_rvol: 2,
+  trend_day_efficiency: 0.5,
+  trend_day_sigma: 1,
+  near_high_dist: -0.02,
+  excluded: [],
+  weights: { activity: 0.25, movement: 0.2, range: 0.15, liquidity: 0.15, gap: 0.1, structure: 0.1, catalyst: 0.05 },
+};
+
 export const CONFIG_DEFAULTS: ConfigDefaults = {
   market: MARKET_DEFAULTS,
   policy: POLICY_DEFAULTS,
   strategies: STRATEGIES_DEFAULTS,
   siddhi: SIDDHI_DEFAULTS,
+  screener: SCREENER_DEFAULTS,
 };
 
 /** Every risk code in the gate's fixed order (docs/03 §6), with the default limit of docs/09 §5. */
@@ -332,6 +357,7 @@ export function runConfig(
     policy: POLICY_DEFAULTS,
     strategies: STRATEGIES_DEFAULTS,
     siddhi: SIDDHI_DEFAULTS,
+    screener: SCREENER_DEFAULTS,
     start_day: startDay,
     sessions,
     starting_cash: 100_000,

@@ -235,29 +235,6 @@ export function validateBacktest(d: BacktestDraft): {
   return { errors, warning, body };
 }
 
-export interface Progress {
-  done: number;
-  total: number;
-  fraction: number;
-  text: string;
-}
-
-/** Seeds finished out of seeds requested, from the list item and (when fetched) the report. */
-export function progressOf(item: BacktestListItem, report?: BacktestReport): Progress {
-  const total = item.seeds;
-  const done = item.status === 'completed' ? total : (report?.seeds.length ?? 0);
-  const fraction = total > 0 ? Math.min(1, done / total) : 0;
-  const text =
-    item.status === 'completed'
-      ? `${int(total)} of ${int(total)} seeds`
-      : item.status === 'failed'
-        ? `failed after ${int(done)} of ${int(total)} seeds`
-        : report
-          ? `${int(done)} of ${int(total)} seeds`
-          : `starting · ${int(total)} seeds`;
-  return { done, total, fraction, text };
-}
-
 export const anyRunning = (items: readonly BacktestListItem[] | undefined) =>
   !!items?.some((i) => i.status === 'running');
 

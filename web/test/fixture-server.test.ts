@@ -112,7 +112,7 @@ describe('fixture REST surface', () => {
     });
     expect(r.status).toBe(202);
     expect(r.changed).toBe(true);
-    expect(Date.parse(s.clock().now) - Date.parse(before)).toBe(60_000);
+    expect(Date.parse(s.clock().now ?? '') - Date.parse(before ?? '')).toBe(60_000);
   });
 });
 

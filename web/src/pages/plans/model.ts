@@ -165,6 +165,7 @@ export const BOUND_LABEL: Record<SizingBound, string> = {
   liquidity: 'Liquidity',
   bucket: 'Bucket envelope',
   kelly: 'Kelly',
+  slots: 'Open-position slots',
   zero: 'Zero',
 };
 
@@ -176,6 +177,7 @@ export const BOUND_SHORT: Record<SizingBound, string> = {
   liquidity: 'liquidity',
   bucket: 'bucket',
   kelly: 'kelly',
+  slots: 'slots',
   zero: 'zero',
 };
 

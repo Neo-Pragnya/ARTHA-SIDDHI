@@ -530,11 +530,11 @@ export const probBare = (p: Prob | null): string => (p ? probValue(p.p) : MISSIN
  * The newer of a REST value and a live value by `as_of`; the REST value wins ties and is required (a live value
  * alone is not shown, so a failed or empty REST answer is never papered over by a push).
  */
-export function newestByAsOf<T extends { as_of: Ts }>(
+export function newestByAsOf<T extends { as_of: Ts | null }>(
   rest: T | null | undefined,
   live: T | null | undefined,
 ): T | null {
   if (!rest) return null;
   if (!live) return rest;
-  return live.as_of > rest.as_of ? live : rest;
+  return (live.as_of ?? '') > (rest.as_of ?? '') ? live : rest;
 }

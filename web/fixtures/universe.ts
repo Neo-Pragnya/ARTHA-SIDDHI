@@ -13,7 +13,7 @@ export const SECTORS: readonly Sector[] = [
   'financials',
   'health_care',
   'industrials',
-  'information_technology',
+  'technology',
   'materials',
   'real_estate',
   'utilities',

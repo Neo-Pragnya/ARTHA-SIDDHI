@@ -4,6 +4,8 @@
  * 2/s), every completed bar and every ids notification delivered, heartbeat every 15 s. Transport-free: the plugin
  * gives it `send` functions, tests give it arrays.
  */
+
+import { toTs } from '../src/lib/time.ts';
 import type { Channel, ClientFrame, ServerFrame, Timeframe } from '../src/lib/types.ts';
 import type { FixtureSession, StepReport } from './session.ts';
 
@@ -65,7 +67,7 @@ export class Hub {
         type: 'delta',
         seq,
         data: {
-          t: s.clock().now,
+          t: toTs(s.market.now),
           rows: s.market.syms.map((x) => {
             const f = s.lastScan?.candidates.find((c) => c.symbol === x.spec.info.id);
             return [x.spec.info.ticker, x.last, x.last / x.prevClose - 1, f?.rvol ?? null];
@@ -190,6 +192,6 @@ export class Hub {
   }
 
   heartbeat(): void {
-    for (const c of this.clients) this.sendTo(c, { type: 'heartbeat' });
+    for (const c of this.clients) this.sendTo(c, { type: 'heartbeat', data: { t: new Date().toISOString() } });
   }
 }

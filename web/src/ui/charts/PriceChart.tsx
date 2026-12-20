@@ -20,6 +20,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { type Ref, useEffect, useImperativeHandle, useRef } from 'react';
+import { barsOf } from '../../lib/adapt/live.ts';
 import { onLiveFrame, useChannels } from '../../lib/live.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { chartTime } from '../../lib/time.ts';
@@ -286,7 +287,7 @@ export function PriceChart(p: PriceChartProps) {
   useEffect(() => {
     if (!p.liveChannel) return;
     return onLiveFrame(p.liveChannel, (f) => {
-      if (f.type === 'bar') update(f.data);
+      for (const bar of barsOf(f)) update(bar);
     });
   }, [p.liveChannel]);
 

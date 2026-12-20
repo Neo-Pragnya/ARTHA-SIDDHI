@@ -4,6 +4,7 @@
  * truth report. While running it shows progress and refreshes every second.
  */
 import { Link, useSearchParams } from 'react-router';
+import { backtestProgress, isStillRunning } from '../../lib/adapt/backtests.ts';
 import { int, num, pctSigned, rMultiple } from '../../lib/format.ts';
 import type { BacktestReport } from '../../lib/types.ts';
 import { RangeBar, SignedBars } from '../../ui/charts/stats.tsx';
@@ -13,8 +14,8 @@ import { CalibrationPanel } from '../evaluation/Calibration.tsx';
 import { calibrationNote, gate, parseGroupBy } from '../evaluation/model.ts';
 import { HeadlineTiles } from '../evaluation/Tiles.tsx';
 import { ProgressBar } from './Backtests.tsx';
-import { dsrText, positiveText, progressOf, spreadRows } from './model.ts';
-import { useBacktest } from './queries.ts';
+import { dsrText, positiveText, spreadRows } from './model.ts';
+import { useBacktest, useBacktests } from './queries.ts';
 import { TruthPanel } from './Truth.tsx';
 
 function Spread({ r }: { r: BacktestReport }) {
@@ -133,6 +134,7 @@ function Seeds({ r }: { r: BacktestReport }) {
 export function ReportView({ id }: { id: string }) {
   const [sp, setSp] = useSearchParams();
   const q = useBacktest(id);
+  const item = useBacktests().data?.find((b) => b.report_id === id);
   const close = () => {
     const next = new URLSearchParams(sp);
     next.delete('report');
@@ -146,9 +148,23 @@ export function ReportView({ id }: { id: string }) {
         Report <span className="mono">{id}</span>
         {r?.label ? ` · ${r.label}` : ''}
       </h2>
-      {r && <StateBadge state={r.status} />}
+      {(r || item) && <StateBadge state={r?.status ?? item?.status ?? 'running'} />}
     </div>
   );
+  if (!r && isStillRunning(q.error)) {
+    const p = item ? backtestProgress(item) : null;
+    return (
+      <div className="flex flex-col gap-3">
+        {header}
+        <Card title="Running">
+          <p className="m-0 flex flex-wrap items-center gap-3 text-row" data-testid="backtest-running">
+            {p ? <ProgressBar fraction={p.fraction} text={p.text} /> : 'Waiting for the first seed.'}
+            <span className="text-meta text-muted">The report appears when every seed has finished.</span>
+          </p>
+        </Card>
+      </div>
+    );
+  }
   if (q.error)
     return (
       <div className="flex flex-col gap-3">
@@ -166,17 +182,12 @@ export function ReportView({ id }: { id: string }) {
   const dsr = dsrText(r);
   const by = parseGroupBy(sp.get('rby'));
   const groups = r.groups.find((g) => g.by === by)?.stats;
-  const p = progressOf(
-    {
-      report_id: r.report_id,
-      label: r.label,
-      status: r.status,
-      created_wall: '',
-      seeds: Math.max(r.seeds.length, 1),
-      net_median: null,
-    },
-    r,
-  );
+  const p = backtestProgress({
+    status: r.status,
+    seeds: item?.seeds ?? Math.max(r.seeds.length, 1),
+    seeds_done: r.seeds.length,
+    error: item?.error ?? null,
+  });
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {header}

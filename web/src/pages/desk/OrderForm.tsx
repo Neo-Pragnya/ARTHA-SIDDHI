@@ -4,12 +4,14 @@
  * arrives on the `decisions` channel.
  */
 import { type FormEvent, useMemo, useRef, useState } from 'react';
+import { appliesAfter } from '../../lib/adapt/commands.ts';
 import { errorText } from '../../lib/api.ts';
 import { codeText, price } from '../../lib/format.ts';
 import { formatTime } from '../../lib/time.ts';
 import type { Ts } from '../../lib/types.ts';
 import { CheckList } from '../../ui/evidence/CheckList.tsx';
 import { Button, ErrorBox, Field, focusFirstInvalid, StateBadge } from '../../ui/kit.tsx';
+import { useClock } from '../../ui/shell/queries.ts';
 import { announce } from '../../ui/store.ts';
 import {
   buildOrder,
@@ -23,7 +25,8 @@ import { useDecisions, usePlaceOrder } from './queries.ts';
 
 interface Sent {
   summary: string;
-  appliesAfter: Ts;
+  /** Null when neither the acknowledgement nor the clock gave a time (matching then relies on `seen`). */
+  appliesAfter: Ts | null;
   seen: Set<number>;
 }
 
@@ -44,6 +47,7 @@ export function OrderForm({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
   const place = usePlaceOrder();
+  const { clock } = useClock();
   const decisions = useDecisions();
   const decision = useMemo(
     () => (sent ? matchDecision(decisions.data, symbolId, sent.appliesAfter, sent.seen) : null),
@@ -79,7 +83,7 @@ export function OrderForm({
     }${body.stop_px ? `, stop ${price(body.stop_px)}` : ', no stop'}`;
     place.mutate(body, {
       onSuccess: (ack) => {
-        setSent({ summary, appliesAfter: ack.applies_after, seen });
+        setSent({ summary, appliesAfter: appliesAfter(ack, clock?.now), seen });
         announce(`Paper order sent to the gate: ${summary}`);
       },
       onError: (err) => announce(`Order not sent: ${errorText(err)}`),
@@ -171,8 +175,8 @@ export function OrderForm({
             data-testid="gate-decision"
           >
             <p className="m-0 text-meta">
-              <span className="text-muted">Sent:</span> {sent.summary} · applies after{' '}
-              {formatTime(sent.appliesAfter, { seconds: true })}
+              <span className="text-muted">Sent:</span> {sent.summary}
+              {sent.appliesAfter ? ` · applies after ${formatTime(sent.appliesAfter, { seconds: true })}` : ''}
             </p>
             {decision ? (
               <>

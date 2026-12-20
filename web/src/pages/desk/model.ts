@@ -277,8 +277,8 @@ export function matchDecision(
   after: Ts | null,
   seen: ReadonlySet<number> = new Set(),
 ): RiskDecision | null {
-  if (!decisions || symbol === null || symbol === undefined || !after) return null;
-  const t = parseTs(after) ?? 0;
+  if (!decisions || symbol === null || symbol === undefined) return null;
+  const t = after ? (parseTs(after) ?? 0) : 0;
   const xs = decisions.filter(
     (d) =>
       d.subject.type === 'manual' && d.subject.symbol === symbol && !seen.has(d.id) && (parseTs(d.as_of) ?? 0) >= t,
