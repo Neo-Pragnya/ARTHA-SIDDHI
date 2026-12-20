@@ -164,8 +164,17 @@ pub fn truth_report(truth: &[TruthSession], record: &InferenceRecord) -> TruthRe
 pub fn stationary_bootstrap_ci(per_session: &[Vec<f64>], mean_block: f64, reps: u32, seed: u64) -> Option<Interval>;
 pub fn psr(returns: &[f64], sr_star: f64) -> Option<f64>;
 pub fn deflated_sharpe(returns: &[f64], trial_sharpes: &[f64]) -> Option<f64>;
-pub fn aggregate(seeds: Vec<SeedResult>, …) -> BacktestReport;
+pub fn aggregate(seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport;
+pub fn day_type_first_confident(truth: &[TruthSession], record: &InferenceRecord) -> FirstConfident;
 ```
+
+How `artha-eval` reads this page (see its README for the full surface):
+
+- `RunCounts`, `ShadowTally`, `GroupBy`, `InferenceRecord` (with `SessionInference`, `SymbolInference`, `DayTypeSnapshot`, `Checkpoint`, `PlanOutcome`), `SeedRun` and `BacktestMeta` are defined in `artha-eval`, not in core. `RunCounts` carries `as_of`, `E_0` (`start_equity`), plan counts, abstentions, rejections, entry quantities, spread and impact cost, buy notional, gross exposure samples and the shadow tally; `equity_daily` holds the closes `E_1..E_D`.
+- A `SeedResult` alone cannot be pooled, so `aggregate` takes each seed's trades, equity, resolutions, truth and record (`SeedRun`). It sorts seeds first. The pooled summary treats the seeds' sessions as one sequence; equity and counts are summed, drawdowns are the worst seed, exposure, turnover, fill rate and cost share are the mean over seeds. `trials = other_trial_sharpes.len() + 1`; trial Sharpe ratios are de-annualised before the DSR. A `Spread` with no defined value is zeros.
+- Minimum samples: all ratios, including Sharpe, Sortino, PSR and DSR, need 30 trades; the expectancy interval also needs 10 sessions; the Sharpe family also needs 10 daily returns. PSR uses the sample standard deviation for `ŜR` and population moments for `γ₃`, `γ₄`. Profit factor and payoff are `None` without a loss; tail loss averages the worst `ceil(5% · n)` results.
+- Trades belong to the session of their exit. Target rate and mean `p_target` come from the shadow tally when it is non-empty, otherwise from the trades.
+- Calibration scores entered plans only, lists non-empty reliability bins, and all three statuses. The truth report uses in-sample class frequencies for the frequency baseline, and counts a regime delay only when the arg-max reaches the new state before the next true change. The distribution of the first confident checkpoint is returned by `day_type_first_confident` until `TruthReport` has a field for it.
 
 ## 8. Backtest
 
