@@ -1,0 +1,45 @@
+id = "risk.overnight_not_allowed"
+title = "An entry that could still be open at flat_by is rejected while overnight holding is off"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:overnight_not_allowed"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.flat_by" = [15, 0] }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 340, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+set = { "policy.allow_overnight" = true }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["overnight_not_allowed"]
+"check.overnight_not_allowed.value" = 10.0
+"check.overnight_not_allowed.limit" = 0.0
+minute = 340
+note = "OvernightNotAllowed fails when the entry's last fill time is at or after flat_by (value: minutes past flat_by) unless allow_overnight is true."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 340
+"check.overnight_not_allowed.value" = 10.0
+"check.overnight_not_allowed.limit" = 0.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. flat_by is moved to 15:00 and a manual buy is sent at 15:10, in the power-hour bucket before its entry cut-off."
+text = "OvernightNotAllowed fails when the entry's last fill time is at or after flat_by (value: minutes past flat_by) unless allow_overnight is true. A manual order's last fill time is now, 15:10, which is 10 minutes past flat_by (15:00)."

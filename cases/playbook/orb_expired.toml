@@ -1,0 +1,32 @@
+id = "playbook.orb_expired"
+title = "orb_long proposes a plan that is never entered and expires"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["playbook:orb_long:expired", "plan_status:expired"]
+
+[run]
+seed = 13
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "orb_long"
+symbol = 2
+day_offset = 0
+status = "expired"
+id = 3
+minute = 20
+entry = { limit = 29.43, trigger = 29.41, type = "stop_limit" }
+stop_px = 29.31
+target_px = 29.61
+r_per_share = 0.1
+statuses = ["proposed", "sized", "approved", "working", "expired"]
+reason = "plan expiry"
+note = "the orb_long plan ends expired"
+
+[explain]
+setup = "A natural session: seed 13, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 2."
+text = "The stop-limit entry is not triggered before the plan's expiry (expiry_min = 20); the entry is cancelled and the plan ends expired."

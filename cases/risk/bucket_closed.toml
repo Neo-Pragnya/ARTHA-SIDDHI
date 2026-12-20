@@ -1,0 +1,44 @@
+id = "risk.bucket_closed"
+title = "An entry in a bucket that takes no entries is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:bucket_closed"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 250, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+commands = [
+  { day_offset = 0, minute = 200, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["bucket_closed", "bucket_envelope"]
+"check.bucket_closed.value" = 1.0
+"check.bucket_closed.limit" = 0.0
+minute = 250
+note = "BucketClosed fails unless the entry's bucket is the current one, enabled, takes entries and is before its entry cut-off"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 200
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual buy is sent at 13:40, in the observation bucket (13:30-14:00, entries = false)."
+text = "BucketClosed fails unless the entry's bucket is the current one, enabled, takes entries and is before its entry cut-off; at 12:50 (midday) the same order passes. The observation bucket's weight is 0, so its envelope ($0) fails too."

@@ -1,0 +1,40 @@
+id = "fill.stop_limit_skipped"
+title = "A stop-limit buy whose market opens above the limit becomes a resting limit and does not fill"
+shows = "docs/10-paper-execution.md#34-stop-limit-breakout-buy-trigger-t-limit-l--t"
+level = "run"
+covers = ["topic:fill:stop_limit_skipped"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_data_age_s" = 3600 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [62, 50.0], [70, 52.0], [390, 52.0]] },
+  { type = "halt", symbol = 3, day_offset = 0, minute = 60, minutes = 15 },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "stop_limit", stop = 50.5, limit = 50.6 }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+count = 0
+note = "no entry fill: the market opened above the limit and never came back"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+order_kind = "stop_limit"
+statuses = ["new", "cancelled"]
+filled_qty = 0
+reason = "flat by"
+note = "the triggered order rests as a limit at $50.60 until flat_by cancels it"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00, halted from 10:30 to 10:45, and reopens at $52.00. A stop-limit buy (trigger $50.50, limit $50.60) rests from 10:00."
+text = "The reopening bar opens through the trigger but beyond the limit (o + half > L): the order becomes a resting limit at $50.60, which the market never comes back to."

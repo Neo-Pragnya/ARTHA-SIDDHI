@@ -1,0 +1,45 @@
+id = "playbook.plunge_target"
+title = "plunge_reclaim_long reclaims VWAP after a plunge and reaches its target"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["playbook:plunge_reclaim_long:target"]
+
+[run]
+seed = 11
+sessions = 4
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "plunge_reclaim_long"
+symbol = 12
+day_offset = 3
+status = "closed"
+id = 7
+minute = 85
+entry = { limit = 63.58, trigger = 63.54, type = "stop_limit" }
+stop_px = 62.64
+target_px = 64.67
+r_per_share = 0.9
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the plunge_reclaim_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "plunge_reclaim_long"
+symbol = 12
+day_offset = 3
+exit = "target"
+entry_minute = 86
+minute = 155
+entry_px = 63.57
+exit_px = 64.67
+qty = 157
+r = 1.220040191
+note = "the trade exits by target"
+
+[explain]
+setup = "A natural session: seed 11, a 20-symbol universe, 4 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 12 on the fourth session."
+text = "The price plunges after the open, makes higher lows and crosses back above VWAP; the plan enters and the 2R target fills."

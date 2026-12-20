@@ -1,0 +1,45 @@
+id = "playbook.orb_time_stop"
+title = "orb_long enters and is closed by its time stop"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["playbook:orb_long:time_stop", "exit:time_stop"]
+
+[run]
+seed = 36
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "orb_long"
+symbol = 1
+day_offset = 0
+status = "closed"
+id = 1
+minute = 15
+entry = { limit = 124.78, trigger = 124.71, type = "stop_limit" }
+stop_px = 124.03
+target_px = 126.07
+r_per_share = 0.68
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the orb_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "orb_long"
+symbol = 1
+day_offset = 0
+exit = "time_stop"
+entry_minute = 16
+minute = 136
+entry_px = 124.76
+exit_px = 125.11
+qty = 80
+r = 0.509346967
+note = "the trade exits by time_stop"
+
+[explain]
+setup = "A natural session: seed 36, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 1."
+text = "The entry fills but neither the stop nor the target is reached within time_stop_min = 120 minutes, so the time stop closes it."

@@ -1,0 +1,34 @@
+id = "playbook.range_break_expired"
+title = "range_break_long proposes a plan that expires unentered"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["playbook:range_break_long:expired"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.34], [290, 51.36], [300, 51.85], [390, 51.11]], noise = 0.46 },
+] }
+
+[[expect]]
+kind = "plan"
+strategy = "range_break_long"
+symbol = 3
+day_offset = 0
+status = "expired"
+id = 1
+minute = 290
+entry = { limit = 51.24, trigger = 51.23, type = "stop_limit" }
+stop_px = 51.13
+target_px = 51.43
+r_per_share = 0.1
+statuses = ["proposed", "sized", "approved", "working", "expired"]
+reason = "plan expiry"
+note = "the range_break_long plan ends expired"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.46 (found by a search over dev-seed paths): a morning rise and an afternoon range the price does not leave in time."
+text = "The entry is not filled within expiry_min = 20 minutes; the plan ends expired."

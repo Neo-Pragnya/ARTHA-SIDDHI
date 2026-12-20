@@ -1,0 +1,45 @@
+id = "playbook.power_hour_stop"
+title = "power_hour_long enters and stops out"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["playbook:power_hour_long:stop"]
+
+[run]
+seed = 12
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "power_hour_long"
+symbol = 4
+day_offset = 1
+status = "closed"
+id = 5
+minute = 330
+entry = { px = 113.21, type = "limit" }
+stop_px = 112.94
+target_px = 113.61
+r_per_share = 0.27
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the power_hour_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "power_hour_long"
+symbol = 4
+day_offset = 1
+exit = "stop"
+entry_minute = 332
+minute = 354
+entry_px = 113.21
+exit_px = 112.91
+qty = 79
+r = -1.123351477
+note = "the trade exits by stop"
+
+[explain]
+setup = "A natural session: seed 12, a 20-symbol universe, 2 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 4 on the second session."
+text = "The plan enters at 15:00 and the price falls through the 1.5 ATR stop."

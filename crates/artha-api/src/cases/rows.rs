@@ -22,8 +22,9 @@ use std::collections::BTreeMap;
 pub type Row = Map<String, Value>;
 
 /// Every row kind an expectation may name.
-pub const KINDS: [&str; 22] = [
+pub const KINDS: [&str; 23] = [
     "run",
+    "bar",
     "plan",
     "abstention",
     "allocation",
@@ -66,6 +67,8 @@ pub struct RunRecord {
     pub days: Vec<TradingDay>,
     /// Summary at the last session close.
     pub summary: Option<EvalSummary>,
+    /// Minute bars of the symbols the case names in its scripts and commands (`bar` rows).
+    pub bars: Vec<(u32, artha_core::market::Bar)>,
 }
 
 impl RunRecord {
@@ -244,6 +247,7 @@ impl RunRecord {
                         if let Some((o, _)) = orders.get(&f.order.0) {
                             r.insert("role".into(), json!(wire(&o.intent.role)));
                             r.insert("kind".into(), order_kind(o));
+                            r.insert("order_kind".into(), order_kind(o));
                             r.insert("plan".into(), json!(o.intent.plan.map(|p| p.0)));
                             r.insert(
                                 "after_order_min".into(),
@@ -355,6 +359,15 @@ impl RunRecord {
                 }
                 Some((v, e.ts))
             }),
+            "bar" => {
+                for (sym, b) in &self.bars {
+                    let mut r = self.row_of(b, b.ts);
+                    r.insert("symbol".into(), json!(sym));
+                    if r.get("day_offset").and_then(Value::as_i64).is_some_and(|d| d >= 0) {
+                        rows.push(r);
+                    }
+                }
+            }
             "regime" => {
                 for e in &self.events {
                     if let OutputBody::RegimeUpdated(m) = &e.body {
@@ -484,8 +497,13 @@ fn flatten_intent(r: &mut Row, o: &Order) {
     r.insert("oco".into(), json!(i.oco));
     if let Ok(Value::Object(k)) = serde_json::to_value(i.kind) {
         for (key, v) in k {
-            let name = if key == "type" { "kind".to_owned() } else { key };
-            r.insert(name, v);
+            if key == "type" {
+                // `kind` names the row kind in an expectation, so the order kind is also `order_kind`.
+                r.insert("order_kind".into(), v.clone());
+                r.insert("kind".into(), v);
+            } else {
+                r.insert(key, v);
+            }
         }
     }
 }

@@ -1,0 +1,42 @@
+id = "fill.stop_gap"
+title = "A stop gapped through after a halt fills at the reopening bar's open, far below the stop"
+shows = "docs/10-paper-execution.md#33-stop-stop-loss-sell-at-s"
+level = "run"
+covers = ["topic:fill:stop_gap"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_data_age_s" = 3600 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [62, 50.0], [70, 47.0], [390, 47.0]] },
+  { type = "halt", symbol = 3, day_offset = 0, minute = 60, minutes = 15 },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "stop_loss"
+minute = 77
+px = 47.0
+qty = 100
+ref_px = 49.0
+slippage_bps = 408.163265306
+note = "after the halt the bar opens below the stop: the gap rule fills at the open, about 4 % below the stop"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "stop_loss"
+statuses = ["held", "new", "filled"]
+filled_qty = 100
+note = "the protective stop is held, becomes new when the entry fills, then fills"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00; it is halted from 10:30 to 10:45 while the path falls to $47.00. A position of 100 shares bought at 10:00 has its stop at $49.00."
+text = "On the first bar after the halt the open is $47.00, at or below the stop: the gap rule fills at max(l, o - half - imp), far below the $49.00 stop."

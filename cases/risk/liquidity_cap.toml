@@ -1,0 +1,45 @@
+id = "risk.liquidity_cap"
+title = "An entry larger than the liquidity cap is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:liquidity_cap"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_adv_frac" = 1e-06 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+set = { "policy.max_adv_frac" = 0.005 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["liquidity_cap"]
+"check.liquidity_cap.value" = 100.0
+"check.liquidity_cap.limit" = 9.0
+minute = 30
+note = "LiquidityCap passes while qty is at most floor(max_adv_frac x ADV20)."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.liquidity_cap.value" = 100.0
+"check.liquidity_cap.limit" = 49902.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A buy of 100 shares is sent at 10:00 with max_adv_frac lowered to 0.000001."
+text = "LiquidityCap passes while qty is at most floor(max_adv_frac x ADV20). floor(0.000001 x ADV20) = 9 shares; with the default 0.005 the cap is 49,902 shares."

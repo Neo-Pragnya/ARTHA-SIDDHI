@@ -1,0 +1,46 @@
+id = "risk.drawdown_limit"
+title = "After the drawdown from peak equity passes max_drawdown, a new entry is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:drawdown_limit"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_drawdown" = 0.0005 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 50.0], [90, 47.0], [390, 47.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 150, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 46.0 } },
+]
+
+[control]
+set = { "policy.max_drawdown" = 0.06 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["kill_switch", "drawdown_limit"]
+"check.drawdown_limit.value" = 0.00065153793
+"check.drawdown_limit.limit" = 0.0005
+minute = 150
+note = "DrawdownLimit states (peak equity - equity) / peak equity and passes while it is at most max_drawdown."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 150
+"check.drawdown_limit.value" = 0.0010015282
+"check.drawdown_limit.limit" = 0.06
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "As in risk.daily_loss_limit, but the limit lowered is max_drawdown (0.05 %) and max_daily_loss keeps its default."
+text = "DrawdownLimit states (peak equity - equity) / peak equity and passes while it is at most max_drawdown. Breaching max_drawdown also engages the kill switch (the drawdown halt of docs/09 §7), which flattens the position before its stop: the drawdown stops at 0.00065 and the second order fails both KillSwitch and DrawdownLimit. In the control run the stop is hit and the drawdown is 0.0010."

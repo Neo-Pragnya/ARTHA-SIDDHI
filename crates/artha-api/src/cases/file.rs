@@ -27,8 +27,9 @@ pub enum Level {
 pub struct ScheduledCommand {
     /// Reported session (0 = the first).
     pub day_offset: u32,
-    /// Regular minute (0 = 09:30): the command applies after the bar that closes at this minute.
-    pub minute: u16,
+    /// Minute from the regular open (0 = 09:30; negative = pre-market, -150 = 07:00): the command
+    /// applies after the bar that closes at this minute.
+    pub minute: i32,
     /// The command, as `POST /runs/{id}/…` would queue it.
     pub command: Command,
 }
@@ -76,6 +77,14 @@ pub struct RunSpec {
     #[serde(default)]
     #[schema(value_type = Option<Object>)]
     pub screener: Option<serde_json::Value>,
+    /// Overrides by dotted key, applied after the presets and the section overrides, as
+    /// `artha backtest --set` (`{ "policy.max_open_positions" = 1, "strategies.orb_long.enabled" = false }`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[schema(value_type = Object)]
+    pub set: BTreeMap<String, serde_json::Value>,
+    /// Enable only these playbooks (as `artha backtest --strategies`); `[]` disables every playbook.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enable_only: Option<Vec<String>>,
     /// Commands applied at fixed times.
     #[serde(default)]
     pub commands: Vec<ScheduledCommand>,

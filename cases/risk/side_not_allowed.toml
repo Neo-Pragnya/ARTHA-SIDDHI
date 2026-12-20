@@ -1,0 +1,44 @@
+id = "risk.side_not_allowed"
+title = "A short sale is rejected while allow_short is false"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:side_not_allowed"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "sell", qty = 100, kind = { type = "market" }, stop_px = 51.0 } },
+]
+
+[control]
+set = { "policy.allow_short" = true }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["side_not_allowed", "invalid_stop", "open_risk"]
+"check.side_not_allowed.value" = 1.0
+"check.side_not_allowed.limit" = 0.0
+minute = 30
+note = "SideNotAllowed fails for a short entry unless allow_short is true. The stop of a short is above the price"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+minute = 30
+approved = false
+"check.side_not_allowed.passed" = true
+failed = ["invalid_stop", "open_risk"]
+note = "with allow_short = true SideNotAllowed passes, but the gate's stop and risk rules are long-only (short selling is out of scope in Phase 1, docs/01), so the order is still rejected"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 and nothing is held. A manual market sell of 100 shares (a short, stop $51.00) is sent at 10:00."
+text = "SideNotAllowed fails for a short entry unless allow_short is true. The stop of a short is above the price; the gate's InvalidStop and OpenRisk rules treat every entry as long, so they fail too. Short selling is out of scope in Phase 1 (docs/01 §3), and the control run shows that switching allow_short on does not make a short tradable: see findings.md."

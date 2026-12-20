@@ -1,0 +1,42 @@
+id = "fill.stop_limit_filled"
+title = "A stop-limit breakout buy triggered inside a bar fills at the trigger plus half the spread and impact"
+shows = "docs/10-paper-execution.md#34-stop-limit-breakout-buy-trigger-t-limit-l--t"
+level = "run"
+covers = ["order_kind:stop_limit", "topic:fill:stop_limit_filled"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "stop_limit", stop = 50.5, limit = 50.6 }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+minute = 41
+px = 50.53
+qty = 100
+ref_px = 50.0
+slippage_bps = 106.0
+note = "the stop-limit fills at min(L, T + half + imp) on the bar whose high reaches the trigger"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+order_kind = "stop_limit"
+stop = 50.5
+limit = 50.6
+statuses = ["new", "filled"]
+note = "the stop-limit entry rests, then fills"
+
+[explain]
+setup = "Symbol 3 rises 5 cents a minute from $50.00 at 10:00. A stop-limit buy (trigger $50.50, limit $50.60, stop $49.00) rests from 10:00."
+text = "The bar whose high reaches $50.50 triggers the order; it fills at min(L, T + half + imp) because that is within the bar."

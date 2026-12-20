@@ -1,0 +1,45 @@
+id = "playbook.power_hour_session_end"
+title = "power_hour_long has no time stop of its own: its position is closed at flat_by (session end)"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["playbook:power_hour_long:time_stop", "exit:session_end"]
+
+[run]
+seed = 17
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "power_hour_long"
+symbol = 5
+day_offset = 0
+status = "closed"
+id = 4
+minute = 365
+entry = { px = 47.48, type = "limit" }
+stop_px = 47.31
+target_px = 47.73
+r_per_share = 0.17
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the power_hour_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "power_hour_long"
+symbol = 5
+day_offset = 0
+exit = "session_end"
+entry_minute = 366
+minute = 381
+entry_px = 47.46
+exit_px = 47.61
+qty = 190
+r = 0.873590805
+note = "the trade exits by session_end"
+
+[explain]
+setup = "A natural session: seed 17, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 5."
+text = "power_hour_long sets no time_stop_min, so its time stop is flat_by (15:50) and the exit reason is session_end: the kernel checks flat_by before the time stop. This case stands for the playbook's time stop (see contract-changes.md)."

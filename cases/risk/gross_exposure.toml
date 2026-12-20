@@ -1,0 +1,45 @@
+id = "risk.gross_exposure"
+title = "An entry that would push gross exposure past its cap is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:gross_exposure"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_gross_frac" = 0.05 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 120, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+set = { "policy.max_gross_frac" = 0.7 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["gross_exposure"]
+"check.gross_exposure.value" = 6001.2
+"check.gross_exposure.limit" = 5000.0
+minute = 30
+note = "GrossExposure compares committed gross exposure plus this notional with max_gross_frac x equity."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.gross_exposure.value" = 6001.2
+"check.gross_exposure.limit" = 70000.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual buy of 120 shares is sent at 10:00 with max_gross_frac lowered to 0.05."
+text = "GrossExposure compares committed gross exposure plus this notional with max_gross_frac x equity."

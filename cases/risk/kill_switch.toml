@@ -1,0 +1,47 @@
+id = "risk.kill_switch"
+title = "An entry while the kill switch is engaged is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:kill_switch"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 20, command = { type = "kill_switch", engage = true, reason = "case" } },
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["kill_switch"]
+"check.kill_switch.value" = 1.0
+"check.kill_switch.limit" = 0.0
+minute = 30
+note = "KillSwitch fails while the switch is engaged (value 1, limit 0)"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.kill_switch.value" = 0.0
+"check.kill_switch.limit" = 0.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. The kill switch is engaged by command at 09:50; a manual market buy of 100 shares (stop $49.00) follows at 10:00."
+text = "KillSwitch fails while the switch is engaged (value 1, limit 0); without the command the same order passes."

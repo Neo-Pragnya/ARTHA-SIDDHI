@@ -140,6 +140,12 @@ pub fn run(loaded: &Loaded, data_dir: &Path, cases: &Path, cmd: CaseCmd) -> Resu
             let t0 = std::time::Instant::now();
             let ex = runner::execute(&defaults, &entry.case).map_err(|e| anyhow!("{}", e.message))?;
             if let Some(kind) = dump {
+                if let (Some(Value::Array(rows)), "unit") = (&ex.worked, kind.as_str()) {
+                    for r in rows {
+                        println!("{}", serde_json::to_string(r)?);
+                    }
+                    return Ok(ExitCode::SUCCESS);
+                }
                 let rec = ex
                     .runs
                     .get(if control { "control" } else { "main" })

@@ -1,0 +1,45 @@
+id = "risk.open_risk"
+title = "An entry whose planned loss would push open risk past its cap is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:open_risk"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_open_risk" = 0.0005 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+set = { "policy.max_open_risk" = 0.02 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["open_risk"]
+"check.open_risk.value" = 101.0
+"check.open_risk.limit" = 50.0
+minute = 30
+note = "OpenRisk adds qty x (E - stop) to the committed risk and compares it with max_open_risk x equity."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.open_risk.value" = 101.0
+"check.open_risk.limit" = 2000.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A buy of 100 shares with a stop at $49.00 is sent at 10:00; max_open_risk is 0.0005 ($50 of $100,000)."
+text = "OpenRisk adds qty x (E - stop) to the committed risk and compares it with max_open_risk x equity. 100 x (50.01 - 49.00) = $101 against 0.0005 x $100,000 = $50."

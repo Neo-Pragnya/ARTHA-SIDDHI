@@ -1,0 +1,45 @@
+id = "risk.price_below_min"
+title = "An entry below min_price is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:price_below_min"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_spread_bps" = 100.0 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 4.0], [390, 4.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 3.9 } },
+]
+
+[control]
+set = { "policy.min_price" = 1.0 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["price_below_min"]
+"check.price_below_min.value" = 4.01
+"check.price_below_min.limit" = 5.0
+minute = 30
+note = "PriceBelowMin passes when the reference price E (the ask for a market order) is at least min_price ($5.00)."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.price_below_min.value" = 4.01
+"check.price_below_min.limit" = 1.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $4.00. A manual buy of 100 shares (stop $3.90) is sent at 10:00."
+text = "PriceBelowMin passes when the reference price E (the ask for a market order) is at least min_price ($5.00). max_spread_bps is raised to 100 in both runs: at $4.00 a one-cent tick is already 50 bps of spread."

@@ -1,0 +1,31 @@
+id = "risk.duplicate_intent"
+title = "An order whose idempotency key was already approved is refused"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "unit"
+covers = ["risk:duplicate_intent"]
+why_unit = "The kernel gives every intent a fresh key (<run>:<plan>:entry:<n>, <run>:m:entry:<n>), so no configuration or command makes a run submit the same key twice. The unit function calls the gate three times with the keys given."
+unit = "duplicate_intent"
+
+[[expect]]
+kind = "unit"
+step = "first"
+approved = true
+note = "the first order with a key is approved and its key is marked seen"
+
+[[expect]]
+kind = "unit"
+step = "same key"
+approved = false
+failed = ["duplicate_intent"]
+"check.duplicate_intent.value" = 1.0
+note = "the same key again fails DuplicateIntent"
+
+[[expect]]
+kind = "unit"
+step = "new key"
+approved = true
+note = "a new key passes"
+
+[explain]
+setup = "As risk.environment_refused: one manual market buy evaluated three times on one gate state, with keys case:m:entry:1, case:m:entry:1 and case:m:entry:2."
+text = "The gate marks a key seen when it approves an order and fails DuplicateIntent for a key it has seen, so a retried submission cannot open a second position."

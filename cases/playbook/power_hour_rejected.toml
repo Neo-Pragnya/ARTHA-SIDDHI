@@ -1,0 +1,32 @@
+id = "playbook.power_hour_rejected"
+title = "A power_hour_long plan rejected by the risk gate"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["plan_status:rejected"]
+
+[run]
+seed = 15
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "power_hour_long"
+symbol = 1
+day_offset = 0
+status = "rejected"
+id = 9
+minute = 340
+entry = { px = 158.97, type = "limit" }
+stop_px = 158.33
+target_px = 159.93
+r_per_share = 0.64
+statuses = ["proposed", "rejected"]
+reason = "ZeroQuantity"
+note = "the power_hour_long plan ends rejected"
+
+[explain]
+setup = "A natural session: seed 15, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 1."
+text = "The plan is sized and sent to the gate, which rejects it; the plan ends rejected and no order is created."

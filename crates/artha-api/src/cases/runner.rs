@@ -9,9 +9,10 @@ use crate::error::{ApiError, ApiResult};
 use crate::state::{RunDefaults, RunOverrides, merge};
 use artha_core::calendar::{Calendar, UsEquityCalendar};
 use artha_core::events::{InputEvent, OutputEvent};
-use artha_core::ids::RunId;
+use artha_core::ids::{RunId, SymbolId};
+use artha_core::market::Bar;
 use artha_core::run::{RunConfig, RunMode, RunStatus};
-use artha_core::time::{MINUTE_MS, TradingDay};
+use artha_core::time::{MINUTE_MS, Timeframe, TradingDay};
 use artha_engine::PaperSession;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -93,7 +94,14 @@ pub fn build_config(
         burn_in_sessions: Some(spec.burn_in_sessions),
         preset: spec.preset,
         market_preset: spec.market_preset,
-        sets: Vec::new(),
+        sets: {
+            let mut sets = match &spec.enable_only {
+                Some(ids) => crate::methods::only_strategies(defaults, ids)?,
+                None => Vec::new(),
+            };
+            sets.extend(spec.set.iter().map(|(k, v)| (k.clone(), v.clone())));
+            sets
+        },
     };
     case_defaults(defaults).config(
         id,
@@ -149,9 +157,20 @@ pub fn run_config(
     session.schedule(scheduled_events(cfg, spec)?);
     let mut events = Vec::new();
     let mut buf = Vec::new();
+    let watched = watched_symbols(spec);
+    let mut bars: Vec<(u32, Bar)> = Vec::new();
     while session.advance(artha_engine::StepUnit::Session, &mut buf) {
         sink(&buf);
         events.append(&mut buf);
+        let v = session.view();
+        for s in &watched {
+            let last = bars.iter().rev().find(|(x, _)| x == s).map(|(_, b)| b.ts);
+            for b in v.bars(SymbolId(*s), Timeframe::M1) {
+                if last.is_none_or(|t| b.ts > t) {
+                    bars.push((*s, *b));
+                }
+            }
+        }
     }
     let v = session.view();
     let status = match v.status() {
@@ -171,7 +190,28 @@ pub fn run_config(
         status,
         invariant_failures,
         summary,
+        bars,
     })
+}
+
+/// The symbols a case names in its scripts and commands: their minute bars become `bar` rows.
+fn watched_symbols(spec: &RunSpec) -> Vec<u32> {
+    let mut out = std::collections::BTreeSet::new();
+    if let Some(scripts) = spec.market.as_ref().and_then(|m| m.get("scripts")).and_then(Value::as_array) {
+        for s in scripts {
+            if let Some(n) = s.get("symbol").and_then(Value::as_u64) {
+                out.insert(n as u32);
+            }
+        }
+    }
+    for c in &spec.commands {
+        if let Ok(v) = serde_json::to_value(&c.command)
+            && let Some(n) = v.get("symbol").and_then(Value::as_u64)
+        {
+            out.insert(n as u32);
+        }
+    }
+    out.into_iter().collect()
 }
 
 /// Reads `<id>.hash` (`main <hex>` lines); empty when absent.

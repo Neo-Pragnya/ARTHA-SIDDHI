@@ -1,0 +1,52 @@
+id = "risk.event_restricted"
+title = "An entry after a restricted catalyst on the symbol the same day is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:event_restricted"]
+
+[run]
+seed = 7
+sessions = 7
+preset = "exercise"
+enable_only = []
+set = { "policy.min_price" = 0.1, "policy.max_spread_bps" = 500.0, "policy.pump_block" = 100.0 }
+market = { universe_size = 15, scripts = [
+  { type = "pump_classic", symbol = 5 },
+] }
+commands = [
+  { day_offset = 6, minute = 60, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 0.5 } },
+]
+
+[control]
+set = { "policy.restricted_catalysts" = [] }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+day_offset = 6
+approved = false
+failed = ["event_restricted"]
+"check.event_restricted.value" = 1.0
+"check.event_restricted.limit" = 0.0
+note = "EventRestricted counts the symbol's catalysts of a restricted kind since the session began and passes only at 0"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+day_offset = 6
+approved = true
+"check.event_restricted.value" = 0.0
+note = "with no restricted kinds the same order passes"
+
+[[expect]]
+kind = "truth"
+symbol = 5
+day_offset = 6
+episode = "rally"
+catalyst = { min = 1 }
+note = "the truth of offset 6 is the first rally day of the script, with its catalyst"
+
+[explain]
+setup = "As risk.pump_risk, one session earlier: on the first rally session (offset 6) of the pump_classic script symbol 5 has a promotion catalyst before the open; a manual buy of 100 shares (stop $0.50) is sent at 10:30. min_price, max_spread_bps and pump_block are relaxed so that only the event check binds."
+text = "restricted_catalysts defaults to offering and promotion; one promotion catalyst on symbol 5 this session gives a count of 1, so the order is rejected. With restricted_catalysts = [] it passes."

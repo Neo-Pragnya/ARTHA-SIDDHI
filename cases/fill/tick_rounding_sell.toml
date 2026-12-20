@@ -1,0 +1,42 @@
+id = "fill.tick_rounding_sell"
+title = "A sell fill price is rounded down to the tick"
+shows = "docs/10-paper-execution.md#3-fill-rules"
+level = "run"
+covers = ["topic:fill:tick_rounding_sell", "exit:manual", "order_role:exit"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 48.5], [390, 48.5]] },
+] }
+commands = [
+  { day_offset = 0, minute = 10, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 45.0 } },
+  { day_offset = 0, minute = 60, command = { type = "close_position", symbol = 3 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "exit"
+minute = 61
+px = 49.23
+qty = 100
+ref_px = 49.25
+slippage_bps = 4.060913706
+note = "the exit sell receives max(l, o - half - imp) rounded down to the tick"
+
+[[expect]]
+kind = "trade"
+symbol = 3
+exit = "manual"
+entry_px = 50.0
+exit_px = 49.23
+r = -0.15430692
+note = "the close_position command closes the trade with exit reason manual"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 until 10:00, then falls 2.5 cents a minute. 100 shares bought at 09:40 (stop $45.00) are closed by a close_position command at 10:30."
+text = "The exit is a market sell: max(l, o - half - imp), rounded down to the tick (against the account)."

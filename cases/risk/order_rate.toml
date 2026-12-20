@@ -1,0 +1,46 @@
+id = "risk.order_rate"
+title = "An entry beyond max_orders_per_min in the same minute is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:order_rate"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_orders_per_min" = 1 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 50, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 50, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+set = { "policy.max_orders_per_min" = 30 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["order_rate"]
+"check.order_rate.value" = 1.0
+"check.order_rate.limit" = 1.0
+minute = 30
+note = "OrderRate counts approved orders in the last minute and passes while that count is below max_orders_per_min."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.order_rate.value" = 1.0
+"check.order_rate.limit" = 30.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. Two manual buys of 50 shares are sent at 10:00; max_orders_per_min is 1."
+text = "OrderRate counts approved orders in the last minute and passes while that count is below max_orders_per_min. The first order was approved and counts in the window; the second sees 1, not below 1."

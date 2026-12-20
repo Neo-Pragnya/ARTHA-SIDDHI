@@ -1,0 +1,47 @@
+id = "risk.max_open_positions"
+title = "An entry beyond max_open_positions is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+level = "run"
+covers = ["risk:max_open_positions"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_open_positions" = 1 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+  { type = "path", symbol = 4, day_offset = 0, waypoints = [[0, 30.0], [390, 30.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 40, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 29.0 } },
+]
+
+[control]
+set = { "policy.max_open_positions" = 8 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["max_open_positions"]
+"check.max_open_positions.value" = 2.0
+"check.max_open_positions.limit" = 1.0
+minute = 40
+note = "MaxOpenPositions counts open slots plus one for a symbol not yet held and passes while that is at most max_open_positions."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 40
+"check.max_open_positions.value" = 2.0
+"check.max_open_positions.limit" = 8.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbols 3 and 4 are flat at $50.00 and $30.00. A buy of symbol 3 fills after 10:00; a buy of symbol 4 follows at 10:10. max_open_positions is 1."
+text = "MaxOpenPositions counts open slots plus one for a symbol not yet held and passes while that is at most max_open_positions. Symbol 3 is held (one slot) and symbol 4 is not, so the order would make 2 against a limit of 1."

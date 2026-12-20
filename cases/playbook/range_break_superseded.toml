@@ -1,0 +1,32 @@
+id = "playbook.range_break_superseded"
+title = "A working range_break_long plan is superseded by a newer plan on the same symbol"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["plan_status:superseded", "topic:shadow:superseded"]
+
+[run]
+seed = 40
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "range_break_long"
+symbol = 4
+day_offset = 0
+status = "superseded"
+id = 7
+minute = 280
+entry = { limit = 55.01, trigger = 55.0, type = "stop_limit" }
+stop_px = 54.9
+target_px = 55.2
+r_per_share = 0.1
+statuses = ["shadow", "superseded"]
+reason = "superseded by plan 8"
+note = "the range_break_long plan ends superseded"
+
+[explain]
+setup = "A natural session: seed 40, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 4."
+text = "A later scan proposes a new range_break_long plan on the same symbol before the first one's entry filled; the older plan is superseded."

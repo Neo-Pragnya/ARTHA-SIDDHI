@@ -1,0 +1,34 @@
+id = "playbook.plunge_expired"
+title = "plunge_reclaim_long proposes a plan that expires unentered"
+shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+level = "run"
+covers = ["playbook:plunge_reclaim_long:expired"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["plunge_reclaim_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 49.84], [20, 49.29], [40, 48.1], [45, 47.89], [65, 48.48], [85, 48.45], [105, 48.89], [165, 48.89], [175, 47.98], [205, 48.68], [390, 48.89]], noise = 0.29 },
+] }
+
+[[expect]]
+kind = "plan"
+strategy = "plunge_reclaim_long"
+symbol = 3
+day_offset = 0
+status = "expired"
+id = 1
+minute = 105
+entry = { limit = 48.88, trigger = 48.83, type = "stop_limit" }
+stop_px = 48.29
+target_px = 49.83
+r_per_share = 0.54
+statuses = ["proposed", "sized", "approved", "working", "expired"]
+reason = "plan expiry"
+note = "the plunge_reclaim_long plan ends expired"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only plunge_reclaim_long enabled. Symbol 3 follows a scripted path through 11 waypoints with noise 0.29 (found by a search over dev-seed paths): a plunge after the open and a recovery that never comes back to the entry."
+text = "The limit entry is not reached within expiry_min = 15 minutes."

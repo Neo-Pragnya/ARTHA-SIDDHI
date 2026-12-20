@@ -1,0 +1,39 @@
+id = "fill.limit_touched"
+title = "A buy limit whose price is only touched does not fill"
+shows = "docs/10-paper-execution.md#32-limit-entry-or-take-profit"
+level = "run"
+covers = ["topic:fill:limit_touched", "order_status:expired"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [50, 49.5], [70, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "limit", px = 49.5 }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+count = 0
+note = "no entry fill: the low reaches the limit but never a tick below it"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+order_kind = "limit"
+px = 49.5
+statuses = ["new", "cancelled"]
+filled_qty = 0
+reason = "flat by"
+note = "the unfilled limit is cancelled at flat_by (15:50)"
+
+[explain]
+setup = "Symbol 3 falls from $50.00 at 10:00 to exactly $49.50 at 10:20 and climbs back to $50.00 by 10:40. A limit buy at $49.50 rests from 10:00."
+text = "A touch at the limit is assumed not to reach a resting order (queue position): the low never goes below L - tick, so the order never fills and expires at the close."
