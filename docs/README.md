@@ -8,8 +8,11 @@ New to the project? Start with the guides:
 | [Concepts](guides/concepts.md) | The pipeline in plain words, ARTHA and SIDDHI, synthetic data and truth labels, calibration, abstentions |
 | [Console tour](guides/console-tour.md) | One section per console screen, with screenshots |
 | [Configuration](guides/configuration.md) | The files in `config/` and what their main settings do |
+| [Backtesting](guides/backtesting.md) | The backtest methods, each with a real command and its output: many seeds, the three markets, `--set` and `artha compare`, sweeps and the deflated Sharpe ratio, ablations, walk-forward, stress scripts, exact reproduction, keep-events and timing |
 | [Debugging](guides/debugging.md) | Where data and logs are, reproducing a run, following a plan through the API, debug logging and stage timing, tests, an "if you see X" table |
 | [Glossary](guides/glossary.md) | Terms used across the console, the reports and this specification |
+
+**Worked examples.** [docs/examples](examples/README.md) has one worked example per rule: 160 small scripted runs of the real engine, each with the numbers that run produced, the rule that explains them and the command that reproduces it, grouped by topic (playbooks, abstentions, sizing, the risk gate, fills, the ledger and more). The [catalogue](examples/catalogue.md) lists them all. Each example is also a test (`make cases`).
 
 The specification below is the authority. Read it in order the first time; afterwards each page stands alone.
 

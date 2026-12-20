@@ -106,9 +106,13 @@ artha backtest --seeds 1..20 --sessions 20
 | `--json` | print the whole report as JSON | off |
 | `--timing` | after the report, print the wall time spent in each pipeline stage | off |
 | `--keep-events` | store every event of each seed's run (plans, abstentions, decisions, orders), so the run can be followed in the API and the console; without it a backtest stores trades, session summaries and session-close portfolio rows | off |
+| `--market-preset standard\|hard\|null` | the market: standard, weaker drift (0.35), or no directional term at all | `standard` |
+| `--set KEY=VALUE` | change one configuration value by dotted key (repeatable), e.g. `policy.risk_per_trade=0.0025` | none |
+| `--sweep KEY=V1,V2` | one report per value (repeatable: a grid); every point counts as a trial | none |
+| `--strategies a,b` | enable only these playbooks | all enabled in `config/` |
 | `--config DIR`, `--data-dir DIR` | configuration directory, data directory | `config`, `data_dir` of `artha.toml` |
 
-Other configuration values are changed in the files under `config/` ([Configuration](configuration.md)).
+Other configuration values are changed with `--set` or in the files under `config/` ([Configuration](configuration.md)). The [backtesting guide](backtesting.md) shows every method with a real command and its output: reading the report, many seeds, the three markets, comparing two reports seed by seed (`artha compare`), sweeps and the deflated Sharpe ratio, ablations, stress scripts and exact reproduction (`artha reproduce`).
 
 From a clone, before installing the binary, put `cargo run --release -p artha --` in front of the sub-command:
 
@@ -125,7 +129,7 @@ Two rules keep backtests honest ([13 §5](../13-testing-and-gates.md#5-rules-tha
 
 ## 6. Other sub-commands
 
-The `artha` binary has five sub-commands (`artha <command> --help` lists every flag).
+The `artha` binary has these sub-commands (`artha <command> --help` lists every flag).
 
 | Command | What it does |
 |---|---|
@@ -133,6 +137,9 @@ The `artha` binary has five sub-commands (`artha <command> --help` lists every f
 | `artha backtest …` | run a headless backtest over seeds and sessions (flags above) |
 | `artha gen [--seed N] [--sessions N] [--universe N] [--symbol T]` | generate synthetic sessions and print a summary, or one symbol's minute bars as CSV |
 | `artha report [ID] [--json]` | list stored backtest reports, or print one |
+| `artha compare A B [--unpaired]` | compare two stored reports seed by seed ([Backtesting §5](backtesting.md#5-changing-one-thing---set-and-artha-compare)) |
+| `artha reproduce ID` | rerun a stored report's seeds and check the config and output hashes |
+| `artha case list\|run\|check\|doc\|bless` | the case library: one worked example per rule ([examples](../examples/README.md)) |
 | `artha openapi [--out FILE] [--check]` | print the OpenAPI document, write it, or fail when `web/openapi.json` is out of date |
 
 ## 7. Where output goes
@@ -154,6 +161,8 @@ To start again from nothing, stop the server and delete `data/`.
 - [Concepts](concepts.md): what each stage of the pipeline does and the words the console uses.
 - [Console tour](console-tour.md): one section per screen.
 - [Configuration](configuration.md): the files in `config/` and the settings worth knowing.
+- [Backtesting](backtesting.md): the backtest methods, each with a real command and its output.
+- [Worked examples](../examples/README.md): one small scripted run per rule, with its real numbers.
 - [Debugging](debugging.md): following a plan, reproducing a run, logs and timing.
 - [Glossary](glossary.md).
 - The specification, starting with [vision and scope](../01-vision-and-scope.md) and [architecture](../02-architecture.md).
