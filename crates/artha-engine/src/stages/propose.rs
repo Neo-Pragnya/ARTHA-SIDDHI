@@ -7,7 +7,7 @@ use crate::kernel::Kernel;
 use crate::stages::shadow::ShadowCand;
 use artha_core::events::{OutputBody, OutputEvent};
 use artha_core::ids::{PlanId, SymbolId};
-use artha_core::inference::{DayTypePosterior, InferenceResult, OutcomeEstimate};
+use artha_core::inference::{CalibrationStatus, DayTypePosterior, InferenceResult, OutcomeEstimate};
 use artha_core::plan::{AbstainCode, Abstention, StrategyRef, TradePlan};
 use artha_core::screener::{Evidence, ScreenerCandidate};
 use artha_core::time::Ts;
@@ -85,13 +85,14 @@ impl Kernel {
         })
     }
 
-    /// The outcome estimate of a draft: simulation (or closed form), calibration, costs.
+    /// The outcome estimate of a draft: simulation (or closed form), calibration, costs; and the evidence the
+    /// estimate adds to the plan (the level correction of an `Uncalibrated` probability, docs/07 §7.2).
     fn outcome(
         &self,
         ctx: &StrategyContext<'_>,
         draft: &PlanDraft,
         strategy: &StrategyRef,
-    ) -> Result<OutcomeEstimate, String> {
+    ) -> Result<(OutcomeEstimate, Vec<Evidence>), String> {
         let cfg = &self.inputs.cfg.siddhi;
         let s = ctx.symbol.id;
         let entry = draft.entry_px();
@@ -124,12 +125,17 @@ impl Kernel {
         let key = RngKey::outcome(self.inputs.cfg.seed, s, ctx.as_of, tag);
         let raw = estimate_outcome(&req, cfg.outcome_method, &key).map_err(|e| e.to_string())?;
         let p = self.models.calibrator.calibrate(&strategy.id, raw.p_target);
-        Ok(finish_estimate(
-            &raw,
-            p,
-            draft.est_cost_per_share,
-            draft.r_per_share,
-        ))
+        let mut evidence = Vec::new();
+        if p.status == CalibrationStatus::Uncalibrated
+            && let Some(l) = self.models.calibrator.level()
+        {
+            let note = "level correction below 20 pooled cases: p = p_raw + w0·δ0";
+            evidence.push(Evidence::info("calibration.level_delta", Some(l.delta)).with_note(note));
+            evidence.push(Evidence::info("calibration.level_weight", Some(l.weight)));
+            evidence.push(Evidence::info("calibration.level_n", Some(f64::from(l.n))));
+        }
+        let est = finish_estimate(&raw, p, draft.est_cost_per_share, draft.r_per_share);
+        Ok((est, evidence))
     }
 
     /// Runs every eligible strategy on every eligible candidate: setups that passed rows 1–7, the
@@ -176,7 +182,11 @@ impl Kernel {
                                 AbstainCode::NoSetup,
                                 vec![Evidence::info("outcome.error", None).with_note(e)],
                             )),
-                            Ok(outcome) => Ok((draft, outcome)),
+                            Ok((outcome, evidence)) => {
+                                let mut draft = draft;
+                                draft.evidence.extend(evidence);
+                                Ok((draft, outcome))
+                            }
                         },
                     },
                 };

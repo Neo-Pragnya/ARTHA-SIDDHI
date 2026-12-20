@@ -100,11 +100,16 @@ fn base(seed: u64) -> RunConfig {
 ///
 /// WP-47 Part 3 (soft regime labels, the probability floor, `siddhi.version` 2) changed the regime probabilities
 /// in the stream and nothing that trades: the event counts stayed 6940, 7094 and 7019. The values below are the
-/// pins from WP-47 Part 3 on; later WP-47 parts that change them say so in docs/plan/contract-changes.md.
+/// pins from WP-47 Part 3 on: 7 → d49577e9… (6940), 11 → 4a65a04e… (7094), 23 → 4485a1bd… (7019).
+///
+/// WP-47 Part 1 (the level correction below 20 pooled cases, and its three evidence items on the plan) then
+/// changed the stated probabilities of seeds 7 and 23. With the correction and its evidence switched off (a
+/// local change, not committed) the Part 1 code gave the Part 3 pins exactly; with them on it gives the values
+/// below (seed 11 has no uncalibrated plan with a case behind it, so its digest is unchanged).
 const PINNED: [(u64, &str, u64); 3] = [
     (
         7,
-        "d49577e9a3d651f7e7367ed5d55a17fd909b6f257a3f09bf447ef0a3a9ba2bac",
+        "2538596f6699df0d725fe095044ee3c57f2cee2e981e8a6a2fc2ab970e990e43",
         6940,
     ),
     (
@@ -114,7 +119,7 @@ const PINNED: [(u64, &str, u64); 3] = [
     ),
     (
         23,
-        "4485a1bdb73e7ad51d80abe662dcda45ba5ab3ce9ebdbeffe070685c20241f48",
+        "aea742e8a114a78e946384913982b962dea5c105f42aeb51c9c0445c378d3d95",
         7019,
     ),
 ];

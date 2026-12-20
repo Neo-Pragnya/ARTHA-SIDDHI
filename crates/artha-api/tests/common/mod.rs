@@ -212,8 +212,11 @@ pub fn trading_run(seed: u64, universe: u32, sessions: u32) -> Value {
             scripts.push(json!({ "type": "force", "symbol": sym, "day_offset": d, "episode": null, "day_type": "trend_up" }));
         }
     }
+    // Five burn-in sessions, as before WP-47 made the default 20: these tests need the forced trend-up day to
+    // propose plans, and after 20 learning sessions on 12 symbols seed 5's single forced day proposes none
+    // (the day-type prior has learned the unforced days). Burn-in itself is tested in artha-engine.
     json!({
-        "mode": "paper", "seed": seed, "sessions": sessions, "label": "test",
+        "mode": "paper", "seed": seed, "sessions": sessions, "label": "test", "burn_in_sessions": 5,
         "market": { "universe_size": universe, "scripts": scripts },
         "strategies": { "min_edge_r": -2.0 }
     })

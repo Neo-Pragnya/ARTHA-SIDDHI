@@ -25,6 +25,38 @@ pub const UNCALIBRATED_CLIP: (f64, f64) = (0.01, 0.99);
 pub const OFFSET_PRIOR_CASES: f64 = 50.0;
 /// Clip range of a probability moved by a playbook offset.
 pub const OFFSET_CLIP: (f64, f64) = (0.01, 0.99);
+/// Prior weight `k0` of the level correction below `cal_min_cases` pooled cases: weight `n / (n + k0)` (docs/07 §7.2).
+pub const LEVEL_PRIOR_CASES: f64 = 20.0;
+
+/// Level correction of an `Uncalibrated` probability (docs/07 §7.2, WP-47): with `0 < n < cal_min_cases` pooled
+/// cases, `p = clip(p_raw + w0·δ0, 0.01, 0.99)`, `δ0 = ȳ − mean(p_raw)`, `w0 = n / (n + k0)`. Fitted at a
+/// session open with the maps, frozen for the session.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LevelCorrection {
+    /// Pooled resolved, entered cases behind it (`n`).
+    pub n: u32,
+    /// `δ0`: the observed target rate minus the mean raw probability of those cases.
+    pub delta: f64,
+    /// `w0 = n / (n + k0)`, `k0` = [`LEVEL_PRIOR_CASES`].
+    pub weight: f64,
+}
+
+impl LevelCorrection {
+    /// The correction of `n` cases with observed rate `y_bar` whose raw probabilities average `raw_mean`.
+    pub fn new(n: u32, y_bar: f64, raw_mean: f64) -> Self {
+        let nf = f64::from(n);
+        Self {
+            n,
+            delta: y_bar - raw_mean,
+            weight: nf / (nf + LEVEL_PRIOR_CASES),
+        }
+    }
+
+    /// The shift `w0·δ0` it adds to a raw probability.
+    pub fn shift(&self) -> f64 {
+        self.weight * self.delta
+    }
+}
 
 /// Empirical-Bayes offset of one playbook on the pooled map (docs/07 §7.2): fitted at a session open for a
 /// strategy with `0 < n < cal_full_cases` cases while the pooled map is in use, frozen for the session.
@@ -95,6 +127,7 @@ pub struct Calibrator {
     pooled: Option<Fitted>,
     per_strategy: BTreeMap<String, Fitted>,
     offsets: BTreeMap<String, PlaybookOffset>,
+    level: Option<LevelCorrection>,
     base_rate: f64,
     temperature: TemperatureFit,
 }
@@ -110,6 +143,7 @@ impl Calibrator {
             pooled: None,
             per_strategy: BTreeMap::new(),
             offsets: BTreeMap::new(),
+            level: None,
             base_rate: 0.5,
             temperature: TemperatureFit::default_for(cfg.day_temperature),
         }
@@ -130,7 +164,12 @@ impl Calibrator {
             by.entry(k.strategy.as_str()).or_default().push((k.p_raw, y));
         }
         if !all.is_empty() {
-            c.base_rate = all.iter().map(|p| p.1).sum::<f64>() / all.len() as f64;
+            let nf = all.len() as f64;
+            c.base_rate = all.iter().map(|p| p.1).sum::<f64>() / nf;
+            if (all.len() as u32) < c.min_cases {
+                let raw_mean = all.iter().map(|p| p.0.clamp(0.0, 1.0)).sum::<f64>() / nf;
+                c.level = Some(LevelCorrection::new(all.len() as u32, c.base_rate, raw_mean));
+            }
             c.pooled = Some(Fitted::new(&mut all, c.block_min));
         }
         let pooled_in_use = c.pooled.as_ref().filter(|f| f.n >= c.min_cases).cloned();
@@ -157,6 +196,11 @@ impl Calibrator {
     /// The playbook offsets of this session, by strategy id.
     pub fn offsets(&self) -> &BTreeMap<String, PlaybookOffset> {
         &self.offsets
+    }
+
+    /// The level correction of this session: `Some` while the pooled set has `0 < n < cal_min_cases` cases.
+    pub fn level(&self) -> Option<LevelCorrection> {
+        self.level
     }
 
     /// `(p, lo, hi, status)` of a calibrated map with `n ≥ cal_min_cases` cases, the interval not yet clipped.
@@ -193,6 +237,9 @@ impl Calibrator {
 
     /// The calibrated `P(target)` of a plan of `strategy` with raw probability `p_raw` (docs/07 §7.2 table).
     ///
+    /// Below `cal_min_cases` pooled cases the status is `Uncalibrated` and `p = clip(p_raw + w0·δ0, 0.01, 0.99)`
+    /// (the level correction, `p = p_raw` with no case), `lo`/`hi` = `p ∓ 0.15` clipped to `[0.01, 0.99]`.
+    ///
     /// The strategy's own map is used once it has `cal_full_cases` cases, otherwise the pooled map moved by the
     /// strategy's offset if it has one: `p = clip(p_pool + w·δ, 0.01, 0.99)`, the pooled interval shifted by the
     /// same amount and widened by `(1 − w)·|δ|` on each side; status and `n` stay the pooled ones. Intervals are
@@ -207,12 +254,16 @@ impl Calibrator {
         let fitted = own.or(self.pooled.as_ref());
         let n = fitted.map_or(0, |f| f.n);
         let Some(f) = fitted.filter(|_| n >= self.min_cases) else {
+            let p = match self.level {
+                Some(l) => (raw + l.shift()).clamp(UNCALIBRATED_CLIP.0, UNCALIBRATED_CLIP.1),
+                None => raw,
+            };
             let (lo, hi) = (
-                (raw - UNCALIBRATED_HALF).max(UNCALIBRATED_CLIP.0).min(raw),
-                (raw + UNCALIBRATED_HALF).min(UNCALIBRATED_CLIP.1).max(raw),
+                (p - UNCALIBRATED_HALF).max(UNCALIBRATED_CLIP.0).min(p),
+                (p + UNCALIBRATED_HALF).min(UNCALIBRATED_CLIP.1).max(p),
             );
             return Prob {
-                p: raw,
+                p,
                 raw,
                 lo,
                 hi,

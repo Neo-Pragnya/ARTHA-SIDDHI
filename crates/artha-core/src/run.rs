@@ -105,7 +105,7 @@ pub struct RunConfig {
 }
 
 /// Default number of burn-in sessions.
-pub const DEFAULT_BURN_IN_SESSIONS: u32 = 5;
+pub const DEFAULT_BURN_IN_SESSIONS: u32 = 20;
 
 fn default_burn_in() -> u32 {
     DEFAULT_BURN_IN_SESSIONS

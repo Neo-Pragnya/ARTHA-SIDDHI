@@ -21,10 +21,16 @@ fn status_follows_case_count() {
     let c = Calibrator::fit(&cfg, &cases("a", 10, mk_case));
     let p = c.calibrate("a", 0.995);
     assert_eq!(p.status, CalibrationStatus::Uncalibrated);
-    assert_eq!(p.p, 0.995);
+    // level correction: ȳ = 0.4, mean p_raw = 0.5, w0 = 10/30, so the shift is −0.1/3
+    let shift = -0.1 / 3.0;
+    assert!((p.p - (0.995 + shift)).abs() < 1e-12, "{}", p.p);
+    assert_eq!(p.raw, 0.995);
     assert!(p.lo <= p.p && p.p <= p.hi);
     let p = c.calibrate("a", 0.4);
-    assert!((p.lo - 0.25).abs() < 1e-12 && (p.hi - 0.55).abs() < 1e-12);
+    assert!((p.lo - (0.25 + shift)).abs() < 1e-12 && (p.hi - (0.55 + shift)).abs() < 1e-12);
+    // no case: the raw probability, as before
+    let p = Calibrator::new(&cfg).calibrate("a", 0.4);
+    assert_eq!((p.p, p.status, p.n), (0.4, CalibrationStatus::Uncalibrated, 0));
 
     let c = Calibrator::fit(&cfg, &cases("a", 50, mk_case));
     let p = c.calibrate("a", 0.4);
@@ -222,4 +228,94 @@ fn a_lone_strategy_gets_no_shift() {
     let cs = playbook("s", 60, 0.45, 41);
     let c = Calibrator::fit(&cfg, &cs);
     assert!(c.offsets()["s"].delta.abs() < 1e-12, "{:?}", c.offsets()["s"]);
+}
+
+/// Cases of strategy `a` with a constant `p_raw` and `hits` targets out of `n` (order does not matter to a fit).
+fn constant_cases(n: usize, p_raw: f64, hits: usize) -> Vec<CalCase> {
+    cases("a", n, |i| (p_raw, i < hits))
+}
+
+#[test]
+fn level_correction_moves_a_low_raw_probability_toward_the_observed_rate() {
+    // p_raw 0.25 for events with a true rate of 0.50: after 10 cases (5 targets) the stated probability lies
+    // strictly between the two, and its Brier score against the true rate is lower than p_raw's.
+    let cfg = SiddhiConfig::default();
+    let cs = constant_cases(10, 0.25, 5);
+    assert_eq!(cs.iter().filter(|c| c.hit).count(), 5);
+    let c = Calibrator::fit(&cfg, &cs);
+    let l = c.level().unwrap();
+    assert_eq!(l.n, 10);
+    assert!((l.delta - 0.25).abs() < 1e-12 && (l.weight - 1.0 / 3.0).abs() < 1e-12);
+    let p = c.calibrate("a", 0.25);
+    assert_eq!(p.status, CalibrationStatus::Uncalibrated);
+    assert!(0.25 < p.p && p.p < 0.5, "{}", p.p);
+    // expected Brier score of a constant forecast q against Bernoulli(0.5): 0.25 + (q − 0.5)²
+    let brier = |q: f64| 0.25 + (q - 0.5) * (q - 0.5);
+    assert!(brier(p.p) < brier(0.25));
+    println!(
+        "n = 10: stated {:.4} (raw 0.25); Brier {:.4} against {:.4}",
+        p.p,
+        brier(p.p),
+        brier(0.25)
+    );
+}
+
+#[test]
+fn level_correction_stays_within_sampling_error_when_raw_is_right() {
+    // p_raw equal to the true rate (0.30): over 200 simulated calibration sets of 5–19 cases, the shift w0·δ0
+    // stays within 3.5 standard errors of δ0 (scaled by w0) every time, and is centred near zero.
+    use crate::stream::{RngKey, rng_for};
+    use rand::Rng;
+    let cfg = SiddhiConfig::default();
+    let mut rng = rng_for(&RngKey::new(9, artha_core::rng::tag::TEST + 7, 0, 0));
+    let mut mean_shift = 0.0;
+    for rep in 0..200 {
+        let n = 5 + rep % 15;
+        let hits: Vec<bool> = (0..n)
+            .map(|_| (rng.next_u64() as f64 / u64::MAX as f64) < 0.3)
+            .collect();
+        let cs = cases("a", n, |i| (0.3, hits[i]));
+        let l = Calibrator::fit(&cfg, &cs).level().unwrap();
+        let se = (0.3f64 * 0.7 / n as f64).sqrt();
+        assert!(
+            l.shift().abs() <= 3.5 * l.weight * se,
+            "rep {rep}: n {n} shift {}",
+            l.shift()
+        );
+        mean_shift += l.shift() / 200.0;
+    }
+    println!("mean shift over 200 sets: {mean_shift:+.4}");
+    assert!(mean_shift.abs() < 0.02);
+}
+
+#[test]
+fn jump_at_twenty_cases_is_measured() {
+    // Continuity at n = 20 is not required (docs/07 §7.2); this states the jump for p_raw 0.25, true rate 0.5.
+    let cfg = SiddhiConfig::default();
+    let at19 = Calibrator::fit(&cfg, &constant_cases(19, 0.25, 10)).calibrate("a", 0.25);
+    let at20 = Calibrator::fit(&cfg, &constant_cases(20, 0.25, 10)).calibrate("a", 0.25);
+    println!(
+        "n = 19: {:.4} ({:?}); n = 20: {:.4} ({:?}); jump {:+.4}",
+        at19.p,
+        at19.status,
+        at20.p,
+        at20.status,
+        at20.p - at19.p
+    );
+    assert_eq!(at19.status, CalibrationStatus::Uncalibrated);
+    assert_eq!(at20.status, CalibrationStatus::Shrunk);
+    // n = 19: 0.25 + (19/39)·(10/19 − 0.25); n = 20: the shrunk map gives the base rate 0.5 exactly.
+    assert!((at19.p - (0.25 + 19.0 / 39.0 * (10.0 / 19.0 - 0.25))).abs() < 1e-12);
+    assert!((at20.p - 0.5).abs() < 1e-12);
+}
+
+#[test]
+fn offsets_wait_for_the_pooled_map() {
+    // Below 20 pooled cases only the level correction applies; no playbook offset is fitted.
+    let cfg = SiddhiConfig::default();
+    let mut cs = constant_cases(10, 0.25, 5);
+    cs.extend(cases("b", 5, |_| (0.25, false)));
+    let c = Calibrator::fit(&cfg, &cs);
+    assert!(c.offsets().is_empty());
+    assert_eq!(c.calibrate("a", 0.25).p, c.calibrate("b", 0.25).p);
 }
