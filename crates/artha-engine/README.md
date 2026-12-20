@@ -15,6 +15,7 @@ Phase 1 runs on the synthetic market only; results are statements about the code
 - `PaperSession::new(&cfg)`, `advance(StepUnit::{Event, Minute, Scan, Bucket, Session}, &mut out)`, `run_to_end`, `queue_command` (applied at the next step boundary), `view`, `output_hash`, `take_truth`.
 - `OutputHasher`, `hash_events`: SHA-256 over the JSON of each output event followed by `\n`.
 - `STAGE_TARGET` (`artha_engine::stage`) and `EVENT_TARGET` (`artha_engine::event`): every stage of a step runs in a debug span named after it (`session_open`, `broker`, `manage`, `features`, `screen`, `infer`, `propose`, `allocate`, `gate`, `checkpoints`, `limits`, `session_close`), and the emitter logs decision-chain output events at debug, the others at trace. `artha_api::stage_times` times the spans. Logging never changes output.
+- Propose stage (WP-47): under `siddhi.outcome_entry_model = "conditional"` and `outcome_method = MonteCarlo` it builds the outcome's `EntryStage` from the plan (`ref_px`, entry order kind: market → `AtMarket`, limit → `Fall`, stop-limit → `Rise`, window `expiry − created`, day-type weights and per-type drift paths) and adds `outcome.low_entry_support` when the estimate fell back; an `Uncalibrated` probability that used the level correction adds `calibration.level_delta`, `calibration.level_weight`, `calibration.level_n`.
 - `SCAN_INTERVAL_MIN` (5). See [CODEMAP.md](../../CODEMAP.md) for the generated list.
 
 Stages live one per module in `src/stages/` (table in `stages/mod.rs`). Within a minute close: broker →

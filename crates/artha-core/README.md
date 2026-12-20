@@ -23,6 +23,7 @@ Features: `openapi` (default) derives `utoipa::ToSchema`; `samples` exposes the 
 
 ## Invariants
 
+- WP-47 added `OutcomeEntryModel`, `OutcomeEstimate.p_entry` (omitted when `None`), `DayTypePosterior.type_drift_paths` (not serialised), `SiddhiConfig` keys `regime_label_vol_se`, `regime_prob_floor`, `outcome_entry_model` (version 2), the truth report's climatology and Brier fields (`#[serde(default)]`), and `run::DEFAULT_BURN_IN_SESSIONS = 20`.
 - Frozen: changes only through [contract-changes.md](../../docs/plan/contract-changes.md).
 - Wire: snake_case; data-carrying enums tagged `"type"`; `Ts` RFC 3339 UTC with milliseconds; `Money` as dollars (≤ 6 decimals); missing is `null`, never `NaN` (use `num::finite`).
 - `Money` is integer micro-dollars; operators saturate, `checked_*` report overflow.

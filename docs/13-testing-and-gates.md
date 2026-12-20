@@ -86,7 +86,7 @@ CI (GitHub Actions): `rust` (fmt, clippy, tests, contracts, determinism), `web` 
 |---|---|---|
 | A1 | `make gate` passes on a clean checkout | Command output |
 | A2 | `artha serve` starts in under 3 s and serves the console | Start log |
-| A3 | A paper run of 2 sessions on seed 7 at 600× completes; candidates, plans, decisions, orders, fills, trades and evaluation are non-empty and consistent with each other | End-to-end test |
+| A3 | A paper run of 3 sessions on seed 7 at 600× completes; candidates, plans, decisions, orders, fills, trades and evaluation are non-empty and consistent with each other | End-to-end test |
 | A4 | Pause, step by minute, scan and bucket, and speed changes work and do not change the run hash | Determinism test |
 | A5 | Every plan in A3 has a trail: allocation, decision with all checks, and either orders or a rejection reason | API test |
 | A6 | Ledger properties 1–8 hold over 20 seeds × 20 sessions | Property/backtest test |

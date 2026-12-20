@@ -78,7 +78,7 @@ curl -s -X POST http://127.0.0.1:8787/api/v1/runs/current/clock \
 
 The speeds are 1, 10, 60, 300 and 600; `"speed":0` runs unpaced, as fast as the machine allows. Clock actions are `play`, `pause`, `step` and `stop`.
 
-The `POST /runs` answer comes after the run's **burn-in sessions** (5 by default) have been stepped: sessions before the first reported one in which the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled. Add `"burn_in_sessions": 0` for a cold start, or `"preset": "exercise"` for an exercise run (below). `GET /api/v1/runs/current` shows the burn-in summary in `burn_in` once the first reported step has run.
+The `POST /runs` answer comes after the run's **burn-in sessions** (20 by default) have been stepped: sessions before the first reported one in which the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled. Add `"burn_in_sessions": 0` for a cold start, or `"preset": "exercise"` for an exercise run (below). `GET /api/v1/runs/current` shows the burn-in summary in `burn_in` once the first reported step has run.
 
 Only one paper run can be active at a time. A run is deterministic: the same configuration and seed give the same run, whatever speed you play it at and however often you pause.
 
@@ -101,7 +101,7 @@ artha backtest --seeds 1..20 --sessions 20
 | `--label L` | a name for the report; reports with the same label family count towards the deflated Sharpe ratio | none |
 | `--workers N` | worker threads, one seed per thread | cores − 1 |
 | `--start-day YYYY-MM-DD` | first reported trading day | 2025-01-02 |
-| `--burn-in-sessions N` | burn-in sessions before the first reported session (0 = none) | 5 |
+| `--burn-in-sessions N` | burn-in sessions before the first reported session (0 = none) | 20 |
 | `--preset exercise` | the exercise preset (tests the machinery, not a strategy) | none |
 | `--json` | print the whole report as JSON | off |
 | `--timing` | after the report, print the wall time spent in each pipeline stage | off |

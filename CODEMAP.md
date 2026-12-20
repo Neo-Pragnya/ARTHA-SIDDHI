@@ -393,7 +393,7 @@ Test modules and macro bodies are skipped.
 - enum `ClientFrame` — A frame from the client.
 - fn `handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response` — Upgrades `GET /ws`.
 
-## artha-core (`crates/artha-core`, 366 items)
+## artha-core (`crates/artha-core`, 367 items)
 
 ### `src/calendar.rs` — Trading calendar and clock: the `Calendar` and `Clock` traits and `UsEquityCalendar` (docs/03 §2, docs/02 §7).
 - struct `SessionBounds` — The four boundaries of a trading day as instants (early closes included).
@@ -558,6 +558,7 @@ Test modules and macro bodies are skipped.
 - struct `InferenceResult` — Inference output for one symbol.
 - struct `TemplateFit` — The best-fitting drift template of one day type (docs/07 §4.3).
 - struct `DayTypePosterior` — Posterior over the five day types with the drift path it implies (docs/07 §4).
+- enum `OutcomeEntryModel` — Where the simulated paths of an outcome estimate start (docs/07 §6.2, `siddhi.outcome_entry_model`).
 - enum `OutcomeMethod` — How an outcome estimate was computed.
 - struct `OutcomeEstimate` — Probabilities and expected result of a plan's barriers.
 
@@ -1913,7 +1914,7 @@ Test modules and macro bodies are skipped.
 - fn `RealizedVar::value(&self) -> Option<f64>` — Current sum, if at least one return has been seen.
 - fn `RealizedVar::count(&self) -> u32` — Returns counted so far.
 
-## siddhi-models (`crates/siddhi-models`, 133 items)
+## siddhi-models (`crates/siddhi-models`, 149 items)
 
 ### `src/calibration/isotonic.rs` — Isotonic regression by pool-adjacent-violators (Barlow et al. 1972) and the Wilson interval.
 - struct `IsotonicBlock` — One constant block of an isotonic map.
@@ -1932,6 +1933,10 @@ Test modules and macro bodies are skipped.
 - const `UNCALIBRATED_CLIP: (f64, f64)` — Clip range of the uncalibrated interval.
 - const `OFFSET_PRIOR_CASES: f64` — Prior weight `k` of a playbook offset: the offset's weight is `n_s / (n_s + k)` (docs/07 §7.2).
 - const `OFFSET_CLIP: (f64, f64)` — Clip range of a probability moved by a playbook offset.
+- const `LEVEL_PRIOR_CASES: f64` — Prior weight `k0` of the level correction below `cal_min_cases` pooled cases: weight `n / (n + k0)` (docs/07 §7.2).
+- struct `LevelCorrection` — Level correction of an `Uncalibrated` probability (docs/07 §7.2, WP-47): with `0 < n < cal_min_cases` pooled
+- fn `LevelCorrection::new(n: u32, y_bar: f64, raw_mean: f64) -> Self` — The correction of `n` cases with observed rate `y_bar` whose raw probabilities average `raw_mean`.
+- fn `LevelCorrection::shift(&self) -> f64` — The shift `w0·δ0` it adds to a raw probability.
 - struct `PlaybookOffset` — Empirical-Bayes offset of one playbook on the pooled map (docs/07 §7.2): fitted at a session open for a
 - fn `PlaybookOffset::new(n: u32, y_bar: f64, pooled_mean: f64) -> Self` — The offset of `n` cases with observed rate `y_bar` whose pooled probabilities average `pooled_mean`.
 - struct `CalCase` — One resolved plan that entered: its strategy, raw `P(target)` and whether the target was hit.
@@ -1939,6 +1944,7 @@ Test modules and macro bodies are skipped.
 - fn `Calibrator::new(cfg: &SiddhiConfig) -> Self` — A calibrator with no resolved cases: every probability is `Uncalibrated`.
 - fn `Calibrator::fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self` — Fits the pooled map, a map per strategy with at least `cal_full_cases` cases, and an offset per strategy
 - fn `Calibrator::offsets(&self) -> &BTreeMap<String, PlaybookOffset>` — The playbook offsets of this session, by strategy id.
+- fn `Calibrator::level(&self) -> Option<LevelCorrection>` — The level correction of this session: `Some` while the pooled set has `0 < n < cal_min_cases` cases.
 - fn `Calibrator::base_rate(&self) -> f64` — Overall frequency of `Target` among the cases (`p̄`); 0.5 with no cases.
 - fn `Calibrator::temperature(&self) -> TemperatureFit` — The day-type temperature in use.
 - fn `Calibrator::set_temperature(&mut self, t: TemperatureFit)` — Replaces the day-type temperature (see [`fit_day_temperature`]).
@@ -1971,6 +1977,12 @@ Test modules and macro bodies are skipped.
 ### `src/outcome/analytic.rs` — Closed-form barrier probability for Brownian motion with drift (docs/07 §6.1).
 - fn `barrier_prob_analytic(mu: f64, sigma: f64, a: f64, b: f64) -> f64` — Probability that log price, a Brownian motion with drift `mu` and standard deviation `sigma` per minute
 - fn `outcome_analytic(req: &OutcomeRequest) -> Result<RawOutcome, ModelError>` — The analytic outcome: per-minute drift and variance averaged over the horizon, no time limit, so
+
+### `src/outcome/conditional.rs` — The `conditional` entry model of the outcome simulation (docs/07 §6.2, WP-47): paths start at the last close,
+- const `MIN_ENTERED_PATHS: u32` — Fewest entered paths for a conditional estimate; below it the estimate falls back to `immediate` and says
+- enum `EntryKind` — How a plan's entry order fills, in the plan's favourable direction.
+- struct `EntryStage<'a>` — What the `conditional` entry model needs beyond the plan's barriers.
+- fn `allocate_pairs(weights: &[f64], pairs: u32) -> Vec<u32>` — Splits `pairs` among types in proportion to `weights` by largest remainder (ties to the lower index), so no
 
 ### `src/outcome/mod.rs` — Outcome of a plan (docs/07 §6): the closed-form barrier probability, the path simulation and the estimate.
 - enum `Shocks` — Shock distribution of the simulated paths.
@@ -2008,12 +2020,20 @@ Test modules and macro bodies are skipped.
 - fn `GaussianHmm::fit(obs: &[(f64, f64)], k: usize, init: Option<&GaussianHmm>, prior: &HmmPrior) -> Opt…` — Fits by regularised EM from `init` (or the quantile initialisation). Needs at least `2K` observations.
 - fn `prior_mean_transitions(k: usize, sticky: f64) -> Vec<f64>` — Transition matrix at the Dirichlet prior mean: `α_kk/(α_kk + K − 1)` on the diagonal.
 
+### `src/regime/labels.rs` — Soft regime labels (docs/07 §3, "State identity", WP-47): a membership row over the four labels for each
+- fn `norm_cdf(x: f64) -> f64` — Standard normal cumulative distribution `Φ(x)` (Abramowitz and Stegun 7.1.26 on `erfc`, |error| < 1.5e-7).
+- struct `StateParams` — The parameters of one fitted state that its label membership depends on.
+- struct `LabelRule` — The label thresholds and the standard error of the log volatility.
+- fn `membership(s: StateParams, rule: LabelRule) -> [f64` — Membership of one fitted state in the four labels, in `RegimeState::ALL` order (Bull, Chop, Bear, Stress):
+- fn `top_label(row: &[f64` — The label with the highest membership (first in `RegimeState::ALL` order on ties).
+- fn `label_probs(alpha: &[f64], w: &[[f64` — Label probabilities `probs[l] = Σ_s α_s·W[s][l]`, normalised, then mixed with the uniform distribution:
+
 ### `src/regime/mod.rs` — Market regime (docs/07 §3): a four-state Gaussian HMM on the benchmark's `(r_d, ln RV_d)`, label mapping,
 - const `REGIME_STATES: usize` — States of the regime model.
 - const `REGIME_MIN_SESSIONS: usize` — Sessions of history needed before the model fits and can be warm.
 - const `NOWCAST_MIN_FRAC: f64` — Session fraction before which the nowcast reports the one-step prediction only.
 - const `BULL_MAX_VOL: f64` — Annualised volatility below which a rising state may be labelled Bull.
-- fn `label_state(mu_r: f64, mu_v: f64, stress_vol: f64, drift_band: f64) -> RegimeState` — Label of one fitted state from its parameters (docs/07 §3, "State identity").
+- fn `label_state(mu_r: f64, mu_v: f64, stress_vol: f64, drift_band: f64) -> RegimeState` — The hard label of one fitted state from its parameters: the thresholds of docs/07 §3 without uncertainty
 - struct `RegimeModel` — The benchmark regime model: history window, fitted HMM, filter state.
 - fn `RegimeModel::new(cfg: &SiddhiConfig) -> Self` — An empty model.
 - fn `RegimeModel::warm_up(&mut self, history: &[(f64, f64)])` — Loads history `(return, ln RV)` per session (oldest first), fits once and filters through it.
@@ -2023,7 +2043,8 @@ Test modules and macro bodies are skipped.
 - fn `RegimeModel::nowcast(&self, ret_sofar: f64, rv_sofar: f64, frac: f64, cum_share: f64, as_of: Ts) ->…` — Intraday nowcast at session fraction `frac` with today's return and realised variance so far and the
 - fn `RegimeModel::is_warm(&self) -> bool` — True once 120 sessions exist and one fit has converged.
 - fn `RegimeModel::fit(&self) -> Option<&HmmFit>` — The current fit, if any.
-- fn `RegimeModel::labels(&self) -> &[RegimeState]` — Labels of the fitted states (in `mu_v` order).
+- fn `RegimeModel::labels(&self) -> &[RegimeState]` — Each fitted state's highest-membership label, for display (in `mu_v` order).
+- fn `RegimeModel::membership(&self) -> &[[f64` — The label membership row `W[s]` of each fitted state, in `RegimeState::ALL` order (in `mu_v` order).
 
 ### `src/scores.rs` — Probability scores (docs/07 §7.3): Brier, log loss, reliability with expected calibration error, and the
 - const `LOG_LOSS_CLIP: f64` — Clip applied to probabilities in log losses.

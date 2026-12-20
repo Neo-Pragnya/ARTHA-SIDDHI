@@ -191,7 +191,7 @@ Measured with `criterion` on the development machine; a regression of more than 
 | One minute close, 200 symbols, features only | ≤ 150 µs |
 | One minute close including a focused scan (screener + inference + strategies for 20 candidates) | ≤ 5 ms |
 | Backtest, 200 symbols × 60 sessions, single thread | ≤ 20 s (≥ 1,000 sessions·symbols per second) |
-| Burn-in, 5 sessions × 200 symbols (learning only, outputs dropped; [11 §8](11-evaluation-and-backtest.md)) | ≤ 2 s |
+| Burn-in, 20 sessions × 200 symbols (learning only, outputs dropped; [11 §8](11-evaluation-and-backtest.md)) | ≤ 4 s |
 | Generate one synthetic session, 200 symbols | ≤ 40 ms |
 | Kernel step → WebSocket frame written | ≤ 10 ms at the 99th percentile |
 | REST snapshot endpoints | ≤ 20 ms |
@@ -206,6 +206,8 @@ Measured with `criterion` on the development machine; a regression of more than 
 | `artha backtest`, 1 worker, seed 7 | 407.2 MB (472.9 MB) | 195.1 / 195.2 / 195.4 MB (277.1 / 277.3 / 279.4 MB) |
 
 The budget is per backtest worker: 2 workers 405.7 MB, 4 workers 818.1 MB, 5 workers 948.1 MB footprint. `artha backtest` prints the expected peak, `workers × expected_worker_memory_mb(symbols)` with `expected_worker_memory_mb(s) = 60 + s·4/5` MB (220 MB for 200 symbols). The API's chart history (`RegenData`) still uses the whole warm-up.
+
+**Burn-in 20 and the outcome rows (WP-47).** With the burn-in default at 20 sessions the engine example measured, twice: burn-in 1.78 / 1.73 s (budget 4 s; ready kernel 3.05 / 3.00 s, 1.27 s without burn-in); backtest 200 × 60 single thread 14.04 / 14.05 s (budget 20 s; 855 reported session·symbols per second, 1,140 counting the 80 simulated sessions); maximum resident set size 246 / 325 MB. The warm-up stays streamed through burn-in: burn-in sessions are stepped like reported ones and keep no minute bars beyond the features' retention. Outcome estimate (criterion, docs/07 §6.3): typical 2.30–2.46 ms (budget 4 ms), full session wide 7.15–7.59 ms (8 ms); conditional entry model typical 2.17–2.27 ms, full session wide 7.78–8.29 ms over five runs (8 ms), at the budget line; at equal drift the conditional model costs about 2 % more than the immediate one (7.72 against 7.58 ms), the rest is the bench plan's lower mean drift. The default model is `immediate`.
 
 ## 11. Failure behaviour
 

@@ -10,7 +10,7 @@ score a live paper run and a finished backtest. Results are on a synthetic marke
 | `summarize(trades, equity_daily, equity_intraday, &RunCounts, seed)` | `EvalSummary` of docs/11 §3; `equity_daily` holds the closes `E_1..E_D`, `E_0` is `RunCounts::start_equity` |
 | `groups(trades, GroupBy, sessions, seed)` | `GroupStats` per strategy, bucket, regime, thesis, exit reason or session, ordered by key |
 | `calibration(&[(TradePlan, PlanResolution)])` | Brier, log loss, reliability bins, ECE, per strategy (with the end-of-run playbook offset `offset_delta`, `offset_weight` against a local isotonic fit on `p_raw`, WP-44) and status counts of entered plans |
-| `truth_report(&[TruthSession], &InferenceRecord)` | Inference against the generator's labels (docs/11 §5) |
+| `truth_report(&[TruthSession], &InferenceRecord)` | Inference against the generator's labels (docs/11 §5); since WP-47 also the regime Brier score and the climatology reference (constant forecast = the run's truth frequencies) for regime accuracy, log loss and Brier and for day-type top-1 |
 | `day_type_first_confident(..)` | Earliest checkpoint where the true day type exceeded 0.5 (not yet a `TruthReport` field) |
 | `stationary_bootstrap_ci(per_session, mean_block, reps, seed)` | 90% interval of the mean, resampling sessions |
 | `sharpe`, `sharpe_daily`, `sortino`, `psr`, `deflated_sharpe`, `expected_max_sharpe` | Sharpe family of daily returns |

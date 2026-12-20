@@ -78,13 +78,17 @@ Detail: [07 §9](../07-siddhi-inference.md#9-configuration-in-artha-core). `vers
 | `har_weight`, `har_refit_every` | 0.7, 5 | weight of the HAR volatility model in the blend, and how often (sessions) it is refitted |
 | `regime_refit_every`, `regime_window` | 5, 750 | the regime model is refitted every 5 sessions on up to 750 sessions of history |
 | `regime_stress_vol`, `regime_drift_band` | 0.30, 0.08 | annualised volatility and drift levels used to name regime states Stress, Bear, Bull or Chop |
+| `regime_label_vol_se`, `regime_prob_floor` | 0.10, 0.04 | soft labels (WP-47): the standard error, in log units, of a state's volatility when it is named, and the share of the uniform distribution mixed into the regime probabilities, so no regime is stated below 0.01 |
 | `day_temperature`, `day_prior_sessions` | 1.5, 60 | the default temperature that flattens the day-type posterior until it is fitted, and the number of past sessions whose labels form its prior |
 | `outcome_method`, `outcome_pairs`, `outcome_t_dof` | `monte_carlo`, 2048, 5.0 | how a plan's outcome is estimated: simulated paths (antithetic pairs) with Student-t shocks |
+| `outcome_entry_model` | `immediate` | `immediate` simulates from the entry price at plan time; `conditional` starts from the last price, gives each pair of paths one day type and scores only the paths that reach the entry (adds `p_entry`). WP-47 measured both and kept `immediate` ([07 §6.2](../07-siddhi-inference.md)) |
 | `drift_shrink`, `drift_cap` | 0.5, 0.75 | how much of the day-type drift the outcome simulation trusts |
 | `cal_min_cases`, `cal_full_cases` | 20, 100 | resolved cases needed for the `Shrunk` and `Calibrated` statuses |
 | `cal_shrink_k` | 50 | strength of the pull towards the overall frequency while `Shrunk` |
 
-A playbook with fewer than `cal_full_cases` cases of its own uses the pooled map moved by its own offset, weighted `n / (n + 50)`; the 50 is a constant (`OFFSET_PRIOR_CASES`), not configuration ([07 §7.2](../07-siddhi-inference.md)).
+A playbook with fewer than `cal_full_cases` cases of its own uses the pooled map moved by its own offset, weighted `n / (n + 50)`; the 50 is a constant (`OFFSET_PRIOR_CASES`), not configuration ([07 §7.2](../07-siddhi-inference.md)). Below `cal_min_cases` pooled cases the raw probability is moved towards the observed rate by `n / (n + 20)` of the gap (the level correction; the 20 is the constant `LEVEL_PRIOR_CASES`); the status stays `Uncalibrated` and the plan's evidence shows `calibration.level_delta`, `level_weight` and `level_n`.
+
+`version` is 2 since WP-47 added the three keys above; a configuration file without them takes the defaults.
 
 ## `strategies.toml`: playbooks
 
@@ -154,7 +158,7 @@ Detail: [09 §6](../09-portfolio-and-risk.md#6-policy-in-artha-core), buckets [0
 
 **Shadow plans (`strategies.toml`).** `shadow_enabled` (`true`) keeps a well-formed setup that fails only the edge rule or the per-scan cap as a shadow plan: tracked to its outcome for calibration, never sized, gated or filled. `shadow_cooldown_min` (30) is how long after a shadow plan for a (strategy, symbol) resolves before another may be made; `max_shadow_per_scan` (12) caps new shadow plans per scan, highest `p_raw` first; `max_live_shadow` (400) caps live shadow plans in total. Shadow plans are listed with `GET /api/v1/runs/{id}/plans?shadow=only` (or `shadow=include`); each carries `shadow_reason`.
 
-**Burn-in sessions (per run, not in a file).** `burn_in_sessions` (default 5; 0 = none) is part of the run configuration: the `burn_in_sessions` field of `POST /api/v1/runs`, or `artha backtest --burn-in-sessions N`. Burn-in sessions come before the first reported session; the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled.
+**Burn-in sessions (per run, not in a file).** `burn_in_sessions` (default 20 since WP-47; 0 = none) is part of the run configuration: the `burn_in_sessions` field of `POST /api/v1/runs`, or `artha backtest --burn-in-sessions N`. Burn-in sessions come before the first reported session; the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled.
 
 **The `exercise` preset (per run).** `"preset": "exercise"` in `POST /api/v1/runs`, `artha serve --preset exercise` (the default for new runs that name none) or `artha backtest --preset exercise`. It sets `strategies.min_edge_r = -1`, `policy.kelly_enabled = false` and `policy.risk_per_trade = 0.0025`, and changes nothing else. Its run labels start `exercise: ` and its reports say the results are not about a strategy. `GET /api/v1/config/defaults` shows `burn_in_sessions` and `preset`; `GET /api/v1/meta` shows `exercise`.
 

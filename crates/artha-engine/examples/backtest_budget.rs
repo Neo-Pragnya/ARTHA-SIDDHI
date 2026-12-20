@@ -1,5 +1,5 @@
-//! Times one backtest of `SYMBOLS × SESSIONS` (default 200 × 60, with the default 5 burn-in sessions)
-//! against the docs/02 §10 budget (≤ 20 s), and the burn-in alone (≤ 2 s for 5 × 200): the time to a
+//! Times one backtest of `SYMBOLS × SESSIONS` (default 200 × 60, with the default 20 burn-in sessions)
+//! against the docs/02 §10 budget (≤ 20 s), and the burn-in alone (≤ 4 s for 20 × 200): the time to a
 //! ready kernel with `BURN_IN` burn-in sessions minus the time with none. Run with
 //! `cargo run --release -p artha-engine --example backtest_budget [symbols sessions burn_in history_days]`;
 //! measure memory with `/usr/bin/time -l` (the docs/02 §10 memory row is for 10 days of minute history). Results are on a synthetic market.

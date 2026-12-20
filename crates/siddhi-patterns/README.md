@@ -17,6 +17,7 @@ Intraday day-type hypotheses, multi-day episode hypotheses and the pump-pattern 
 - The 81 templates (36 SpikeFade, 4 TrendUp, 36 PlungeRecover, 4 TrendDown, 1 Range) are sampled once on the 79-point grid `τ_j = j/78`, with `m′_j` and `½·m′_j²·Δ` precomputed. Each bar adds `(m′_j·Δx_j − ½·m′_j²·Δ)/ν²` to each template. A missing bar is scored exactly, as one increment over `k` steps.
 - `x = ln(close/open)/sigma_day`, where `sigma_day` is fixed at the open.
 - Posterior: `ln L_k = LSE_θ(ℓ/T) − ln n_k`, normalised with log-sum-exp. The interval is the spread of the posteriors at `T/1.5` and `1.5·T`, widened to at least ±0.05. Status is `Uncalibrated` with `n = 0`; the caller sets both once the temperature has been fitted.
+- `type_drift_paths[k][i]` (WP-47) is day type *k*'s own path: its templates weighted by their within-type posterior share. `Σ_k p_k·type_drift_paths[k] = drift_path`; the conditional outcome model gives each pair of paths one type's path.
 - `drift_path[i]` is the posterior-weighted template move over remaining step `step + i + 1`, in `sigma_day` per step. It sums to the expected remaining normalised move.
 
 ## Dependencies
