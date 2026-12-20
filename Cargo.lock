@@ -178,6 +178,8 @@ name = "artha-portfolio"
 version = "0.1.0"
 dependencies = [
  "artha-core",
+ "proptest",
+ "thiserror",
 ]
 
 [[package]]
@@ -185,6 +187,8 @@ name = "artha-risk"
 version = "0.1.0"
 dependencies = [
  "artha-core",
+ "artha-portfolio",
+ "proptest",
 ]
 
 [[package]]

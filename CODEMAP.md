@@ -638,13 +638,155 @@ Test modules and macro bodies are skipped.
 - fn `tick_for(price: f64) -> f64` — Tick size for a price: 0.01 at or above $1.00, 0.0001 below.
 - fn `build(seed: u64, n: u32) -> (Universe, Vec<SymbolParams>)` — Builds the universe and the per-symbol generator parameters for `n` symbols (benchmark included).
 
-## artha-portfolio (`crates/artha-portfolio`, 0 items)
+## artha-portfolio (`crates/artha-portfolio`, 90 items)
 
-### `src/lib.rs` — `artha-portfolio` — ledger, positions, capital buckets, sizing and the allocator.
+### `src/allocate.rs` — Allocation across the proposals of one scan (docs/09 §4.2).
+- fn `allocate(plans: &[&TradePlan], pf: &PortfolioView<'_>, liq: &[Liquidity], policy: &Policy, as_of: T…` — Sizes every `Proposed` plan in utility order against the portfolio as it would be after the
 
-## artha-risk (`crates/artha-risk`, 0 items)
+### `src/arith.rs` — Integer money helpers shared by sizing, the allocator and the view. Floors never round a
+- fn `px_micros(px: f64) -> Option<i64>` — A price rounded to its tick, in micro-dollars; `None` if not finite or not positive.
+- fn `frac_floor(m: Money, frac: f64) -> Money` — `floor(m × frac)`; zero for a non-positive amount or a non-finite or non-positive fraction.
+- fn `ceil_micros(dollars: f64) -> Option<i64>` — Dollars per share rounded up to whole micro-dollars; `None` if not finite or not positive.
+- fn `buffered(px_micros: i64, buffer: f64) -> i64` — `px_micros × (1 + buffer)`, the buffer part rounded up.
+- fn `shares(amount: Money, per_share_micros: i64) -> i64` — `floor(amount / per_share)` as a share count; zero when either is not positive.
+- fn `times(qty: i64, per_share_micros: i64) -> Money` — `qty × per_share` in micro-dollars, saturating.
+- fn `ratio_floor(m: Money, num: u32, den: u32) -> Money` — `floor(m × num / den)` exactly, in integers; zero when `den = 0` or `m ≤ 0`.
 
-### `src/lib.rs` — `artha-risk` — the deterministic risk gate, limits and the kill switch.
+### `src/buckets.rs` — Capital buckets: per-session envelopes by time of day (docs/09 §3, docs/08 §2).
+- fn `envelope(window: &BucketWindow, equity_at_open: Money) -> Money` — `floor(equity_at_open × weight_num / weight_den)` if the bucket is enabled, else 0 (micro-dollars).
+- struct `Buckets` — One `BucketState` per policy bucket, in policy order, for the current session.
+- fn `Buckets::open_session(policy: &Policy, equity_at_open: Money) -> Self` — Buckets for a session that opened with `equity_at_open`.
+- fn `Buckets::states(&self) -> &[BucketState]` — All bucket states, in policy order.
+- fn `Buckets::get(&self, id: BucketId) -> Option<&BucketState>` — The state of bucket `id`, if configured.
+- fn `Buckets::add_used(&mut self, id: BucketId, notional: Money)` — Adds a buy fill's notional to `used` (no effect for an unknown bucket).
+- fn `Buckets::add_realized(&mut self, id: BucketId, net: Money)` — Adds a closed trade's net result to `realized_day`.
+- fn `Buckets::set_derived(&mut self, f: impl Fn(BucketId) -> (Money, Money))` — Replaces the derived `reserved` and `open_risk` of every bucket with `f(id)`.
+
+### `src/error.rs` — Errors of the ledger and the portfolio book.
+- enum `LedgerError` — A ledger operation that was refused; the ledger is unchanged.
+- enum `PortfolioError` — A portfolio operation that was refused; the portfolio is unchanged.
+
+### `src/ledger.rs` — The cash ledger: settled, unsettled and reserved cash, T+1 settlement and the entry log (docs/09 §2).
+- struct `PendingSettlement` — Sale proceeds waiting for their settlement day.
+- struct `Ledger` — A simulated cash account: purchases from settled cash, sale proceeds settle on the next session.
+- fn `Ledger::open(starting_cash: Money, ts: Ts) -> Self` — Opens the account with a `Deposit` of `starting_cash` (micro-dollars) at `ts`.
+- fn `Ledger::reserve(&mut self, order: IntentId, amount: Money, ts: Ts) -> Result<(), LedgerError>` — Reserves `amount` of settled cash for the working buy `order`.
+- fn `Ledger::release(&mut self, order: IntentId, ts: Ts)` — Releases whatever remains of `order`'s reservation (cancelled, expired or rejected entry).
+- fn `Ledger::apply_fill(&mut self, fill: &Fill, intent: &OrderIntent, next_day: TradingDay)` — Books a fill. A buy releases the reservation share of the filled quantity, then pays
+- fn `Ledger::settle(&mut self, today: TradingDay, ts: Ts)` — Session open: every pending settlement due on or before `today` moves to settled cash,
+- fn `Ledger::cash(&self) -> CashState` — Current cash state.
+- fn `Ledger::reserved_for(&self, order: IntentId) -> Money` — Remaining reservation of a working buy order (zero if none).
+- fn `Ledger::pending(&self) -> &[PendingSettlement]` — Pending settlements, in recording order.
+- fn `Ledger::entries(&self) -> &[LedgerEntry]` — Every entry since the deposit, in sequence order.
+- fn `Ledger::drain_entries(&mut self) -> Vec<LedgerEntry>` — Entries recorded since the previous drain (the kernel emits them as output events).
+- fn `Ledger::check_invariants(&self) -> Result<(), String>` — Checks invariants 1 and 4 of docs/13 §2 plus the internal books: non-negative cash,
+- fn `replay(entries: &[LedgerEntry]) -> Result<CashState, String>` — Replays entries from an empty account: checks sequence numbers and every stored `after`,
+
+### `src/lib.rs` — `artha-portfolio` — ledger, positions, capital buckets, sizing and the allocator (docs/09 §1–4).
+
+### `src/portfolio.rs` — `Portfolio`: ledger, positions, buckets and working entries kept consistent, plus the view
+- struct `Portfolio` — The whole simulated book of one run. Every mutation keeps the derived numbers (equity, peak,
+- fn `Portfolio::open(starting_cash: Money, ts: Ts, policy: &Policy) -> Self` — Opens the account with `starting_cash` at `ts`; bucket envelopes are set from it.
+- fn `Portfolio::start_session(&mut self, today: TradingDay, ts: Ts, policy: &Policy)` — Session open: settles proceeds due by `today`, fixes `equity_at_open` and the envelopes,
+- fn `Portfolio::accept_entry(&mut self, intent: &OrderIntent, meta: EntryMeta, reserve: Money, ts: Ts) -…` — Accepts an approved entry: reserves `reserve` (see [`crate::reservation_amount`]) and records
+- fn `Portfolio::apply_fill(&mut self, fill: &Fill, intent: &OrderIntent, next_day: TradingDay, exit_reas…` — Books a fill on ledger, positions and buckets. Buys must belong to an accepted entry. For a
+- fn `Portfolio::close_entry(&mut self, intent: IntentId, ts: Ts)` — An entry order ended without filling completely (cancelled, expired, rejected): releases what
+- fn `Portfolio::mark(&mut self, symbol: SymbolId, px: f64)` — Marks `symbol` at `px` (last price, excursions, equity, peak).
+- fn `Portfolio::mark_all(&mut self, prices: &[(SymbolId, f64)])` — Marks several symbols, then refreshes once.
+- fn `Portfolio::set_stop(&mut self, symbol: SymbolId, stop_px: Option<f64>)` — Sets (or clears) the stop of the position in `symbol`.
+- fn `Portfolio::view(&self, as_of: Ts) -> PortfolioView<'_>` — The borrowed read model for the allocator and the gate.
+- fn `Portfolio::snapshot(&self, as_of: Ts, kill: &KillState) -> PortfolioSnapshot` — The portfolio snapshot at `as_of`, with the kill switch state held by the gate.
+- fn `Portfolio::drain_entries(&mut self) -> Vec<LedgerEntry>` — Ledger entries recorded since the previous drain.
+- fn `Portfolio::ledger(&self) -> &Ledger` — The ledger.
+- fn `Portfolio::positions(&self) -> &Positions` — The positions.
+- fn `Portfolio::buckets(&self) -> &Buckets` — The buckets.
+- fn `Portfolio::working(&self) -> &[WorkingEntry]` — Working entry orders, sorted by intent.
+- fn `Portfolio::equity(&self) -> Money` — Current equity (micro-dollars).
+- fn `Portfolio::check_invariants(&self) -> Result<(), String>` — Checks invariants 1–4 and 8 of docs/13 §2 (cash, buckets, equity, replay, no negative
+
+### `src/positions.rs` — Positions: quantity-weighted cost, realised result per reducing fill, excursions, and the
+- struct `EntryMeta` — Where a position came from: what its `Trade` reports and which bucket's envelope it uses.
+- fn `EntryMeta::from_plan(plan: &TradePlan, regime: RegimeState) -> Self` — Metadata of a plan's entry, with the regime most likely at plan time.
+- fn `EntryMeta::manual(bucket: BucketId, stop_px: Option<f64>, regime: RegimeState) -> Self` — Metadata of a manual entry in `bucket` with an optional stop.
+- struct `FillResult` — What a fill did to the book.
+- struct `Positions` — One `Position` per symbol with a non-zero quantity, sorted by symbol.
+- fn `Positions::new() -> Self` — An empty book; trade ids start at 1.
+- fn `Positions::all(&self) -> &[Position]` — Open positions, sorted by symbol.
+- fn `Positions::get(&self, symbol: SymbolId) -> Option<&Position>` — The open position in `symbol`, if any.
+- fn `Positions::meta(&self, symbol: SymbolId) -> Option<&EntryMeta>` — Entry metadata of the open position in `symbol`, if any.
+- fn `Positions::validate(&self, fill: &Fill) -> Result<(), PortfolioError>` — Checks a fill against the book without changing it.
+- fn `Positions::apply_fill(&mut self, fill: &Fill, meta: &EntryMeta, exit_reason: ExitReason) -> Result<…` — Applies a fill. A buy opens (with `meta`) or adds to the position; a sell reduces it and
+- fn `Positions::mark(&mut self, symbol: SymbolId, px: f64)` — Marks `symbol` at `px`: last price, best and worst price seen, unrealised result.
+- fn `Positions::set_stop(&mut self, symbol: SymbolId, stop_px: Option<f64>)` — Sets (or clears) the stop of the position in `symbol`.
+- fn `Positions::market_value(&self) -> Money` — Market value `Σ qty × last_px` (each rounded with `Money::notional`), micro-dollars.
+- fn `position_risk(p: &Position) -> Money` — Open risk of a position: `max(0, cost − qty × stop)`; the whole cost basis when there is no stop.
+
+### `src/sizing.rs` — Sizing of one plan: fractional-Kelly risk and five whole-share bounds (docs/09 §4.1).
+- struct `Liquidity` — Liquidity and quote inputs of one symbol for sizing.
+- fn `entry_px(entry: &EntrySpec, ask: Option<f64>) -> Option<f64>` — Entry reference price `E`, dollars: the limit, the trigger of a stop-limit, or the ask for a market entry.
+- fn `entry_kind(entry: &EntrySpec) -> OrderKind` — The order kind a plan's entry becomes.
+- fn `reservation_amount(kind: &OrderKind, qty: i64, ask: Option<f64>, policy: &Policy) -> Option<Money>` — Reservation of a buy order: `qty × reserve_px + estimated fees` (docs/09 §2), micro-dollars.
+- fn `unit_cost(entry: &EntrySpec, ask: Option<f64>, policy: &Policy) -> Option<i64>` — Cash consumed per share by sizing and the allocator, micro-dollars: the larger of
+- fn `liquidity_bound(l: &Liquidity, policy: &Policy) -> i64` — `floor(min(max_adv_frac × adv20, max_participation × avg_minute_volume × fill_minutes))` shares.
+- fn `size_plan(plan: &TradePlan, pf: &PortfolioView<'_>, liq: &Liquidity, policy: &Policy) -> Allocation…` — Sizes one plan against the portfolio as it is (docs/09 §4.1); `rank` is 1.
+
+### `src/view.rs` — `PortfolioView`: the cheap borrowed read model that the allocator and the risk gate both take.
+- struct `WorkingEntry` — A working entry (buy) order and what it has committed: remaining reservation and planned risk.
+- fn `WorkingEntry::risk(&self) -> Money` — Planned risk of the unfilled remainder: `(qty − filled) × risk_per_share`.
+- struct `PortfolioView<'a>` — The portfolio as the allocator and the gate read it. Copying it is cheap: it borrows slices.
+- fn `PortfolioView::available(&self) -> Money` — Cash available for new orders: `settled − reserved`.
+- fn `PortfolioView::day_pnl(&self) -> Money` — Result today: `equity − equity_at_open`.
+- fn `PortfolioView::drawdown(&self) -> f64` — Drawdown from the peak as a decimal (0.05 = 5%); 0 when the peak is not positive.
+- fn `PortfolioView::position(&self, symbol: SymbolId) -> Option<&Position>` — The open position in `symbol`, if any.
+- fn `PortfolioView::bucket(&self, id: BucketId) -> Option<&BucketState>` — The state of bucket `id`, if configured.
+- fn `PortfolioView::occupies(&self, symbol: SymbolId) -> bool` — True when `symbol` has an open position or a working entry.
+- fn `PortfolioView::open_slots(&self) -> u32` — Positions plus working entries, counted once per symbol.
+- fn `PortfolioView::symbol_exposure(&self, symbol: SymbolId) -> Money` — Exposure in `symbol`: position market value plus remaining reservations of working entries.
+- fn `PortfolioView::exposure_where(&self, pick: impl Fn(SymbolId) -> bool) -> Money` — Exposure over the symbols selected by `pick` (e.g. one sector).
+- fn `PortfolioView::gross_committed(&self) -> Money` — Gross committed exposure: market value of positions plus working reservations.
+- fn `PortfolioView::open_risk(&self) -> Money` — Open risk of positions: `Σ max(0, cost − qty × stop)` (whole cost without a stop).
+- fn `PortfolioView::committed_risk(&self) -> Money` — Open risk of positions plus the planned risk of working entries' unfilled remainders.
+- fn `PortfolioView::frac_of_equity(&self, frac: f64) -> Money` — `floor(frac × equity)`: a limit stated as a fraction of current equity.
+- fn `PortfolioView::frac_of_open_equity(&self, frac: f64) -> Money` — `floor(frac × equity_at_open)`: a limit stated as a fraction of equity at session open.
+- fn `PortfolioView::frac_of_peak(&self, frac: f64) -> Money` — `floor(frac × peak_equity)`: the drawdown allowance.
+
+## artha-risk (`crates/artha-risk`, 26 items)
+
+### `src/gate.rs` — The gate: every check of docs/09 §5, run every time, in `RiskCode` order.
+- const `MISSING: f64` — Value recorded for a missing age or spread (finite, so it serialises).
+- fn `evaluate(input: &GateInput<'_>, pf: &PortfolioView<'_>, mkt: &MarketView<'_>, policy: &Policy, stat…` — Evaluates an order against the policy (docs/09 §5). Every applicable check runs (no short
+
+### `src/input.rs` — What the gate is asked about (`GateInput`) and what it reads of the market (`MarketView`).
+- struct `ManualEntry` — A console order that opens or adds to a position (all checks run).
+- struct `ExitOrder` — An order that reduces a position: position management, a target or stop, flattening, the console.
+- enum `GateSubject<'a>` — The order a decision is about.
+- struct `GateInput<'a>` — One request to the gate.
+- fn `GateInput::risk_subject(&self) -> RiskSubject` — The contract form of the subject.
+- fn `GateInput::symbol(&self) -> SymbolId` — The symbol the order is in.
+- struct `MarketView<'a>` — The market as the gate reads it at `now`, for the subject's symbol. Built by the engine from
+
+### `src/lib.rs` — `artha-risk` — the deterministic risk gate, limits and the kill switch (docs/09 §5).
+
+### `src/limits.rs` — Kill switch and loss limits (docs/09 §5, "Kill switch and loss limits").
+- enum `LimitAction` — Something the engine must do because a limit tripped. Returned once, on the transition.
+- fn `engage_kill(state: &mut GateState, reason: &str, at: Ts, policy: &Policy) -> Vec<LimitAction>` — Engages the kill switch and returns what follows: cancel working entries and, when
+- fn `check_limits(pf: &PortfolioView<'_>, policy: &Policy, day: TradingDay, now: Ts, state: &mut GateSta…` — Checks the loss limits after the portfolio changed (call after every ledger update or mark).
+- fn `invariant_failed(state: &mut GateState, detail: &str, at: Ts) -> Vec<LimitAction>` — A ledger invariant failed: the kill switch engages and working entries are cancelled. The
+
+### `src/state.rs` — `GateState`: what the gate remembers between decisions.
+- const `ORDER_RATE_WINDOW_MS: i64` — Length of the order-rate window, milliseconds.
+- struct `GateState` — Gate memory: the kill switch, the order-rate window, idempotency keys seen, the daily-loss
+- fn `GateState::new() -> Self` — A fresh state: kill switch armed, nothing seen, decision ids from 1.
+- fn `GateState::kill(&self) -> &KillState` — The kill switch.
+- fn `GateState::engage(&mut self, reason: &str, at: Ts) -> bool` — Engages the kill switch; returns false (and keeps the first reason) if already engaged.
+- fn `GateState::disarm(&mut self) -> bool` — Disarms the kill switch (console command); returns false if it was already armed.
+- fn `GateState::entries_blocked(&self, day: TradingDay) -> bool` — True when the daily loss limit blocked new entries on `day`.
+- fn `GateState::block_entries(&mut self, day: TradingDay) -> bool` — Blocks new entries for the rest of `day`; returns false if already blocked.
+- fn `GateState::orders_in_window(&self, now: Ts) -> u32` — Orders recorded in the 60 s before `now` (`now − 60 s < ts ≤ now`).
+- fn `GateState::record_order(&mut self, ts: Ts)` — Records one created order at `ts`; older entries leave the window.
+- fn `GateState::seen(&self, key: &str) -> bool` — True when the idempotency key was approved before.
+- fn `GateState::mark_seen(&mut self, key: &str)` — Marks an idempotency key as used.
+- fn `GateState::next_decision_id(&mut self) -> DecisionId` — Takes the next decision id (per-run sequence from 1).
 
 ## artha-screener (`crates/artha-screener`, 0 items)
 
