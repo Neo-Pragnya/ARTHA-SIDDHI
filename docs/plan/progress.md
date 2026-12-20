@@ -77,6 +77,7 @@ Specified in [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md) (c52c1c5, extended
 | WP-44 | Null market (`drift_scale`, market presets, A13, `make null-market`), playbook offsets in calibration, streamed warm-up | Claude Opus 5.5 | `wp/wp-44` | done (local commits, not merged: `make null-market` check 1 fails on C2) | — (e927f05, d8aaad7, 2b9c1db + docs) | `make check` 494 passed, 8 ignored; determinism 6 + 2; Vitest 252; `make market-stats` pass | Shadow timeout exited at the close instead of the bid (fixed); null-market exercise R after costs +0.18 on 23 trades (C2 fails, C1 and C3 pass); one 200 × 60 worker 407 → 195 MB | [wp-44](reports/wp-44.md) |
 | WP-47 | Probabilities that hold on held-out seeds: soft regime labels and the climatology reference (Part 3), burn-in 20 and the level correction (Part 1), the entry-conditional outcome model and its adoption rule (Part 2); carries WP-44 | Claude Opus 5.5 | `wp/wp-47` | merged into `phase-1` (df163bf, by the WP-46a builder) with `make null-market` check 1 still failing on C2 | — (98d0e0c WP-44 merge, 8ce59d0, c0397ae, 7ba3a9b, 672fa21 + docs) | held-out 1001–1020: A9 Brier 0.2463 against 0.2497 (pass); A8 accuracy 0.445, day-type log loss 1.16–1.27 (pass), regime log loss 1.340 < 1.386 uniform | `immediate` stays the default entry model (conditional not lower on the hard market); burn-in 20 × 200 in 1.75 s | [wp-47](reports/wp-47.md) |
 | WP-46a | Case library mechanism, market scripts, backtest methods (`--set`, `--sweep`, `--strategies`, `compare`, `reproduce`), the WP-47 API items, 160 cases; row-1 abstention fix | Claude Opus 5.5 | `wp/wp-46a` | merged into `phase-1` | 29dfe10 … a57a873 + docs; merge on `phase-1` | `make cases`: 160 of 160 pass, catalogue 211 of 226 covered and 15 excused with a reason; `make check` green | 160 cases in 3.0 s wall (31 workers), every case under 2 s | [wp-46a](reports/wp-46a.md) |
+| WP-46c | Console for the case library: Lab › Examples (list, case page, Run, Step through, CASE mark), overrides, sweeps and paired comparison, paging with `offset`/`meta.total`, market presets and the NULL notice, calibration facts and `p_entry`, the no-run gate for `/runs/current` | Claude Opus 5.5 | `wp/wp-46c` | built, committed, not merged | see `git log phase-1..wp/wp-46c` | `make web-check`: Vitest 290; `make e2e`: 159 passed (130 fixtures + 29 real); `make contracts`, `make docs-site` (0 broken links) pass | initial load 139.48 kB gzip (budget 350 kB); Lab chunk 24.95 kB gzip | [wp-46c](reports/wp-46c.md) |
 
 ## Timeline
 
@@ -103,6 +104,7 @@ From the commit dates on 2026-12-19 (−05:00).
 | 23:25 | Documentation rule added to `AGENTS.md` (c98a518): this board, the records and the findings log |
 | 12-20 | WP-33 built on `wp/wp-33`; WP-33 (with WP-32) merged into `phase-1` (87d3624), then WP-41 (928c3f9); guides corrected (3ea3d5d); smoke run in release |
 | 12-20 | WP-47 (with WP-44) merged into `phase-1` (df163bf) with null-market C2 open; WP-46a built on `wp/wp-46a` and merged |
+| 12-20 | WP-46c built on `wp/wp-46c` (console for the case library and methods), not merged |
 
 ## What changed in the design while building
 
@@ -186,7 +188,7 @@ From the package records:
 | Enter on an order while its panel loads leaves focus behind | WP-21 | not tracked |
 | With one session the Evaluation daily-results bar fills its panel | [WP-22](reports/wp-22.md), console integration | WP-40 reads `every=day`; WP-42: bars at most 1/16 of the panel, centred (fixed) |
 | Guides state commands not yet run against the binary | WP-41 | WP-42: every command run; guides corrected |
-| Console lists stop at the 500-row page (abstentions of multi-session runs); the console says so but cannot page | [WP-40](reports/wp-40.md) | WP-46a: the API pages (`offset`, `meta.total`); the console's paging is WP-46c |
+| Console lists stop at the 500-row page (abstentions of multi-session runs); the console says so but cannot page | [WP-40](reports/wp-40.md) | WP-46a: the API pages (`offset`, `meta.total`); the console's paging is WP-46c; WP-46c: the console pages (Load more, footers count against the total), on `wp/wp-46c` |
 | Desk inspector cuts "calibrated n=…" of pattern probabilities at 1440 px | [WP-40](reports/wp-40.md) | WP-42: fixed |
 | Across-seed expectancy and Sharpe are 0 instead of null when every seed is below the gate | [WP-40](reports/wp-40.md) | WP-42: fixed (`null`) |
 | `truth_revealed` lost on restart | I-2 reading, [WP-42](reports/wp-42.md) | WP-42: fixed (stored) |
@@ -202,3 +204,6 @@ From the package records:
 | Row 1 of the common rules (NotWarm, StaleData, Halted) never emitted | [WP-46a](reports/wp-46a.md) (case library) | WP-46a: fixed |
 | Case matcher could not reach evidence keys containing dots; 35 expectations held vacuously | [WP-46a](reports/wp-46a.md) | WP-46a: fixed, cases regenerated |
 | Fifteen catalogue members (vwap_pullback outcomes, three invalidated outcomes, range_revert time stop, seven conditions) have no case | [WP-46a](reports/wp-46a.md) | open: listed with reasons in `cases/uncovered.toml` |
+| `GET /backtests/sweeps/{id}` answers 404 while running, docs/04 says 409 | [WP-46c](reports/wp-46c.md) | open (console accepts both) |
+| `GET /config/keys` has `meta.total` null | [WP-46c](reports/wp-46c.md) | open |
+| Case filter applied by the rail but not by the `g` shortcuts | [WP-46c](reports/wp-46c.md) | open |

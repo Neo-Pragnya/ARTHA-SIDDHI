@@ -13,6 +13,8 @@ src/lib/types.ts      wire types: the ONLY place app code imports engine types f
 src/lib/schema.d.ts   generated from the engine's openapi.json by `npm run contracts`; do not edit
 src/lib/adapt/        small functions that bridge the engine's answers to the screens; each says what it waits for
 src/lib/api.ts        typed REST client, ApiError, query client, refreshAfterChange
+src/lib/active-run.ts answers /runs/current reads locally while no run is active (no 404 noise; docs/12 §5a)
+src/lib/paged.ts      usePagedList: offset paging of 500-row pages with meta.total, and `pagingOf` for DataTable
 src/lib/live*.ts      WebSocket client: live store, sequence/heartbeat/backoff, query invalidation
 src/lib/format.ts     every number, price, percentage and probability on screen goes through here
 src/lib/time.ts       New York time display and chart time
@@ -26,9 +28,11 @@ src/ui/evidence/      EvidenceList, CheckList, ProbCell, PlanTrail
 src/ui/inspector.tsx  InspectorPane (docked from 1280 px, drawer below), InspectorSection, Facts, InspectorToggle
 src/ui/filters.tsx    FilterBar and UrlSelect: query-string filters
 src/ui/BucketMark.tsx a bucket as its letter mark on its hue plus the name
-src/ui/shell/         Layout, GlobalBar, Rail, CommandMenu, shortcuts, screens list
+src/ui/shell/         Layout, GlobalBar, Rail, CommandMenu, shortcuts, screens list; caseScope.ts (the CASE mark)
 src/pages/<screen>/   one folder per route; index.tsx default-exports the page
-fixtures/             deterministic fixture engine used by `dev:fixtures` and tests
+src/pages/lab/examples/  the case library (list, case page, Run, Step through);  lab/methods/  overrides, sweeps, pairs
+fixtures/             deterministic fixture engine used by `dev:fixtures` and tests (cases.ts: ten cases, one fails
+                      on purpose; methods.ts: config keys, sweeps, paired comparison)
 test/                 Vitest (node) for pure modules;  e2e/  Playwright (fixtures);  e2e/real/  against the binary
 ```
 
@@ -58,12 +62,14 @@ Add `?fixture=empty|norun|error|slow` to any page in fixture mode to see the oth
    After a command, call `refreshAfterChange`. Live data through `useChannels([...])` and `useLive(key, selector)`;
    live store keys: `clock`, `portfolio`, `screener`, `regime`, `alerts`, `quotes`, `quote:TICKER`,
    `bars.1m:TICKER`, `symbol:TICKER`, `live:status`. `plans/orders/decisions/trades` channels invalidate queries.
-5. Tables use `DataTable`; selection and sort live in the URL. Charts use the components in `ui/charts`.
+5. Tables use `DataTable`; selection and sort live in the URL. A server list uses `usePagedList` and passes
+   `paging={pagingOf(list)}`, so the footer counts against `meta.total` and offers Load more. Charts use the components in `ui/charts`.
 6. Every page handles loading, empty, error and read-only states and passes axe in both themes.
 
 ## Adding a fixture
 
-- REST: add the path to `ROUTE_PATTERNS` and a case in `route()` in `fixtures/routes.ts`; build the body with
+- REST: add the path to `ROUTE_PATTERNS` and a case in `route()` in `fixtures/routes.ts` (Lab, case and methods routes
+  are in `fixtures/lab.ts`; answer lists with `page(items, query)` so `offset` and `meta.total` work); build the body with
   helpers from `fixtures/builders.ts` (typed against `lib/types.ts`), drawing state from `FixtureSession`.
 - Live: emit frames from `fixtures/hub.ts` (per-channel sequence numbers are added for you).
 - New behaviour of the scripted day belongs in `fixtures/session.ts`, `market.ts` or `trading.ts`; keep it seeded.
