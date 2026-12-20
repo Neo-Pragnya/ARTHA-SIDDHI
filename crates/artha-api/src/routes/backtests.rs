@@ -38,6 +38,7 @@ pub async fn create_backtest(
         screener: body.screener,
         burn_in_sessions: body.burn_in_sessions,
         preset: body.preset,
+        market_preset: body.market_preset,
     };
     let mut configs = Vec::with_capacity(seeds.len());
     for seed in seeds {

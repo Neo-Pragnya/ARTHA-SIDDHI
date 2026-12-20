@@ -35,6 +35,13 @@ pub struct StrategyBrier {
     pub brier: f64,
     /// Base-rate Brier score.
     pub brier_baseline: f64,
+    /// End-of-run playbook offset `δ_s` (docs/07 §7.2): the strategy's observed target rate minus the mean, over
+    /// its cases, of an isotonic map of the outcome on `p_raw` fitted to all the report's cases. `n` is `n_s`.
+    #[serde(default)]
+    pub offset_delta: f64,
+    /// Weight of that offset, `n_s / (n_s + 50)`.
+    #[serde(default)]
+    pub offset_weight: f64,
 }
 
 /// Count of probabilities with one calibration status.

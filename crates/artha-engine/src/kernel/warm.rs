@@ -41,9 +41,69 @@ fn daily_returns(bars: &[Bar]) -> Vec<f64> {
     bars.windows(2).map(|w| (w[1].c / w[0].c).ln()).collect()
 }
 
+/// Model state fed the warm-up's minute sessions one at a time (WP-44, docs/02 §10): each session's
+/// bars go into the symbol's feature state and its squared one-minute returns into the volatility
+/// history, and are not kept. Only the features' own retention (10 sessions of 1- and 5-minute bars,
+/// 20 of 15-minute bars) and 390 squared returns per session remain.
+pub(crate) struct WarmFeed {
+    features: Vec<SymbolState>,
+    mins: Vec<Vec<Vec<f64>>>,
+}
+
+impl WarmFeed {
+    /// Fresh feature states for `universe` under `cfg`.
+    pub(crate) fn new(cfg: &RunConfig, universe: &Universe) -> Self {
+        let fcfg = FeatureConfig::from_market(&cfg.market);
+        let ih = cfg.market.intraday_history_days as usize;
+        Self {
+            features: universe
+                .symbols
+                .iter()
+                .map(|info| SymbolState::new(info, &fcfg))
+                .collect(),
+            mins: vec![Vec::with_capacity(ih); universe.len()],
+        }
+    }
+
+    /// One past session of one-minute bars of symbol `sym` (oldest session first).
+    pub(crate) fn session(&mut self, sym: usize, bars: &[Bar]) {
+        let (Some(st), Some(m)) = (self.features.get_mut(sym), self.mins.get_mut(sym)) else {
+            return;
+        };
+        st.warm_up_session(bars);
+        let sq = regular_sq_returns(bars);
+        m.push(if sq.len() == 390 { sq } else { Vec::new() });
+    }
+
+    /// One warm-up session of every symbol (`rows[i]`: symbol `i`'s bars), as the market streams it.
+    pub(crate) fn rows(&mut self, rows: &[Vec<Bar>]) {
+        for (i, r) in rows.iter().enumerate() {
+            self.session(i, r);
+        }
+    }
+}
+
+/// Builds the kernel from a warm-up whose minute sessions are all in `warm.minute`.
 pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Result<Kernel, CoreError> {
+    let mut feed = WarmFeed::new(&cfg, &universe);
+    for (i, days) in warm.minute.iter().enumerate() {
+        for d in days {
+            feed.session(i, d);
+        }
+    }
+    build_fed(cfg, universe, warm, feed)
+}
+
+/// Builds the kernel from the daily part of the warm-up and the model state already fed its minute
+/// sessions.
+pub(super) fn build_fed(
+    cfg: RunConfig,
+    universe: Universe,
+    warm: &WarmupData,
+    feed: WarmFeed,
+) -> Result<Kernel, CoreError> {
     let n = universe.len();
-    if n == 0 || warm.daily.len() != n {
+    if n == 0 || warm.daily.len() != n || feed.features.len() != n {
         return Err(CoreError::InvalidInput(format!(
             "warm-up holds {} symbols, the universe {n}",
             warm.daily.len()
@@ -51,21 +111,12 @@ pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Re
     }
     let registry = Registry::from_config(&cfg.strategies)?;
     let burn_in = cfg.burn_in_sessions;
-    let fcfg = FeatureConfig::from_market(&cfg.market);
     let bench = universe.benchmark.index();
     let bench_daily: &[Bar] = &warm.daily[bench];
-    let empty: Vec<Vec<Bar>> = Vec::new();
-    let features: Vec<SymbolState> = universe
-        .symbols
-        .iter()
-        .enumerate()
-        .map(|(i, info)| {
-            let mut st = SymbolState::new(info, &fcfg);
-            let minute = warm.minute.get(i).unwrap_or(&empty);
-            st.warm_up(&warm.daily[i], minute, bench_daily);
-            st
-        })
-        .collect();
+    let WarmFeed { mut features, mins } = feed;
+    for (i, st) in features.iter_mut().enumerate() {
+        st.warm_up_daily(&warm.daily[i], bench_daily);
+    }
 
     // Volatility: daily returns and RV aligned at the most recent session, minute returns for the
     // sessions with minute history.
@@ -76,19 +127,8 @@ pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Re
         .iter()
         .map(|v| v.iter().skip(1).copied().collect())
         .collect();
-    let mins: Vec<Vec<Vec<f64>>> = warm
-        .minute
-        .iter()
-        .map(|days| {
-            days.iter()
-                .map(|d| {
-                    let sq = regular_sq_returns(d);
-                    if sq.len() == 390 { sq } else { Vec::new() }
-                })
-                .collect()
-        })
-        .collect();
     vol.warm_up(&rets, &rvs, &mins);
+    drop(mins);
     let vol_days = rets.iter().map(Vec::len).max().unwrap_or(0) as u32;
 
     let mut regime = RegimeModel::new(&cfg.siddhi);

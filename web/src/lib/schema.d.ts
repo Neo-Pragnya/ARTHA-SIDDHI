@@ -1326,6 +1326,7 @@ export interface components {
             burn_in_sessions: number;
             /** @description Synthetic market. */
             market: components["schemas"]["MarketConfig"];
+            market_preset?: components["schemas"]["MarketPreset"] | null;
             /** @description Policy. */
             policy: components["schemas"]["Policy"];
             preset?: components["schemas"]["Preset"] | null;
@@ -1354,6 +1355,7 @@ export interface components {
             label?: string | null;
             /** @description Market overrides. */
             market?: Record<string, never> | null;
+            market_preset?: components["schemas"]["MarketPreset"] | null;
             /** @description Policy overrides. */
             policy?: Record<string, never> | null;
             preset?: components["schemas"]["Preset"] | null;
@@ -1384,6 +1386,7 @@ export interface components {
             label?: string | null;
             /** @description Market overrides (partial `MarketConfig`). */
             market?: Record<string, never> | null;
+            market_preset?: components["schemas"]["MarketPreset"] | null;
             /** @description `paper` (becomes the active run) or `backtest` (runs headless on the worker pool). */
             mode: components["schemas"]["RunMode"];
             /** @description Policy overrides (partial `Policy`). */
@@ -1838,6 +1841,7 @@ export interface components {
                 burn_in_sessions: number;
                 /** @description Synthetic market. */
                 market: components["schemas"]["MarketConfig"];
+                market_preset?: components["schemas"]["MarketPreset"] | null;
                 /** @description Policy. */
                 policy: components["schemas"]["Policy"];
                 preset?: components["schemas"]["Preset"] | null;
@@ -4086,6 +4090,16 @@ export interface components {
              * @default 0.015
              */
             catalyst_rate: number;
+            /**
+             * Format: double
+             * @description Multiplier on every directional term of the generator (1.0; range 0–2; ADR 017): day-type
+             *     drift profiles of the symbols and the market factor, the regime's factor drift, episode drift,
+             *     the Range pull, the catalyst gap and the BlowOff and breakout gaps. Volatility, regime
+             *     switching, volume, jumps, halts, spreads and correlation are untouched. 0 is the null market,
+             *     on which every log-price is a martingale; 0.35 the `hard` market.
+             * @default 1
+             */
+            drift_scale: number;
             /** @default null */
             future_splice: components["schemas"]["FutureSplice"] | null;
             /**
@@ -4142,6 +4156,12 @@ export interface components {
              */
             warmup_days: number;
         };
+        /**
+         * @description A named market (ADR 017), usable wherever the `exercise` preset is: it sets
+         *     [`MarketConfig::drift_scale`] before any market override.
+         * @enum {string}
+         */
+        MarketPreset: "standard" | "hard" | "null";
         /** @description Filtered market regime probabilities. */
         MarketRegime: {
             /** @description Time of the inputs used. */
@@ -6100,6 +6120,17 @@ export interface components {
              * @description Cases.
              */
             n: number;
+            /**
+             * Format: double
+             * @description End-of-run playbook offset `δ_s` (docs/07 §7.2): the strategy's observed target rate minus the mean, over
+             *     its cases, of an isotonic map of the outcome on `p_raw` fitted to all the report's cases. `n` is `n_s`.
+             */
+            offset_delta?: number;
+            /**
+             * Format: double
+             * @description Weight of that offset, `n_s / (n_s + 50)`.
+             */
+            offset_weight?: number;
         };
         /** @description Entered burn-in cases of one strategy and how they ended. */
         StrategyCases: {

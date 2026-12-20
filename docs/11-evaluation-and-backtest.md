@@ -124,7 +124,7 @@ pub struct CalibrationReport {
     pub brier: f64, pub brier_baseline: f64, pub brier_skill: f64,
     pub log_loss: f64, pub log_loss_baseline: f64, pub ece: f64,
     pub bins: Vec<ReliabilityBin>,
-    pub by_strategy: Vec<(String, u32, f64, f64)>,     // id, n, brier, brier_baseline
+    pub by_strategy: Vec<StrategyBrier>,               // id, n, brier, brier_baseline, offset_delta, offset_weight
     pub status_counts: Vec<(CalibrationStatus, u32)>,
     pub from_shadow: u32,                              // cases from shadow plans of the reported sessions
     pub from_burn_in: u32,                             // cases from burn-in shadow plans; the rest are real plans
@@ -152,10 +152,12 @@ pub struct BacktestReport {
     pub pooled: EvalSummary, pub groups: Vec<(String, Vec<GroupStats>)>,
     pub calibration: CalibrationReport, pub truth: TruthReport,
     pub trials: u32, pub dsr: Option<f64>,
-    pub notice: String,                      // the fixed synthetic-data sentence, plus EXERCISE_NOTICE for an exercise run
+    pub notice: String,                      // SYNTHETIC_NOTICE, then NULL_MARKET_NOTICE on the null market, then EXERCISE_NOTICE for an exercise run
     pub equity_band: Vec<EquityBandPoint>,   // one point per reported session (WP-33)
 }
 pub struct EquityBandPoint { pub day_index: u32, pub p05: f64, pub p50: f64, pub p95: f64 }
+pub struct StrategyBrier { pub id: String, pub n: u32, pub brier: f64, pub brier_baseline: f64,
+                           pub offset_delta: f64, pub offset_weight: f64 }   // end-of-run playbook offset, 07 §7.2 (WP-44)
 ```
 
 `equity_band[i]` is computed by `artha_eval::equity_band`: for reported session `i` (0 = the first), the 5th, 50th and 95th percentiles (linear interpolation between order statistics, as for `Spread`) of `E_{i+1} / E_0` over the seeds that have session `i`, where `E_{i+1}` is the seed's session-close equity and `E_0` its starting equity. Seeds with a non-positive starting equity are left out; a backtest with no seeds has an empty band. It is the across-seed spread of the equity curve, for the console's median line and 5–95 % band; on a synthetic market it says nothing about real returns.
@@ -186,7 +188,11 @@ How `artha-eval` reads this page (see its README for the full surface):
 
 ## 8. Backtest
 
-`artha backtest --seeds 1..20 --sessions 20 [--universe 200] [--label L] [--start-day D] [--burn-in-sessions N] [--preset exercise] [--workers N] [--json]`
+`artha backtest --seeds 1..20 --sessions 20 [--universe 200] [--label L] [--start-day D] [--burn-in-sessions N] [--preset exercise] [--market-preset standard|hard|null] [--workers N] [--json]`
+
+Before it starts, the command prints to standard error the memory it expects: `artha: expected peak memory about M MB (W worker(s) x P MB for S symbols)`, with `P = artha_engine::expected_worker_memory_mb(S) = 60 + 0.8·S` (integer arithmetic: `60 + S·4/5`). The warm-up is streamed (WP-44): each warm-up session's minute bars go to the models and are dropped before the next session is generated, so a worker holds one session of minute bars, not 22. Measured on the development machine, one worker of 200 symbols × 60 sessions peaks at about 195 MB footprint (279 MB resident); the 400 MB budget of [02 §10](02-architecture.md) is per worker.
+
+**Market presets (WP-44).** `--market-preset` (`"market_preset"` in `POST /runs` and `POST /backtests`; `artha serve --market-preset`) sets `market.drift_scale` ([05 §4.1](05-mock-market.md)): `standard` 1, `hard` 0.35 (`HARD_DRIFT_SCALE`), `null` 0. The preset is applied before the request's `market` overrides, which win. A run with `drift_scale = 0` is a null-market run (`RunConfig::is_null_market`): its label is prefixed `null market: ` (before any `exercise: ` prefix, so `null market: exercise: …`), every report and `/meta` notice carries `NULL_MARKET_NOTICE` after `SYNTHETIC_NOTICE` (`artha_core::eval::notice_for(exercise, null_market)`), the aggregation input `artha_eval::BacktestMeta.null_market` is true when any seed's configuration is a null-market one, and the console shows a `NULL` mark. On the null market no rule has an edge; `make null-market` is the check of [13 §5](13-testing-and-gates.md) rule 9.
 
 **Burn-in.** Every run, paper or backtest, starts with `burn_in_sessions` sessions (default 5, part of the config hash) on the trading days before `start_day`; warm-up history ends before the first of them. The kernel steps them with the same `step`: features, volatility, the regime filter, day-type posteriors, the labeller, shadow resolution and calibration run normally, while every well-formed setup becomes a shadow plan with `shadow_reason = BurnIn` ([08 §3.1](08-strategies-and-plans.md)); allocation, the risk gate and the broker do nothing, the ledger is untouched (the opening deposit is booked at the first reported open), equity stays at `starting_cash`, and manual orders are refused with `command_refused`. The drivers step burn-in at full speed before the first reported step: its outputs are not hashed, stored or broadcast, and its truth is not kept. At the first reported step the kernel emits, first, `BurnInDone(BurnInSummary)`; trading statistics restart there (calibration cases and resolutions are kept), and sequence ids continue. The first reported session therefore opens with fitted calibration maps. `burn_in_sessions = 0` gives a cold start. Burn-in is not look-ahead: its sessions are strictly earlier than the reported ones. Budget: 5 sessions × 200 symbols ≤ 2 s in release; a backtest pays it once per seed. The calibration report states how many of its cases came from burn-in (`from_burn_in`) and from shadow plans of the reported sessions (`from_shadow`).
 
@@ -212,6 +218,8 @@ Walk-forward is inherent: within a run every model and calibration map used on s
 - Calibration scores: a perfectly calibrated synthetic set gives a Brier skill near the theoretical value and an ECE near 0; a constant forecast at the base rate gives skill 0.
 - The truth report on a run where inference is replaced by the truth gives accuracy 1 and on uniform inference matches the uniform baseline.
 - Aggregation is independent of the order of seeds.
+- Each strategy's calibration row carries its end-of-run offset; a hand example gives `δ = ±0.25`, `w = 4/54` (WP-44).
+- Null market (`make null-market`, slow, not in `make check`): the checks of [13 §5](13-testing-and-gates.md) rule 9.
 - Burn-in: equity equals `starting_cash` at the first reported open and the deposit is in the reported stream; plans of the first reported session use maps with `n > 0`; burn-in emits no allocation, risk decision, order, fill, ledger entry or trade; the output hash is identical on a double run and between paper and backtest; the shifted-future and truth-isolation tests pass with burn-in on.
 
 ## References

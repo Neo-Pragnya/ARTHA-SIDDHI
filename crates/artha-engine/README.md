@@ -5,6 +5,10 @@ Phase 1 runs on the synthetic market only; results are statements about the code
 
 ## Public surface
 
+- `Kernel::from_streamed_warmup(cfg, universe, |sink| market.warmup_streamed(sink))` (WP-44): the kernel feeds each
+  warm-up session's minute bars to the features and models as the market generates them, so a worker never holds
+  22 sessions of minute bars; output identical to `Kernel::new` with the whole warm-up. The backtest driver uses it.
+  `expected_worker_memory_mb(symbols) = 60 + symbols·4/5`, printed by `artha backtest`.
 - `Kernel::new(cfg, universe, warmup)` refuses `Environment::Live`; `step(&InputEvent, &mut Vec<OutputEvent>)`; `view() -> KernelView`.
 - `KernelView`: read-only accessors (clock, bucket, features, inference, candidates, portfolio, orders, live plans, kill, trades, equity, resolutions, inference record, counts, summary, and the session's volatility context `sigma_open(s)` and `cum_share()` used by the API's `rv_pace` series). A manual order's `client_ref` is copied onto its `RiskDecision` and intents.
 - `run_backtest(&cfg) -> RunOutcome`, `run_backtest_with(&cfg, sink)`, `run_market(&cfg, market, sink)`, `market_for(&cfg)`. `RunOutcome` carries the output hash, the truth kept beside the kernel, and `into_seed_run()` for `artha-eval`.
@@ -48,7 +52,13 @@ risk gate → order manager; evaluation runs on fills and at session close.
   uses the `exercise` preset (`tests/common::exercise_config`); other trading tests keep `trading_config`
   (forced trend, `min_edge_r = −2`) and run without burn-in unless they test it (`common::with_burn_in`).
 - `tests/additive.rs` pins the output of `shadow_enabled = false`, `burn_in_sessions = 0` to the code before
-  shadow plans and burn-in (measured with the market model 2 change cherry-picked onto it).
+  shadow plans and burn-in (measured with the market model 2 change cherry-picked onto it). WP-44 re-pinned it
+  twice, each step proved: the `r` of timeout resolutions is dropped (shadow timeout exit), and the pins were
+  re-measured with the playbook offsets, which with the offsets switched off reproduce the previous pins.
+- `tests/limits.rs` runs the kill and daily-loss scenarios under the `exercise` preset since WP-44: the playbook
+  offsets widen young playbooks' intervals, so under Kelly sizing seed 7 first trades in session 5.
+- `tests/null_market.rs` (ignored; `make null-market`): the null-market checks of docs/13 §5 rule 9 on seeds
+  1–10 × 60 × 200, trades and cases valued at quote mids regenerated from the seed.
 
 ## How to test
 

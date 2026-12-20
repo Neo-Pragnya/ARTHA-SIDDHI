@@ -12,6 +12,12 @@ labels **beside** the events (`SessionData.truth`), never inside them. Results a
   `set_truth_enabled(bool)`, `session_days()`, `seed()`. `SyntheticMarket::with_burn_in(.., start_day, burn_in,
   sessions, ..)` first yields `burn_in` sessions on the trading days before `start_day` (warm-up ends before them;
   script `day_offset` 0 stays `start_day`); `burn_in_sessions()`.
+- `SyntheticMarket::warmup_streamed(&mut sink) -> WarmupData` (WP-44): the same warm-up, but each warm-up
+  session's minute bars (`&[Vec<Bar>]`, one vector per symbol) go to the `WarmupSink` and are dropped, so the
+  returned `minute` is empty; `next_session` without a prior warm-up streams it into a no-op sink.
+- `MarketConfig.drift_scale` (0–2, refused outside; docs/05 §4.1, ADR 017) multiplies every directional term:
+  `MarketDay::with_drift_scale`, `Profile::scaled`, the skeleton's gaps and episode drift, the Range pull. Every
+  draw is unchanged, so `drift_scale = 1` is bit-identical and 0 gives the null market.
 - `WarmupData` (daily bars and realised variance per warm-up session, the last
   `intraday_history_days` of minute bars, benchmark history, `first_day`); `SessionData { day, events, truth }`.
 - Model pieces, public for tests and tools: `rng` (addressed streams), `tables::*` (the docs/05 tables,
@@ -43,7 +49,8 @@ labels **beside** the events (`SessionData.truth`), never inside them. Results a
 
 ```bash
 cargo test -p artha-market              # unit tests + tests/provider.rs (determinism, order, splice, scripts)
-make market-stats                       # docs/05 §11 targets, seeds 1–10, 200 symbols, 250 sessions (release)
+make market-stats                       # docs/05 §11 targets, seeds 1–10, 200 symbols, 250 sessions (release),
+                                        # and tests/null_market.rs: no drift and no momentum per day type on the null market
 cargo bench -p artha-market             # session_200_symbols (budget ≤ 40 ms)
 ```
 

@@ -14,7 +14,7 @@ Volatility forecasts, the market regime model, plan outcome probabilities, calib
 | `simulate_outcome`, `outcome_analytic`, `estimate_outcome` | Raw outcome (`RawOutcome`) by simulation or closed form. |
 | `barrier_prob_analytic` | Closed-form `P(+a before −b)` for Brownian motion with drift, overflow-free. |
 | `finish_estimate`, `expected_r` | Contract `OutcomeEstimate` from a raw outcome, calibrated `Prob` and cost per share. |
-| `Calibrator`, `CalCase` | Pooled and per-strategy isotonic maps; `calibrate(strategy, p_raw) -> Prob` with the three statuses; day-type temperature. |
+| `Calibrator`, `CalCase`, `PlaybookOffset` | Pooled and per-strategy isotonic maps; `calibrate(strategy, p_raw) -> Prob` with the three statuses; playbook offsets for strategies with `0 < n_s < cal_full_cases` (`p = clip(p_pool + w·δ, 0.01, 0.99)`, `w = n_s/(n_s + 50)`, interval shifted and widened by `(1 − w)·|δ|`, status and `n` pooled; `offsets()`; docs/07 §7.2, WP-44); day-type temperature. |
 | `isotonic_fit`, `IsotonicMap`, `wilson` | Pool-adjacent-violators and the Wilson interval. |
 | `fit_day_temperature`, `golden_section_min` | Temperature scaling on `[0.5, 6]` once 200 labelled symbol-days exist. |
 | `brier`, `log_loss`, `reliability`, `multiclass_log_loss`, `top1_accuracy` | Scores of docs/07 §7.3. |

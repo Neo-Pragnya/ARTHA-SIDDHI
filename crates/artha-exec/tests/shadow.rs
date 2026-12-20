@@ -114,11 +114,30 @@ fn not_entered_by_expiry() {
 }
 
 #[test]
-fn timeout_marks_at_the_close() {
+fn timeout_sells_at_the_bid_of_the_close() {
+    // The quote at each close is 10.05 ± 0.01: the one-share exit pays the half spread like the
+    // broker's market exit (WP-44; before, the shadow exited at 10.05 and beat the broker).
     let p = plan(EntrySpec::Market, 9.80, 10.50, 5, 3);
     let r = run(&p, &[neutral(); 5]).unwrap();
     assert_eq!((r.outcome, r.resolved), (ShadowOutcome::Timeout, t(3)));
-    assert_px(r.r, (10.05 - 10.01) / RPS, "r at close");
+    assert_px(r.r, (10.04 - 10.01) / RPS, "r at the bid of the close");
+}
+
+#[test]
+fn session_close_timeout_sells_at_the_bid_and_not_below_the_low() {
+    let p = plan(EntrySpec::Market, 9.80, 10.50, 5, 30);
+    let mut sh = ShadowTracker::new(ExecConfig::default());
+    sh.on_minute(t(0), &[], &[(SYM, quote(10.0, 0.01))], &mut Vec::new());
+    assert!(sh.track(&p, t(0)));
+    let mut out = Vec::new();
+    sh.on_minute(t(1), &[(SYM, neutral())], &[(SYM, quote(10.05, 0.01))], &mut out);
+    // A wide quote at the last close: the bid 9.95 is below the bar's low 10.02, so the low is used.
+    let last = bar(10.05, 10.08, 10.02, 10.05, 10_000.0);
+    sh.on_minute(t(2), &[(SYM, last)], &[(SYM, quote(10.05, 0.10))], &mut out);
+    assert_eq!(out.len(), 0);
+    sh.on_session_close(t(3), &mut out);
+    assert_eq!(out[0].outcome, ShadowOutcome::Timeout);
+    assert_px(out[0].r, (10.02 - 10.01) / RPS, "r at the low");
 }
 
 #[test]

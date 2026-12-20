@@ -37,6 +37,81 @@ pub struct MarketConfig {
     pub scripts: Vec<Script>,
     /// Alternate-seed splice for the shifted-future test (`None`).
     pub future_splice: Option<FutureSplice>,
+    /// Multiplier on every directional term of the generator (1.0; range 0–2; ADR 017): day-type
+    /// drift profiles of the symbols and the market factor, the regime's factor drift, episode drift,
+    /// the Range pull, the catalyst gap and the BlowOff and breakout gaps. Volatility, regime
+    /// switching, volume, jumps, halts, spreads and correlation are untouched. 0 is the null market,
+    /// on which every log-price is a martingale; 0.35 the `hard` market.
+    pub drift_scale: f64,
+}
+
+/// `drift_scale` of the `hard` market preset.
+pub const HARD_DRIFT_SCALE: f64 = 0.35;
+
+/// A named market (ADR 017), usable wherever the `exercise` preset is: it sets
+/// [`MarketConfig::drift_scale`] before any market override.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum MarketPreset {
+    /// The defaults (`drift_scale = 1`).
+    Standard,
+    /// Weaker directional terms (`drift_scale = 0.35`).
+    Hard,
+    /// No directional term at all (`drift_scale = 0`): nothing should find an edge. Runs are
+    /// labelled `null market: ` and results carry [`crate::eval::NULL_MARKET_NOTICE`].
+    Null,
+}
+
+impl MarketPreset {
+    /// The wire name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::Hard => "hard",
+            Self::Null => "null",
+        }
+    }
+
+    /// Parses a wire name.
+    pub fn parse(s: &str) -> Result<Self, crate::CoreError> {
+        match s {
+            "standard" => Ok(Self::Standard),
+            "hard" => Ok(Self::Hard),
+            "null" => Ok(Self::Null),
+            _ => Err(crate::CoreError::InvalidConfig(format!(
+                "unknown market preset {s} (known: standard, hard, null)"
+            ))),
+        }
+    }
+
+    /// The preset's `drift_scale` (1, 0.35 or 0).
+    pub fn drift_scale(self) -> f64 {
+        match self {
+            Self::Standard => 1.0,
+            Self::Hard => HARD_DRIFT_SCALE,
+            Self::Null => 0.0,
+        }
+    }
+
+    /// Applies the preset to the market section, and nothing else.
+    pub fn apply(self, market: &mut MarketConfig) {
+        market.drift_scale = self.drift_scale();
+    }
+}
+
+/// The run label on a market with `drift_scale`: `null market: <label>` on the null market
+/// (`drift_scale == 0`), the label unchanged otherwise.
+pub fn market_label(drift_scale: f64, label: Option<String>) -> Option<String> {
+    if drift_scale == 0.0 {
+        Some(
+            format!("null market: {}", label.as_deref().unwrap_or(""))
+                .trim_end()
+                .to_owned(),
+        )
+    } else {
+        label
+    }
 }
 
 impl Default for MarketConfig {
@@ -54,6 +129,7 @@ impl Default for MarketConfig {
             halts: true,
             scripts: Vec::new(),
             future_splice: None,
+            drift_scale: 1.0,
         }
     }
 }

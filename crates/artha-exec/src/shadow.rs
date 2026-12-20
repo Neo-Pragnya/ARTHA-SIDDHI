@@ -18,13 +18,15 @@ use std::collections::BTreeMap;
 enum State {
     /// Entry not filled; `resting` once a stop-limit has triggered without filling.
     Waiting { resting: bool },
-    /// Entered at `px` at `at`; `hi`/`lo` seen since (entry bar included), last close `c`.
+    /// Entered at `px` at `at`; `hi`/`lo` seen since (entry bar included), last bar's close `c`
+    /// and low `l`.
     Entered {
         px: f64,
         at: Ts,
         hi: f64,
         lo: f64,
         c: f64,
+        l: f64,
     },
 }
 
@@ -152,7 +154,7 @@ impl ShadowTracker {
                 }
                 None => None,
             };
-            let resolved = resolved.or_else(|| Self::timeout(&p, ts));
+            let resolved = resolved.or_else(|| self.timeout(&p, ts, fresh.get(&p.symbol)));
             match resolved {
                 Some(r) => out.push(r),
                 None => kept.push(p),
@@ -162,14 +164,34 @@ impl ShadowTracker {
         self.quotes.extend(fresh);
     }
 
-    /// Session close: entered plans time out at their last close, the others are not entered.
+    /// Session close: entered plans time out, sold at the bid of their last close (see
+    /// `timeout_exit`); the others are not entered.
     pub fn on_session_close(&mut self, ts: Ts, out: &mut Vec<PlanResolution>) {
         for p in std::mem::take(&mut self.plans) {
             out.push(match p.state {
                 State::Waiting { .. } => not_entered(&p, ts),
-                State::Entered { c, .. } => resolve(&p, ts, ShadowOutcome::Timeout, c),
+                State::Entered { .. } => {
+                    let exit = self.timeout_exit(&p, None);
+                    resolve(&p, ts, ShadowOutcome::Timeout, exit)
+                }
             });
         }
+    }
+
+    /// The price of a timed-out one-share exit (WP-44, docs/10 §6): a market sell at the last close,
+    /// `max(l, c − half spread)` on the tick (sell down), as the broker's market exit pays the spread.
+    /// The half spread is from `fresh` (this minute's quote) or else the symbol's last valid quote
+    /// (0 without one). Before WP-44 the shadow exited at `c` itself and so beat the broker by half a
+    /// spread on every timeout (found by the null-market check).
+    fn timeout_exit(&self, p: &Tracked, fresh: Option<&Quote>) -> f64 {
+        let State::Entered { c, l, .. } = p.state else {
+            return 0.0;
+        };
+        let half = fresh
+            .or_else(|| self.quotes.get(&p.symbol))
+            .and_then(half_spread)
+            .unwrap_or(0.0);
+        rules::to_tick(OrderSide::Sell, (c - half).max(l.min(c)))
     }
 
     fn step_plan(&self, p: &mut Tracked, ts: Ts, b: &BarView) -> Option<PlanResolution> {
@@ -200,6 +222,7 @@ impl ShadowTracker {
                     hi: b.h,
                     lo: b.l,
                     c: b.c,
+                    l: b.l,
                 };
                 // §3.5 rule 2: the entry bar reached the stop, which is taken to be hit afterwards.
                 (self.cfg.same_bar_stop && rules::stop_triggered(p.stop, b)).then(|| {
@@ -217,6 +240,7 @@ impl ShadowTracker {
                     hi: hi.max(b.h),
                     lo: lo.min(b.l),
                     c: b.c,
+                    l: b.l,
                 };
                 // The stop is checked first: a bar reaching both is a stop (§3.5 rule 1).
                 if let Some(exit) = rules::stop_sell(p.stop, b, 0.0, slip) {
@@ -234,10 +258,15 @@ impl ShadowTracker {
         }
     }
 
-    fn timeout(p: &Tracked, ts: Ts) -> Option<PlanResolution> {
+    fn timeout(&self, p: &Tracked, ts: Ts, fresh: Option<&Quote>) -> Option<PlanResolution> {
         match p.state {
             State::Waiting { .. } if ts >= p.expiry => Some(not_entered(p, ts)),
-            State::Entered { c, .. } if ts >= p.time_stop => Some(resolve(p, ts, ShadowOutcome::Timeout, c)),
+            State::Entered { .. } if ts >= p.time_stop => Some(resolve(
+                p,
+                ts,
+                ShadowOutcome::Timeout,
+                self.timeout_exit(p, fresh),
+            )),
             _ => None,
         }
     }

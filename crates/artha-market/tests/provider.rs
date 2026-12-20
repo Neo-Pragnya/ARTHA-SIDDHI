@@ -464,3 +464,38 @@ fn data_faults_break_bars_at_the_boundary_only() {
         "{invalid} {short} {long} {unordered}"
     );
 }
+
+#[test]
+fn streamed_warmup_hands_over_the_same_rows_and_keeps_none() {
+    let cfg = small();
+    let full = market(&cfg, 9, 2).warmup();
+    let mut m = market(&cfg, 9, 2);
+    let mut sessions: Vec<Vec<Vec<Bar>>> = Vec::new();
+    let streamed = m.warmup_streamed(&mut |rows| sessions.push(rows.to_vec()));
+    // The same daily part; no minute bars kept.
+    assert_eq!(streamed.daily, full.daily);
+    assert_eq!(streamed.daily_rv, full.daily_rv);
+    assert_eq!(streamed.benchmark_history, full.benchmark_history);
+    assert_eq!(streamed.first_day, full.first_day);
+    assert!(streamed.minute.iter().all(Vec::is_empty));
+    assert_eq!(streamed.minute.len(), full.minute.len());
+    // The rows handed over, session by session, are `warmup().minute` transposed.
+    assert_eq!(sessions.len(), cfg.intraday_history_days as usize);
+    for (k, rows) in sessions.iter().enumerate() {
+        assert_eq!(rows.len(), full.minute.len());
+        for (s, row) in rows.iter().enumerate() {
+            assert_eq!(row, &full.minute[s][k], "session {k} symbol {s}");
+        }
+    }
+    // Sessions after the warm-up are unchanged, and a second call hands nothing over.
+    let mut calls = 0;
+    let again = m.warmup_streamed(&mut |_| calls += 1);
+    assert_eq!(calls, 0);
+    assert_eq!(again.daily, Vec::<Vec<Bar>>::new());
+    let mut plain = market(&cfg, 9, 2);
+    plain.warmup();
+    assert_eq!(
+        hash_events(&all_sessions(&mut m)),
+        hash_events(&all_sessions(&mut plain))
+    );
+}

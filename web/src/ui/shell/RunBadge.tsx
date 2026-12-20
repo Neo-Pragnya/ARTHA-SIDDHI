@@ -2,9 +2,10 @@
  * Environment badge and run id (docs/12 §4): `SYNTHETIC · PAPER` or `SYNTHETIC · BACKTEST` from the run's own mode,
  * and an `EXERCISE` badge beside it for as long as the run in view is an exercise run (`strategies.min_edge_r < 0`).
  * A stored run in view (`?run=`) makes the console read-only; the badge is then tinted, whatever the mode.
+ * A null-market run (`market.drift_scale == 0`) carries a `NULL` mark.
  * A run whose hidden labels were revealed early (`truth_revealed`, stored with the run) carries a `TRUTH` mark.
  */
-import { EXERCISE_NOTICE, isExercise } from '../../lib/notice.ts';
+import { EXERCISE_NOTICE, isExercise, isNullMarket, NULL_MARKET_NOTICE } from '../../lib/notice.ts';
 import { Badge } from '../kit.tsx';
 import { useReadOnly, useRunInfo } from './queries.ts';
 
@@ -18,6 +19,7 @@ export function RunBadge() {
   const id = info.data?.config.id;
   const mode = info.data?.config.mode ?? (readOnly ? 'backtest' : 'paper');
   const exercise = isExercise(info.data?.config);
+  const nullMarket = isNullMarket(info.data?.config);
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Badge tone={readOnly ? 'warn' : 'accent'} title="Every figure is from a synthetic market">
@@ -29,6 +31,14 @@ export function RunBadge() {
             <span aria-hidden="true">⚙</span> EXERCISE
           </Badge>
           <span className="sr-only">: {EXERCISE_NOTICE}</span>
+        </span>
+      )}
+      {nullMarket && (
+        <span data-testid="null-market-badge" title={NULL_MARKET_NOTICE}>
+          <Badge tone="warn">
+            <span aria-hidden="true">∅</span> NULL
+          </Badge>
+          <span className="sr-only">: {NULL_MARKET_NOTICE}</span>
         </span>
       )}
       {info.data?.truth_revealed && (

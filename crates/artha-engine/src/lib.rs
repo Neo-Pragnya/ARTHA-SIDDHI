@@ -19,7 +19,8 @@ pub mod stages;
 pub mod view;
 
 pub use drivers::backtest::{
-    RunOutcome, market_for, run_backtest, run_backtest_with, run_market, start_kernel,
+    RunOutcome, expected_worker_memory_mb, market_for, run_backtest, run_backtest_with, run_market,
+    start_kernel,
 };
 pub use drivers::paper::{PaperSession, StepUnit};
 pub use hasher::{OutputHasher, hash_events};

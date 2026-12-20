@@ -277,7 +277,10 @@ pub fn draw(
     if let Some(t) = ov.day_type {
         day_type = t;
     }
-    let profile = profile::draw(day_type, &mut d, ov.upper_third);
+    // The drift scale multiplies values only: every draw is made as on the standard market, so the
+    // volatility, volume and timing of a null-market day are those of the standard day (ADR 017).
+    let ds = m.drift_scale;
+    let profile = profile::draw(day_type, &mut d, ov.upper_third).scaled(ds);
 
     // 4. Daily volatility.
     let xi_i = d.normal();
@@ -295,11 +298,11 @@ pub fn draw(
     let mut gap = p.beta * m.loading * m.gap + GAP_SCALE * sigma_day * z;
     if let Some(c) = &catalyst {
         let k = d.uniform(catalyst::GAP_SIGMAS.0, catalyst::GAP_SIGMAS.1);
-        gap += c.sentiment.signum() * k * p.sigma;
+        gap += c.sentiment.signum() * k * p.sigma * ds;
     }
     let up = d.uniform(episode::BLOWOFF_GAP.0, episode::BLOWOFF_GAP.1);
     if ep.kind == PatternKind::BlowOff || breakout_gap {
-        gap += up * sigma_day;
+        gap += up * sigma_day * ds;
     }
 
     // 6. Volume.
@@ -316,7 +319,7 @@ pub fn draw(
 
     let drift_day = match ov.planned_move {
         Some(mv) => mv - sigma_day * profile.end(),
-        None => row.drift * sigma_day,
+        None => row.drift * sigma_day * ds,
     };
     let carry = EpisodeState {
         day: ep.day.saturating_add(1),

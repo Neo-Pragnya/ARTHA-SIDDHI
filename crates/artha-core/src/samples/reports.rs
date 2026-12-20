@@ -87,6 +87,8 @@ pub fn calibration_report() -> CalibrationReport {
             n: 40,
             brier: 0.22,
             brier_baseline: 0.24,
+            offset_delta: 0.02,
+            offset_weight: 40.0 / 90.0,
         }],
         status_counts: vec![StatusCount {
             status: CalibrationStatus::Shrunk,

@@ -393,7 +393,7 @@ Test modules and macro bodies are skipped.
 - enum `ClientFrame` — A frame from the client.
 - fn `handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response` — Upgrades `GET /ws`.
 
-## artha-core (`crates/artha-core`, 356 items)
+## artha-core (`crates/artha-core`, 366 items)
 
 ### `src/calendar.rs` — Trading calendar and clock: the `Calendar` and `Clock` traits and `UsEquityCalendar` (docs/03 §2, docs/02 §7).
 - struct `SessionBounds` — The four boundaries of a trading day as instants (early closes included).
@@ -418,6 +418,13 @@ Test modules and macro bodies are skipped.
 ### `src/config/market.rs` — Synthetic market configuration (docs/05 §9, §12).
 - const `MARKET_MODEL_VERSION: u32` — Version of the synthetic market's built-in tables; part of every run's config hash.
 - struct `MarketConfig` — Synthetic market configuration (`config/market.toml`).
+- const `HARD_DRIFT_SCALE: f64` — `drift_scale` of the `hard` market preset.
+- enum `MarketPreset` — A named market (ADR 017), usable wherever the `exercise` preset is: it sets
+- fn `MarketPreset::as_str(self) -> &'static str` — The wire name.
+- fn `MarketPreset::parse(s: &str) -> Result<Self, crate::CoreError>` — Parses a wire name.
+- fn `MarketPreset::drift_scale(self) -> f64` — The preset's `drift_scale` (1, 0.35 or 0).
+- fn `MarketPreset::apply(self, market: &mut MarketConfig)` — Applies the preset to the market section, and nothing else.
+- fn `market_label(drift_scale: f64, label: Option<String>) -> Option<String>` — The run label on a market with `drift_scale`: `null market: <label>` on the null market
 - struct `FutureSplice` — From `(day, minute)` on, every draw comes from `seed` (docs/05 §9).
 - enum `Script` — A fixed overlay on the stochastic market (docs/05 §9).
 
@@ -469,7 +476,9 @@ Test modules and macro bodies are skipped.
 ### `src/eval/mod.rs` — Evaluation types (docs/11 §6). Tuples of the specification are named structs here
 - const `SYNTHETIC_NOTICE: &str` — The sentence every synthetic-market result carries.
 - const `EXERCISE_NOTICE: &str` — The second sentence of every result of an `exercise` run (`strategies.min_edge_r < 0`).
+- const `NULL_MARKET_NOTICE: &str` — The sentence every result on the null market carries (`market.drift_scale == 0`, ADR 017).
 - fn `notice(exercise: bool) -> String` — The notice of a result: [`SYNTHETIC_NOTICE`], followed by [`EXERCISE_NOTICE`] for an exercise run.
+- fn `notice_for(exercise: bool, null_market: bool) -> String` — The notice of a result: [`SYNTHETIC_NOTICE`], then [`NULL_MARKET_NOTICE`] on the null market, then
 - struct `Interval` — A two-sided interval.
 - struct `GroupStats` — Trade statistics over a group of trades ("all", or one value of a grouping key).
 - fn `GroupStats::empty(key: impl Into<String>) -> Self` — A group with no trades.
@@ -710,6 +719,7 @@ Test modules and macro bodies are skipped.
 - const `HASH_EXCLUDED_KEYS: [&str` — Top-level keys excluded from [`RunConfig::compute_hash`].
 - fn `RunConfig::compute_hash(&self) -> Result<String, CoreError>` — Hex SHA-256 over canonical JSON (keys sorted, no whitespace) of every field except
 - fn `RunConfig::is_exercise(&self) -> bool` — True for a run that exercises the machinery rather than tests a strategy: its edge floor
+- fn `RunConfig::is_null_market(&self) -> bool` — True for a run on the null market (`market.drift_scale == 0`, ADR 017). Its results carry
 - fn `RunConfig::with_hash(mut self) -> Result<Self, CoreError>` — Sets `config_hash` to [`RunConfig::compute_hash`] and returns the config.
 - fn `canonical_json(v: &serde_json::Value) -> String` — Canonical JSON text: object keys sorted by byte order, no whitespace, numbers as serde_json prints them.
 - struct `RunInfo` — A stored run and its progress.
@@ -819,13 +829,14 @@ Test modules and macro bodies are skipped.
 - struct `TruthSymbolDay` — The hidden labels of one symbol on one day.
 - struct `TruthSession` — The hidden labels of one session.
 
-## artha-engine (`crates/artha-engine`, 84 items)
+## artha-engine (`crates/artha-engine`, 86 items)
 
 ### `src/commands.rs` — Console commands, applied as input events at a step boundary (docs/02 §6, docs/03 §8).
 
 ### `src/drivers/backtest.rs` — The blocking backtest driver: one run of the synthetic market through the kernel, unpaced.
 - struct `RunOutcome` — Everything one finished run produced, for reports and stores. Truth was kept beside the kernel.
 - fn `RunOutcome::into_seed_run(self) -> SeedRun` — The per-seed input of `artha_eval::aggregate`.
+- fn `expected_worker_memory_mb(symbols: u32) -> u32` — Expected peak memory of one backtest worker in MB (10⁶ bytes), for a universe of `symbols`
 - fn `market_for(cfg: &RunConfig) -> Result<SyntheticMarket, CoreError>` — Builds the synthetic market of a run configuration: `burn_in_sessions` sessions before
 - fn `start_kernel(cfg: &RunConfig, market: &mut SyntheticMarket) -> Result<Kernel, CoreError>` — Builds the kernel on `market`'s warm-up and steps the burn-in sessions through it at full speed
 - fn `run_backtest(cfg: &RunConfig) -> Result<RunOutcome, CoreError>` — Runs `cfg` to the end on its synthetic market (blocking, unpaced).
@@ -866,6 +877,7 @@ Test modules and macro bodies are skipped.
 ### `src/kernel/mod.rs` — The kernel: all run state and `step`, which runs the stages of docs/02 §4 in pipeline order.
 - struct `Kernel` — The deterministic kernel of one run (docs/02 §3): no I/O, no clock, no unseeded randomness.
 - fn `Kernel::new(cfg: RunConfig, universe: Universe, warmup: WarmupData) -> Result<Self, CoreError>` — Builds the kernel from the run configuration, the universe and the warm-up history.
+- fn `Kernel::from_streamed_warmup(cfg: RunConfig, universe: Universe, warm_up: impl FnOnce(&mut dyn FnMu…` — Builds the kernel on a streamed warm-up (docs/02 §10): `warm_up` is handed a sink, calls it
 - fn `Kernel::step(&mut self, input: &InputEvent, out: &mut Vec<OutputEvent>)` — Advances by one input event; output events are appended to `out` in a fixed order.
 - fn `Kernel::view(&self) -> KernelView<'_>` — Read-only view for queries (API snapshots, tests).
 
@@ -961,7 +973,7 @@ Test modules and macro bodies are skipped.
 - fn `KernelView::counts(&self) -> &'a RunCounts` — Run counters.
 - fn `KernelView::summary(&self) -> Option<&'a EvalSummary>` — The latest session summary.
 
-## artha-eval (`crates/artha-eval`, 62 items)
+## artha-eval (`crates/artha-eval`, 63 items)
 
 ### `src/aggregate.rs` — Multi-seed backtest aggregation (docs/11 §4.3–4.4, §8).
 - struct `SeedRun` — Everything one seed's run contributes to a backtest report.
@@ -977,6 +989,7 @@ Test modules and macro bodies are skipped.
 
 ### `src/calibration.rs` — Calibration of stated `P(target)` against shadow resolutions (docs/07 §7.3, docs/11 §3).
 - const `RELIABILITY_BINS: usize` — Number of equal-width bins of the reliability table.
+- const `OFFSET_PRIOR_CASES: f64` — Prior weight of a playbook offset (siddhi-models `OFFSET_PRIOR_CASES`, docs/07 §7.2).
 - fn `calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationReport` — Calibration report of the stated `p_target.p` of every entered plan, real or shadow, against its shadow
 
 ### `src/input.rs` — Inputs of `summarize` and `groups` that are not in `artha-core`: run counters and grouping keys.
@@ -1106,9 +1119,9 @@ Test modules and macro bodies are skipped.
 - fn `ShadowTracker::untrack(&mut self, plan: PlanId) -> bool` — Stops following `plan` without a resolution (a superseded shadow plan). False if it was not followed.
 - fn `ShadowTracker::on_halt(&mut self, halt: &Halt)` — A halt starts or ends.
 - fn `ShadowTracker::on_minute(&mut self, ts: Ts, bars: &[(SymbolId, Bar)], quotes: &[(SymbolId, Quote)],…` — Advances by one minute close and appends the plans resolved at `ts`.
-- fn `ShadowTracker::on_session_close(&mut self, ts: Ts, out: &mut Vec<PlanResolution>)` — Session close: entered plans time out at their last close, the others are not entered.
+- fn `ShadowTracker::on_session_close(&mut self, ts: Ts, out: &mut Vec<PlanResolution>)` — Session close: entered plans time out, sold at the bid of their last close (see
 
-## artha-market (`crates/artha-market`, 186 items)
+## artha-market (`crates/artha-market`, 190 items)
 
 ### `src/day.rs` — One generated day for the active symbols: market level, factors, then each symbol independently
 - struct `DayContext<'a>` — Where and how one day is generated.
@@ -1152,6 +1165,7 @@ Test modules and macro bodies are skipped.
 - fn `SyntheticMarket::seed(&self) -> u64` — The base seed.
 - fn `SyntheticMarket::burn_in_sessions(&self) -> u32` — Burn-in sessions yielded before the first reported session.
 - fn `SyntheticMarket::session_days(&self) -> Vec<TradingDay>` — The trading days of the sessions this market yields (burn-in first).
+- fn `SyntheticMarket::warmup_streamed(&mut self, on_session: &mut WarmupSink<'_>) -> WarmupData` — The warm-up streamed (docs/02 §10, WP-44): like [`MarketProvider::warmup`], but each warm-up
 - fn `catalyst_id(day_key: u64, sym: u32) -> u64` — Catalyst item id: unique per symbol-day (`day key × 100 000 + symbol + 1`).
 
 ### `src/path.rs` — The latent minute path of one symbol-day (docs/05 §1, §4, §5, §7), from the `Path` stream keyed
@@ -1172,6 +1186,7 @@ Test modules and macro bodies are skipped.
 - fn `Profile::knots(&self) -> &[(f64, f64)]` — The knots.
 - fn `Profile::to_vec(&self) -> Vec<(f64, f64)>` — The knots as an owned vector (truth labels).
 - fn `Profile::mirrored(mut self) -> Self` — The profile with `m` negated (TrendDown from TrendUp, PlungeRecover from SpikeFade).
+- fn `Profile::scaled(mut self, s: f64) -> Self` — The profile with `m` multiplied by `s` (the market's `drift_scale`; `s = 1` changes no bit).
 - fn `Profile::value(&self, tau: f64) -> f64` — `m(τ)` by linear interpolation; constant beyond the last knot.
 - fn `Profile::end(&self) -> f64` — `m(1)`, the expected open-to-close move in units of σ.
 - fn `draw(day_type: PatternKind, d: &mut Draw, upper_third: bool) -> Profile` — Draws the profile of a day type. `upper_third` draws amplitudes from the upper third of their
@@ -1181,6 +1196,7 @@ Test modules and macro bodies are skipped.
 
 ### `src/provider.rs` — The market provider trait and the data it hands to the engine (docs/05 §9).
 - trait `MarketProvider` — A source of market sessions: the synthetic market in Phase 1, recorded or live data later.
+- type `WarmupSink<'a> = dyn FnMut(&[Vec<Bar>]) + 'a` — A receiver of streamed warm-up sessions: one call per session with `rows[i]`, symbol `i`'s
 - struct `WarmupData` — History delivered before the first trading session.
 - struct `SessionData` — One trading session.
 
@@ -1192,6 +1208,7 @@ Test modules and macro bodies are skipped.
 - struct `MarketState` — State of the market level carried from one day to the next.
 - struct `MarketOverride` — Script overrides at the market level for one day.
 - struct `MarketDay` — Everything the market level fixes for one day.
+- fn `MarketDay::with_drift_scale(mut self, s: f64) -> Self` — The day with its directional terms multiplied by `s` (ADR 017): the factor drift per minute
 - struct `Chain` — Static inputs of the regime chain.
 - fn `Chain::new(speed: f64, initial: Option<RegimeState>) -> Self` — The chain for a `regime_speed` and optional initial regime.
 - fn `Chain::step(&self, prev: Option<RegimeState>, u: f64) -> RegimeState` — Next regime from `prev` with the uniform draw `u`.
@@ -1711,7 +1728,7 @@ Test modules and macro bodies are skipped.
 
 ### `src/tests/rules.rs` — Table-driven cases for every row of docs/08 §3.
 
-## siddhi-features (`crates/siddhi-features`, 149 items)
+## siddhi-features (`crates/siddhi-features`, 151 items)
 
 ### `src/aggregator.rs` — `Aggregator`: builds 5-minute, 15-minute and daily bars from one-minute bars (docs/06 §2).
 - struct `Emitted` — Up to two bars completed by one input: a bucket left incomplete by missing minutes (`late`)
@@ -1856,6 +1873,8 @@ Test modules and macro bodies are skipped.
 - struct `SymbolState` — Feature state of one symbol. Feed it completed bars in time order; it never reads a bar in progress.
 - fn `SymbolState::new(info: &SymbolInfo, cfg: &FeatureConfig) -> Self` — Fresh state for `info`.
 - fn `SymbolState::warm_up(&mut self, daily: &[Bar], minute_sessions: &[Vec<Bar>], benchmark_daily: &[Bar…` — Loads history: completed daily bars (oldest first), past sessions of one-minute bars (oldest
+- fn `SymbolState::warm_up_session(&mut self, session: &[Bar])` — Streams one past session of one-minute bars into the warm-up (oldest session first; an
+- fn `SymbolState::warm_up_daily(&mut self, daily: &[Bar], benchmark_daily: &[Bar])` — Completes the warm-up with the daily bars (oldest first) and the benchmark's daily bars
 - fn `SymbolState::on_session_open(&mut self, day: TradingDay)` — Starts trading day `day`: clears today's state; call before the day's first bar.
 - fn `SymbolState::set_vol_context(&mut self, sigma_day: f64, cum_share: &[f64])` — Sets the day's volatility context for `rv_pace`: `sigma_day` is the forecast session standard
 - fn `SymbolState::set_halted(&mut self, halted: bool)` — Marks the symbol halted or resumed (`quality.halted`).
@@ -1894,7 +1913,7 @@ Test modules and macro bodies are skipped.
 - fn `RealizedVar::value(&self) -> Option<f64>` — Current sum, if at least one return has been seen.
 - fn `RealizedVar::count(&self) -> u32` — Returns counted so far.
 
-## siddhi-models (`crates/siddhi-models`, 128 items)
+## siddhi-models (`crates/siddhi-models`, 133 items)
 
 ### `src/calibration/isotonic.rs` — Isotonic regression by pool-adjacent-violators (Barlow et al. 1972) and the Wilson interval.
 - struct `IsotonicBlock` — One constant block of an isotonic map.
@@ -1907,14 +1926,19 @@ Test modules and macro bodies are skipped.
 - fn `isotonic_fit(pairs: &mut [(f64, f64)]) -> IsotonicMap` — Fits a non-decreasing map of `y` on `x` by pool-adjacent-violators. Sorts `pairs` by `x` in place.
 - fn `wilson(x: u32, m: u32, z: f64) -> (f64, f64)` — Wilson score interval `(lo, hi)` for `x` successes in `m` trials at normal quantile `z` (docs/07 §7.2).
 
-### `src/calibration/mod.rs` — Calibration (docs/07 §7): isotonic maps for `P(target)` with three statuses and Wilson intervals, and
+### `src/calibration/mod.rs` — Calibration (docs/07 §7): isotonic maps for `P(target)` with three statuses and Wilson intervals, the
 - const `Z90: f64` — Normal quantile of the 90% interval.
 - const `UNCALIBRATED_HALF: f64` — Half-width of the interval of an uncalibrated probability.
 - const `UNCALIBRATED_CLIP: (f64, f64)` — Clip range of the uncalibrated interval.
+- const `OFFSET_PRIOR_CASES: f64` — Prior weight `k` of a playbook offset: the offset's weight is `n_s / (n_s + k)` (docs/07 §7.2).
+- const `OFFSET_CLIP: (f64, f64)` — Clip range of a probability moved by a playbook offset.
+- struct `PlaybookOffset` — Empirical-Bayes offset of one playbook on the pooled map (docs/07 §7.2): fitted at a session open for a
+- fn `PlaybookOffset::new(n: u32, y_bar: f64, pooled_mean: f64) -> Self` — The offset of `n` cases with observed rate `y_bar` whose pooled probabilities average `pooled_mean`.
 - struct `CalCase` — One resolved plan that entered: its strategy, raw `P(target)` and whether the target was hit.
 - struct `Calibrator` — Isotonic maps per strategy and pooled, plus the day-type temperature; fitted at a session open, frozen for it.
 - fn `Calibrator::new(cfg: &SiddhiConfig) -> Self` — A calibrator with no resolved cases: every probability is `Uncalibrated`.
-- fn `Calibrator::fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self` — Fits the pooled map and a map per strategy from resolved, entered cases (non-finite `p_raw` ignored).
+- fn `Calibrator::fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self` — Fits the pooled map, a map per strategy with at least `cal_full_cases` cases, and an offset per strategy
+- fn `Calibrator::offsets(&self) -> &BTreeMap<String, PlaybookOffset>` — The playbook offsets of this session, by strategy id.
 - fn `Calibrator::base_rate(&self) -> f64` — Overall frequency of `Target` among the cases (`p̄`); 0.5 with no cases.
 - fn `Calibrator::temperature(&self) -> TemperatureFit` — The day-type temperature in use.
 - fn `Calibrator::set_temperature(&mut self, t: TemperatureFit)` — Replaces the day-type temperature (see [`fit_day_temperature`]).

@@ -189,6 +189,7 @@ export const MARKET_DEFAULTS: MarketConfig = {
   halts: true,
   scripts: [],
   future_splice: null,
+  drift_scale: 1,
 };
 
 export const SIDDHI_DEFAULTS: SiddhiConfig = {
@@ -277,6 +278,7 @@ export const CONFIG_DEFAULTS: ConfigDefaults = {
   screener: SCREENER_DEFAULTS,
   burn_in_sessions: 5,
   preset: null,
+  market_preset: null,
 };
 
 /** Every risk code in the gate's fixed order (docs/03 §6), with the default limit of docs/09 §5. */

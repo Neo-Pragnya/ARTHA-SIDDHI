@@ -191,7 +191,7 @@ Every plan, real or shadow ([08 §3.1](08-strategies-and-plans.md)), is tracked 
 
 ### 7.2 Map for P(target)
 
-Isotonic regression of the outcome (1 for `Target`, else 0) on `p_raw` by the pool-adjacent-violators algorithm, giving a non-decreasing step function. One map per strategy with at least `n_cal` cases, otherwise the pooled map.
+Isotonic regression of the outcome (1 for `Target`, else 0) on `p_raw` by the pool-adjacent-violators algorithm, giving a non-decreasing step function. One map per strategy with at least `n_cal` cases, otherwise the pooled map, moved by the strategy's offset (below).
 
 | Resolved cases `n` | Status | Probability used |
 |---|---|---|
@@ -205,7 +205,24 @@ Wilson interval for `x` successes in `m` trials at `z = 1.645`:
 centre = (x + z²/2) / (m + z²)        half = z·√( x(m−x)/m + z²/4 ) / (m + z²)
 ```
 
-Maps are fitted at session open and frozen for the session.
+**Playbook offsets (WP-44).** A strategy with `0 < n_s < n_cal` cases of its own does not get its own map, but what is known about it is used through an empirical-Bayes offset on the pooled map:
+
+```
+δ_s = ȳ_s − mean over the strategy's cases of p_pool(p_raw_i)     (ȳ_s: its observed target rate)
+w_s = n_s / (n_s + k),  k = 50                                     (OFFSET_PRIOR_CASES)
+p   = clip( p_pool(p_raw) + w_s·δ_s , 0.01, 0.99 )                 (OFFSET_CLIP)
+```
+
+- `p_pool` is the pooled probability as the table above states it: `iso(p_raw)` when the pooled map is `Calibrated`, the shrunk value when it is `Shrunk`. Against the shrunk value a lone strategy's offset is exactly 0, because the shrunk map keeps the mean of its cases.
+- The interval is the pooled one (Wilson, with the `Shrunk` widening where it applies), shifted by the same amount as `p` and widened by `(1 − w_s)·|δ_s|` on each side, then clipped to `[0, 1]` and to contain `p`: an offset that is not yet trusted is uncertainty. With few cases this widening dominates: at `n_s = 5` and `|δ_s| = 0.4` it is 0.36 on each side, so `exp_r_net_lo` falls and Kelly sizing gives zero until the strategy has more cases.
+- The status and `Prob.n` stay the pooled ones.
+- No offset is fitted while the pooled map is `Uncalibrated` (fewer than 20 pooled cases), for a strategy with no case, or for one with `n_s ≥ n_cal` (its own map is used).
+- Offsets are fitted at session open with the maps (`Calibrator::fit`, the same cases) and frozen for the session; `Calibrator::offsets()` lists them.
+- The calibration report of a run ([11 §6](11-evaluation-and-backtest.md)) shows `n`, `offset_delta` and `offset_weight` per strategy: the end-of-run offsets against an isotonic map of the outcome on `p_raw` fitted to all the report's cases (no shrinkage), i.e. what a calibrator fitted on those cases would use.
+
+Measured on the default backtest (5 seeds × 60 sessions × 200 symbols, standard market, report over every entered case including burn-in), Brier skill per playbook before → after: `orb_long` (18 cases) −0.198 → −0.198; `plunge_reclaim_long` (12) −0.083 → −0.098; `power_hour_long` (180 → 178) +0.025 → +0.020; `range_break_long` (113) −0.202 → −0.170; all cases −0.028 → −0.021 ([WP-44 record](plan/reports/wp-44.md)).
+
+Maps and offsets are fitted at session open and frozen for the session.
 
 ### 7.3 Scores
 
@@ -243,11 +260,15 @@ pub fn barrier_prob_analytic(mu: f64, sigma: f64, a: f64, b: f64) -> f64;
 pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome, ModelError>;
 pub fn estimate_outcome(req: &OutcomeRequest, method: OutcomeMethod, key: &RngKey) -> Result<RawOutcome, ModelError>;
 pub fn finish_estimate(raw: &RawOutcome, p_target: Prob, est_cost_per_share: f64, risk_per_share: f64) -> OutcomeEstimate;
-pub struct Calibrator;     // isotonic maps per strategy + pooled; temperature for day types
+pub struct Calibrator;     // isotonic maps per strategy + pooled, playbook offsets; temperature for day types
 impl Calibrator {
     pub fn fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self;
     pub fn calibrate(&self, strategy: &str, p_raw: f64) -> Prob;
+    pub fn offsets(&self) -> &BTreeMap<String, PlaybookOffset>;   // WP-44
 }
+pub struct PlaybookOffset { pub n: u32, pub delta: f64, pub weight: f64 }   // §7.2
+pub const OFFSET_PRIOR_CASES: f64 = 50.0;
+pub const OFFSET_CLIP: (f64, f64) = (0.01, 0.99);
 pub fn isotonic_fit(pairs: &mut [(f64, f64)]) -> IsotonicMap;
 pub fn wilson(x: u32, m: u32, z: f64) -> (f64, f64);
 pub fn fit_day_temperature(n_labelled: u32, default_t: f64, loss: impl Fn(f64) -> f64) -> TemperatureFit;

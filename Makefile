@@ -6,7 +6,7 @@ SHELL := /bin/bash
 ENV := export PATH="$$HOME/.cargo/bin:$$PATH"; unset CONDA_PREFIX;
 PYTHON ?= python3
 
-.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats
+.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -56,8 +56,12 @@ e2e: ## Build the console, start the binary at a fixed seed, run Playwright (WP-
 docs-site: ## Build website/ (astro check + build) and check its links and anchors (WP-41)
 	@cd website && { [ -d node_modules ] || npm ci; } && SITE_BASE=$(DOCS_BASE) npm run build && $(PYTHON) scripts/check_site.py dist --base $(DOCS_BASE)
 
-market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10 (release build, WP-11)
+market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10, and the null market's (release build, WP-11, WP-44)
 	@$(ENV) cargo test --release -p artha-market --test stats -- --ignored --nocapture
+	@$(ENV) cargo test --release -p artha-market --test null_market -- --ignored --nocapture
+
+null-market: ## The null-market check of docs/13 §5 (A13): 10 seeds x 60 x 200 on the null market, twice; slow (WP-44)
+	@$(ENV) cargo test --release -p artha-engine --test null_market -- --ignored --nocapture --test-threads 1
 
 codemap: ## Regenerate CODEMAP.md from the public items of every crate
 	@$(PYTHON) tools/codemap.py

@@ -75,6 +75,7 @@ fn meta(others: Vec<f64>) -> BacktestMeta {
         other_trial_sharpes: others,
         seed: 9,
         exercise: false,
+        null_market: false,
     }
 }
 

@@ -20,6 +20,7 @@ Short records of the decisions that shape the build. Add a record when a decisio
 | 014 | Specification on the strongest model, building on Opus | accepted |
 | 015 | Calibration learns from every well-formed setup; runs start with burn-in sessions | accepted |
 | 016 | Size from the same outcome distribution the edge rule uses | accepted |
+| 017 | A null market: one drift scale on every directional term of the generator | accepted (WP-44) |
 
 ## 002 — console language
 
@@ -96,3 +97,12 @@ Serena remains a reasonable addition for interactive sessions that want rename a
 
 **Consequence.** `f* > 0` exactly when `exp_r_net_lo > 0`, so a plan that passes the edge rule is never sized to zero by the Kelly term.
 
+## 017 — the null market
+
+**Context.** Every result on the synthetic market depends on edges the generator puts in: day-type drift profiles, episode and factor drift, the Range pull, catalyst and blow-off gaps. A positive result could come from those edges, or from look-ahead, optimistic fills or a counting error, and nothing distinguished the two.
+
+**Decision.** `MarketConfig.drift_scale` (default 1, range 0–2, part of the config hash) multiplies every directional term of the generator and nothing else ([05 §4.1](../05-mock-market.md)). Every random draw is made as at 1, so a market at 0 has the volatility, volume, regimes, day types and timing of the standard market with the same seed and no direction: every log-price is a martingale within the session. Three market presets name it: `standard` (1), `hard` (0.35) and `null` (0), on the CLI (`--market-preset`), `POST /runs` and `POST /backtests` (`market_preset`). A null-market run is labelled `null market: `, its results carry `NULL_MARKET_NOTICE`, and the console marks it `NULL`. Rule 9 of [13 §5](../13-testing-and-gates.md) and acceptance item A13: on the null market the exercise preset must lose its costs and no more, and the default configuration must not trade or show an edge (`make null-market`).
+
+**Why it is sound.** With no directional term, the expected R of any rule before costs is zero whatever it conditions on, provided entries and exits are valued at prices the rule could have had. A nonzero mean before costs is then a defect in the platform, not a property of the rule. Scaling values instead of switching code paths keeps one generator, keeps the null market's other statistics equal to the standard one's, and leaves `drift_scale = 1` bit-identical to the earlier output.
+
+**Consequence.** The null market found one defect at once: the shadow tracker marked a timed-out case at the close instead of the bid, so shadow cases beat the broker by half a spread on every timeout ([10 §6](../10-paper-execution.md)). The check is slow (two runs of 10 seeds × 60 sessions × 200 symbols), so it is a separate `make null-market` target, not part of `make check`. Its power is limited by the few trades a null market allows; see the WP-44 record for the numbers.

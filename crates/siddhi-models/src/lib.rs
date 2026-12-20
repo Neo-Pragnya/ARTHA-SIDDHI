@@ -16,8 +16,8 @@ pub mod stream;
 pub mod vol;
 
 pub use calibration::{
-    CalCase, Calibrator, IsotonicBlock, IsotonicMap, TemperatureFit, fit_day_temperature, golden_section_min,
-    isotonic_fit, wilson,
+    CalCase, Calibrator, IsotonicBlock, IsotonicMap, OFFSET_CLIP, OFFSET_PRIOR_CASES, PlaybookOffset,
+    TemperatureFit, fit_day_temperature, golden_section_min, isotonic_fit, wilson,
 };
 pub use error::ModelError;
 pub use outcome::{

@@ -60,6 +60,22 @@ pub struct MarketDay {
     pub profile: Profile,
     /// Market overnight gap `gap_M,d` (log return).
     pub gap: f64,
+    /// Multiplier on every directional term of the day (`MarketConfig::drift_scale`; 1 from
+    /// [`draw_day`]). The symbols' skeletons and paths read it from here.
+    pub drift_scale: f64,
+}
+
+impl MarketDay {
+    /// The day with its directional terms multiplied by `s` (ADR 017): the factor drift per minute
+    /// and the factor's drift profile. The gap is left alone: unscripted it is symmetric noise, and
+    /// the `stress_gap` script's forced gap is a scripted shock. `s = 1` changes no bit.
+    #[must_use]
+    pub fn with_drift_scale(mut self, s: f64) -> Self {
+        self.drift_scale = s;
+        self.drift_per_min *= s;
+        self.profile = self.profile.scaled(s);
+        self
+    }
 }
 
 /// Static inputs of the regime chain.
@@ -136,6 +152,7 @@ pub fn draw_day(seed: u64, day_key: u64, chain: &Chain, prev: MarketState, ov: M
         day_type,
         profile,
         gap,
+        drift_scale: 1.0,
     }
 }
 

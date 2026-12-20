@@ -6,7 +6,8 @@ use anyhow::{Context, Result, anyhow, bail};
 use artha_api::backtest::{BacktestPlan, report_id, run_report};
 use artha_api::state::RunOverrides;
 use artha_api::{AppState, ServerOptions, StoreHandle, check_bind};
-use artha_core::eval::{BacktestReport, EXERCISE_NOTICE, SYNTHETIC_NOTICE};
+use artha_core::config::MarketPreset;
+use artha_core::eval::{BacktestReport, EXERCISE_NOTICE, NULL_MARKET_NOTICE, SYNTHETIC_NOTICE};
 use artha_core::run::{Preset, RunMode};
 use artha_core::time::TradingDay;
 use std::net::SocketAddr;
@@ -28,7 +29,17 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
         .clone()
         .unwrap_or_else(|| PathBuf::from(&loaded.app.data_dir));
     match cli.command {
-        Cmd::Serve { bind, preset } => serve(&loaded, &data_dir, bind, preset.as_deref()),
+        Cmd::Serve {
+            bind,
+            preset,
+            market_preset,
+        } => serve(
+            &loaded,
+            &data_dir,
+            bind,
+            preset.as_deref(),
+            market_preset.as_deref(),
+        ),
         Cmd::Backtest {
             seeds,
             sessions,
@@ -38,6 +49,7 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
             start_day,
             burn_in_sessions,
             preset,
+            market_preset,
             json,
             timing,
             keep_events,
@@ -54,6 +66,7 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
                 start_day.as_deref(),
                 burn_in_sessions,
                 preset.as_deref(),
+                market_preset.as_deref(),
                 json,
                 keep_events,
             )?;
@@ -73,10 +86,24 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
     }
 }
 
-fn serve(loaded: &Loaded, data_dir: &Path, bind: Option<String>, preset: Option<&str>) -> Result<ExitCode> {
+fn serve(
+    loaded: &Loaded,
+    data_dir: &Path,
+    bind: Option<String>,
+    preset: Option<&str>,
+    market_preset: Option<&str>,
+) -> Result<ExitCode> {
     let mut defaults = loaded.defaults.clone();
     defaults.preset = preset.map(Preset::parse).transpose().map_err(|e| anyhow!(e))?;
+    defaults.market_preset = market_preset
+        .map(MarketPreset::parse)
+        .transpose()
+        .map_err(|e| anyhow!(e))?;
     let state_preset = defaults.preset;
+    let null_default = defaults
+        .market_preset
+        .map_or(defaults.market.drift_scale, MarketPreset::drift_scale)
+        == 0.0;
     let bind = bind.unwrap_or_else(|| loaded.app.server.bind.clone());
     let addr: SocketAddr = bind.parse().with_context(|| format!("bad bind address {bind}"))?;
     check_bind(addr, &loaded.app.server).map_err(|e| anyhow!(e))?;
@@ -95,6 +122,9 @@ fn serve(loaded: &Loaded, data_dir: &Path, bind: Option<String>, preset: Option<
         println!("artha: listening on http://{local} (synthetic market; no live trading)");
         if state_preset == Some(Preset::Exercise) {
             println!("artha: preset exercise. {EXERCISE_NOTICE}");
+        }
+        if null_default {
+            println!("artha: market preset null. {NULL_MARKET_NOTICE}");
         }
         tracing::info!(%local, console = artha_api::console::is_built(), "server started");
         let shutdown = async {
@@ -138,16 +168,22 @@ fn backtest(
     start_day: Option<&str>,
     burn_in_sessions: Option<u32>,
     preset: Option<&str>,
+    market_preset: Option<&str>,
     json: bool,
     keep_events: bool,
 ) -> Result<ExitCode> {
     let preset = preset.map(Preset::parse).transpose().map_err(|e| anyhow!(e))?;
+    let market_preset = market_preset
+        .map(MarketPreset::parse)
+        .transpose()
+        .map_err(|e| anyhow!(e))?;
     let seeds = parse_seeds(seeds)?;
     let start_day = start_day.map(parse_day).transpose()?;
     let overrides = RunOverrides {
         market: universe.map(|u| serde_json::json!({ "universe_size": u })),
         burn_in_sessions,
         preset,
+        market_preset,
         ..RunOverrides::default()
     };
     let opts = ServerOptions::new(data_dir);
@@ -177,6 +213,16 @@ fn backtest(
         configs,
         keep_events,
     };
+    let threads = workers
+        .unwrap_or(opts.backtest_workers)
+        .clamp(1, plan.configs.len().max(1));
+    let symbols = plan.configs.first().map_or(0, |c| c.market.universe_size);
+    let per = artha_engine::expected_worker_memory_mb(symbols);
+    eprintln!(
+        "artha: expected peak memory about {} MB ({threads} worker{} x {per} MB for {symbols} symbols)",
+        per.saturating_mul(u32::try_from(threads).unwrap_or(u32::MAX)),
+        if threads == 1 { "" } else { "s" }
+    );
     let done = AtomicU32::new(0);
     let t0 = std::time::Instant::now();
     let report = run_report(

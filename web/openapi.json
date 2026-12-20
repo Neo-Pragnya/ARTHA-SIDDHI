@@ -4012,6 +4012,17 @@
             "$ref": "#/components/schemas/MarketConfig",
             "description": "Synthetic market."
           },
+          "market_preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketPreset",
+                "description": "The server's market preset (`artha serve --market-preset`), applied to a run that names none;\n`null` without (the market of `market.toml`)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "policy": {
             "$ref": "#/components/schemas/Policy",
             "description": "Policy."
@@ -4100,6 +4111,17 @@
               "null"
             ],
             "description": "Market overrides."
+          },
+          "market_preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketPreset",
+                "description": "Market preset applied to the market section before its overrides: `standard`\n(`drift_scale` 1), `hard` (0.35) or `null` (0: no directional term, labelled `null market: `;\nADR 017). Default: the server's."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "policy": {
             "type": [
@@ -4206,6 +4228,17 @@
               "null"
             ],
             "description": "Market overrides (partial `MarketConfig`)."
+          },
+          "market_preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketPreset",
+                "description": "Market preset applied to the market section before its overrides: `standard`\n(`drift_scale` 1), `hard` (0.35) or `null` (0: no directional term, labelled `null market: `;\nADR 017). Default: the server's."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "mode": {
             "$ref": "#/components/schemas/RunMode",
@@ -5171,6 +5204,17 @@
               "market": {
                 "$ref": "#/components/schemas/MarketConfig",
                 "description": "Synthetic market."
+              },
+              "market_preset": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MarketPreset",
+                    "description": "The server's market preset (`artha serve --market-preset`), applied to a run that names none;\n`null` without (the market of `market.toml`)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "policy": {
                 "$ref": "#/components/schemas/Policy",
@@ -9749,6 +9793,12 @@
             "description": "Catalyst items per symbol-session (0.015).",
             "default": 0.015
           },
+          "drift_scale": {
+            "type": "number",
+            "format": "double",
+            "description": "Multiplier on every directional term of the generator (1.0; range 0–2; ADR 017): day-type\ndrift profiles of the symbols and the market factor, the regime's factor drift, episode drift,\nthe Range pull, the catalyst gap and the BlowOff and breakout gaps. Volatility, regime\nswitching, volume, jumps, halts, spreads and correlation are untouched. 0 is the null market,\non which every log-price is a martingale; 0.35 the `hard` market.",
+            "default": 1.0
+          },
           "future_splice": {
             "oneOf": [
               {
@@ -9834,6 +9884,15 @@
           }
         },
         "additionalProperties": false
+      },
+      "MarketPreset": {
+        "type": "string",
+        "description": "A named market (ADR 017), usable wherever the `exercise` preset is: it sets\n[`MarketConfig::drift_scale`] before any market override.",
+        "enum": [
+          "standard",
+          "hard",
+          "null"
+        ]
       },
       "MarketRegime": {
         "type": "object",
@@ -13638,6 +13697,16 @@
             "format": "int32",
             "description": "Cases.",
             "minimum": 0
+          },
+          "offset_delta": {
+            "type": "number",
+            "format": "double",
+            "description": "End-of-run playbook offset `δ_s` (docs/07 §7.2): the strategy's observed target rate minus the mean, over\nits cases, of an isotonic map of the outcome on `p_raw` fitted to all the report's cases. `n` is `n_s`."
+          },
+          "offset_weight": {
+            "type": "number",
+            "format": "double",
+            "description": "Weight of that offset, `n_s / (n_s + 50)`."
           }
         }
       },

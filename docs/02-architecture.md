@@ -196,7 +196,16 @@ Measured with `criterion` on the development machine; a regression of more than 
 | Kernel step → WebSocket frame written | ≤ 10 ms at the 99th percentile |
 | REST snapshot endpoints | ≤ 20 ms |
 | Console: one update → paint | within one animation frame; ≤ 16 ms scripting per frame at 600× |
-| Memory, 200 symbols, 10 days of minute history | ≤ 400 MB |
+| Memory, 200 symbols, 22 days of minute history, one backtest worker | ≤ 400 MB |
+
+**Memory (WP-44).** The warm-up is streamed: `SyntheticMarket::warmup_streamed` hands each warm-up session's minute bars to a sink (`WarmupSink`) and drops them, and `Kernel::from_streamed_warmup` feeds them to the features and models as they come, so a worker never holds the 22 sessions of minute history at once. The output is bit-identical to the whole warm-up (the engine example's hash and `make determinism` unchanged). Measured with `/usr/bin/time -l` on the development machine (macOS; "peak memory footprint", with maximum resident set size in brackets), 200 symbols × 60 sessions, three runs each:
+
+| What | Before | After |
+|---|---|---|
+| Engine example `backtest_budget 200 60` | 405.2 MB (465.2 MB) | 277.6 / 223.9 / 305.9 MB (324.8 / 269.1 / 351.0 MB) |
+| `artha backtest`, 1 worker, seed 7 | 407.2 MB (472.9 MB) | 195.1 / 195.2 / 195.4 MB (277.1 / 277.3 / 279.4 MB) |
+
+The budget is per backtest worker: 2 workers 405.7 MB, 4 workers 818.1 MB, 5 workers 948.1 MB footprint. `artha backtest` prints the expected peak, `workers × expected_worker_memory_mb(symbols)` with `expected_worker_memory_mb(s) = 60 + s·4/5` MB (220 MB for 200 symbols). The API's chart history (`RegenData`) still uses the whole warm-up.
 
 ## 11. Failure behaviour
 

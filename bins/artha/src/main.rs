@@ -36,6 +36,10 @@ pub enum Cmd {
         /// Preset for every new run that names none: `exercise` (tests the machinery, not a strategy).
         #[arg(long, value_parser = ["exercise"])]
         preset: Option<String>,
+        /// Market preset for every new run that names none: `standard`, `hard` (drift scale 0.35) or
+        /// `null` (no directional term; nothing should find an edge).
+        #[arg(long, value_parser = ["standard", "hard", "null"])]
+        market_preset: Option<String>,
     },
     /// Run a headless multi-seed backtest and store its report.
     Backtest {
@@ -63,6 +67,10 @@ pub enum Cmd {
         /// Preset: `exercise` (tests the machinery, not a strategy).
         #[arg(long, value_parser = ["exercise"])]
         preset: Option<String>,
+        /// Market preset: `standard`, `hard` (drift scale 0.35) or `null` (no directional term;
+        /// nothing should find an edge).
+        #[arg(long, value_parser = ["standard", "hard", "null"])]
+        market_preset: Option<String>,
         /// Print the whole report as JSON.
         #[arg(long)]
         json: bool,
