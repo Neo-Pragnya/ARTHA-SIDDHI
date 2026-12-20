@@ -128,7 +128,7 @@ trades
   mean difference -3.150000, 90 % interval -4.900000 to -1.700000 (n = 20)
 ```
 
-**The null-market check.** `make null-market` is the formal version ([13 §5](../13-testing-and-gates.md#5-rules-that-prevent-self-deception) rule 9): 10 seeds × 60 sessions × 200 symbols on the null market, run twice, with mean R before costs checked against zero. It is slow and was not rerun for this page. [Debugging §5](debugging.md#5-the-exercise-preset-and-what-it-does-not-tell-you) shows what it prints.
+**The null-market check.** `make null-market` is the formal version ([13 §5](../13-testing-and-gates.md#5-rules-that-prevent-self-deception) rule 9): the exercise preset on 80 seeds × 60 sessions × 200 symbols of the null market, which must reach 300 trades and 1,000 entered cases and then keep the mean R before costs within 3 standard errors of 0 and the mean after costs within 3 standard errors of minus the cost; then the default configuration on 10 seeds. On 2026-12-20 it gave 383 trades with z +0.34 (before costs), +0.38 (after costs against minus the cost) and +0.71 (cases), all passing, in about 160 s. [Debugging §5](debugging.md#5-the-exercise-preset-and-what-it-does-not-tell-you) shows what it prints.
 
 ## 4. The exercise preset: testing the machinery, not a strategy
 

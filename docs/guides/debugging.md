@@ -152,21 +152,24 @@ It tells you that the machinery works: plans are sized, the gate decides, orders
 
 ### The null market and the hard market
 
-`"market_preset": "null"` (or `artha serve --market-preset null`, `artha backtest --market-preset null`) sets `market.drift_scale = 0`: the generator keeps its volatility, regimes, day types, volume and timing but loses every directional term ([05 §4.1](../05-mock-market.md)). No rule can have an edge there, so it is the place to look for platform defects: a positive result before costs on the null market points at look-ahead, optimistic fills or a counting error, not at a strategy. `make null-market` runs the two checks of [13 §5](../13-testing-and-gates.md) rule 9 (about 90 s after the build on a many-core machine):
+`"market_preset": "null"` (or `artha serve --market-preset null`, `artha backtest --market-preset null`) sets `market.drift_scale = 0`: the generator keeps its volatility, regimes, day types, volume and timing but loses every directional term ([05 §4.1](../05-mock-market.md)). No rule can have an edge there, so it is the place to look for platform defects: a positive result before costs on the null market points at look-ahead, optimistic fills or a counting error, not at a strategy. `make null-market` runs the two checks and the three-market measurement of [13 §5](../13-testing-and-gates.md) rule 9 (about 160 s after the build on a 32-core machine; seeds run in parallel):
 
 ```bash
 make null-market
-# prints, per check: trades, trades per session, mean R before costs (at quote mids) with its 90 % bootstrap
-# interval, mean R after costs, the cases' mean R at mids with its clustered SE and z, then PASS or the failure
+# check 1 (seeds 1-80): a measurement row, the power floor (trades, entered cases), then one line per condition
+#   C1 trades, R before costs (mids)     n    383  mean +0.0218  target +0.0000  SE 0.0650  z +0.34  detectable edge (3 SE) 0.1950  PASS
+#   with n, mean, target, SE clustered by seed, z, the smallest detectable edge (3 SE), the verdict; then the wall time
+# check 2 and the three-market table (seeds 1-10): trades, trades per session, mean R before and after costs with
+#   90 % bootstrap intervals, the cases' mean R with its SE (clustered by seed-session) and z
 ```
 
-How to read a failure: compare R at mids with R after costs trade by trade. A fill outside its bar, an entry at or before the plan's own bar, or a resolution that exits better than the broker would are the defects found so far (the shadow timeout exit, fixed in WP-44). Few trades make check 1 noisy: the exercise preset gives about 0.04 trades per seed-session on the null market, so 10 seeds × 60 sessions give some 20–25 trades.
+How to read a failure: compare R at mids with R after costs trade by trade. A fill outside its bar, an entry at or before the plan's own bar, or a resolution that exits better than the broker would are the defects found so far (the shadow timeout exit, fixed in WP-44). The exercise preset gives only about 0.05–0.08 trades per seed-session on the null market, which is why check 1 runs 80 seeds and refuses to give a verdict below 300 trades and 1,000 entered cases (*underpowered*): on 10 seeds (23–33 trades) the standard error of the mean is about 0.22 R, and a correct platform failed the old "mean after costs below 0" condition about one time in three. A failure now means a mean more than 3 seed-clustered standard errors from its target, which is a defect to find.
 
 `"hard"` (0.35) keeps a weak drift; results there show how much of a playbook's result depends on the strength of the generator's edges.
 
 **The two presets are independent.** `preset` (`exercise` or none) changes the policy; `market_preset` (`standard`, `hard`, `null`) changes the generator. They combine: `artha backtest --preset exercise --market-preset null` is check 1 of `make null-market`. In the console the Lab's *New paper run* and backtest forms have a market preset select; a run on the null market shows a `NULL` mark in the global bar and the null-market notice on its reports, and an exercise run shows `EXERCISE`. A null-market run's label starts `null market: ` (before `exercise: ` when both apply).
 
-**What `make null-market` printed on the final tree** (WP-45, seeds 1–10 × 60 × 200): see [wp-45](../plan/reports/wp-45.md#measurements) for the numbers. Check 1's C2 (mean R after costs below 0) has failed on every run since WP-44 with a small positive mean on 23–33 trades and an interval that contains 0; C1 and C3 pass; check 2 passes. No defect was found behind it (WP-44 and WP-47 each hunted for one); it is listed as an open item for the architect, not hidden by moving a bound.
+**What `make null-market` prints now** (the sized check of the 2026-12-20 amendment, run on c5c46cb plus the amended test; log in the workbench, `logs/null-market-amended/`): check 1 on seeds 1–80: 383 trades (all priced at mids), 1,546 entered cases, power floor met; C1 mean R before costs +0.0218, SE 0.0650, z +0.34; C2 mean R after costs −0.0705 against minus the mean cost −0.0923, SE 0.0572, z +0.38; C3 mean case R at mids +0.0269, SE 0.0382, z +0.71; all pass; smallest detectable edges 0.195, 0.172 and 0.115 R. Check 2 passes (2 trades in 600 seed-sessions). The three-market table on seeds 1–10 is unchanged (null row +0.214 after costs on 33 trades — the value on which the old C2 kept failing). Before the amendment C2 had failed on every run since WP-44 ([wp-45](../plan/reports/wp-45.md#measurements)); no defect was ever found behind it.
 
 ## 6. Debug logging and per-stage timing
 
@@ -225,7 +228,7 @@ The minute-close budget of [02 §10](../02-architecture.md#10-performance-budget
 | Console in a browser against fixtures | `cd web && npx playwright test` (set `AS_E2E_PORT` if 5173 is taken) |
 | Console against the real server | `make e2e` (builds the binary, serves on port 8797 with a data folder under the build directory) |
 | The case library | `make cases` (every case, its stored hash, the catalogue, then `make case-docs-check`; about 4 s wall for 160 cases on a many-core machine) and `cargo test -p artha-api --test library --test example_pages` (completeness, `shows` links and the example pages' structure) |
-| The null market | `make null-market` (slow: the two checks of [13 §5](../13-testing-and-gates.md) rule 9, release build, one thread per check) |
+| The null market | `make null-market` (slow, about 160 s: the two checks of [13 §5](../13-testing-and-gates.md) rule 9, release build, one check at a time, seeds of a check in parallel) |
 | The generator's statistics | `make market-stats` (the targets of [05 §11](../05-mock-market.md) and the null market's generator test, release) |
 | Everything | `make gate` |
 
@@ -295,7 +298,7 @@ Built from problems actually met while building and accepting Phase 1.
 
 The list as of the closing pass ([wp-45](../plan/reports/wp-45.md), which has them by severity). Each is also on the [status board](../plan/progress.md#known-defects-and-where-they-are-tracked).
 
-- **Null-market C2** (acceptance A13): with the exercise preset on the null market, the mean R after costs is slightly positive on 23–33 trades, with an interval that contains 0. C1, C3 and check 2 pass; no defect has been found behind it. Open for the architect: more seeds, or a different test.
+- **Null-market C2** (acceptance A13), closed 2026-12-20: the old condition (mean R after costs below 0 on 23–33 trades) failed by chance; the architect sized the check (80 seeds, power floor, three-standard-error conditions) and it passes: 383 trades, C2 z +0.38 ([13 §5](../13-testing-and-gates.md) rule 9).
 - **Calibration** of `P(target)`: the held-out Brier score is 0.2463 against the base rate's 0.2497 (skill +0.014, one run of seeds 1001–1020, WP-47): better than the base rate, by a small margin. The regime filter's log loss is 1.340, below uniform (1.386) but above the climatology reference (1.222); its Brier score (0.769) is above uniform (0.75). On the hard market the day-type log loss is worse than uniform (1.91–2.09 against 1.609, development seeds).
 - **Level correction** jumps by about +0.115 at 20 cases, when the pooled map takes over ([wp-47](../plan/reports/wp-47.md)).
 - **Young playbooks** stay at zero size under Kelly sizing while their offset is untrusted (§9).

@@ -60,7 +60,7 @@ market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10, and the 
 	@$(ENV) cargo test --release -p artha-market --test stats -- --ignored --nocapture
 	@$(ENV) cargo test --release -p artha-market --test null_market -- --ignored --nocapture
 
-null-market: ## The null-market check of docs/13 §5 (A13): 10 seeds x 60 x 200 on the null market, twice; slow (WP-44)
+null-market: ## The null-market checks of docs/13 §5 rule 9 (A13): check 1 on seeds 1-80 (power floor, C1-C3 at 3 seed-clustered SE), check 2 and the three-market table on seeds 1-10; seeds in parallel; slow, about 160 s (WP-44 amendment)
 	@$(ENV) cargo test --release -p artha-engine --test null_market -- --ignored --nocapture --test-threads 1
 
 cases: ## The case library (docs/11 §10, A14): every case passes its expectations and stored output hash, the catalogue is complete, the example pages are current (WP-46)

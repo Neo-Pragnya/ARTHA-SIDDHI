@@ -59,8 +59,9 @@ risk gate → order manager; evaluation runs on fills and at session close.
   re-measured with the playbook offsets, which with the offsets switched off reproduce the previous pins.
 - `tests/limits.rs` runs the kill and daily-loss scenarios under the `exercise` preset since WP-44: the playbook
   offsets widen young playbooks' intervals, so under Kelly sizing seed 7 first trades in session 5.
-- `tests/null_market.rs` (ignored; `make null-market`): the null-market checks of docs/13 §5 rule 9 on seeds
-  1–10 × 60 × 200, trades and cases valued at quote mids regenerated from the seed.
+- `tests/null_market.rs` (ignored; `make null-market`): the null-market checks of docs/13 §5 rule 9 — check 1 on
+  seeds 1–80 (power floor, C1–C3 within 3 seed-clustered SE), check 2 and the three-market table on seeds 1–10,
+  × 60 × 200; seeds run on a thread pool; trades and cases valued at quote mids regenerated from the seed.
 
 ## How to test
 
