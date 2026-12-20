@@ -215,6 +215,15 @@ impl SyntheticMarket { pub fn new(cfg: &MarketConfig, seed: u64, start_day: Trad
 | `data_faults { rate }` | At the provider boundary: drop, duplicate or reorder bars; emit an invalid bar | Fault-handling tests |
 | `stress_gap { day_offset }` | Market gap of −4 σ, regime forced to Stress, halts likely | Risk gate and kill-switch tests |
 
+**Readings fixed by the implementation** (WP-11; details in the module docs of `artha-market`):
+
+- A sixth stream, `Faults` keyed by (day, minute), drives `data_faults`. Stream seeds hash the fields as fixed-width little-endian `u64 seed ‖ u32 tag ‖ u64 a ‖ u64 b`; the day key is days since the Unix epoch.
+- Session events: `SessionOpen` at the first generated minute (07:00 ET with the pre-market, else 09:30); catalyst items published the previous evening are delivered with that session and sort before `SessionOpen`; no post-market bars. A halt starts at the close of the minute that breaches the band; its end event carries `end`; the five halted minutes have flat bars and no quotes; the next bar reopens at the latent price. A halt (with its reopening bar) must fit between regular minute 5 and the last five minutes.
+- Pre-market volume puts two thirds of its 3% in the last 30 minutes. The breakout day forces, with probability 0.7, either a gap up of U(0.8, 2.0) σ_i,d or a TrendUp day (even odds). Catalyst overrides are not tilted by the regime; "low credibility" means below 0.5.
+- `pump_classic` timeline (offsets from the first session): 0–5 Consolidation; 6–8 Rally with TrendUp, a promotion catalyst and volume × U(8, 25); 9 BlowOff with a forced +35% jump in minutes 20–59; 10–14 Selloff with TrendDown days whose expected moves sum to a fall of U(55%, 80%). `regime_tour` counts from offset 0. `day_type_gallery` applies to warm-up sessions too.
+- Future splice: on the splice day both seeds generate the full day from the same carried state; latent minutes from `minute` on come from the alternate path; later days use the alternate seed for every stream.
+- `warmup()` generates the history once and does not keep it; a second call returns empty vectors.
+
 ## 10. Truth
 
 ```rust

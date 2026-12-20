@@ -410,9 +410,233 @@ Test modules and macro bodies are skipped.
 
 ### `src/lib.rs` — `artha-exec` — broker trait, order state machine, the paper broker and its fill model.
 
-## artha-market (`crates/artha-market`, 0 items)
+## artha-market (`crates/artha-market`, 184 items)
 
-### `src/lib.rs` — `artha-market` — market provider trait, the synthetic market, scenarios, truth labels and calendar data.
+### `src/day.rs` — One generated day for the active symbols: market level, factors, then each symbol independently
+- struct `DayContext<'a>` — Where and how one day is generated.
+- struct `DayResult` — What one generated day produced.
+- struct `Generator` — The parts of the generator that do not change from day to day, plus reusable buffers.
+- fn `Generator::new(params: Vec<SymbolParams>, scripts: ScriptPlan, chain: Chain, base_seed: u64, cataly…` — A generator over these symbols and scripts.
+- fn `Generator::day(&mut self, ctx: &DayContext<'_>, market_state: &mut MarketState, states: &mut [Symbo…` — Generates one day, advancing `market_state` and `states[..n_active]`.
+
+### `src/factors.rs` — Market and sector factor minute returns of one day (docs/05 §2), from the `Factor` stream keyed
+- const `SECTORS: usize` — Number of sector factors.
+- const `SECTOR_VOL: f64` — Sector factor volatility relative to the market factor.
+- struct `FactorPaths` — Factor log returns per generated minute.
+- fn `FactorPaths::generate(seed: u64, day_key: u64, m: &MarketDay, shape: &DayShape) -> Self` — Generates the factor paths of the day with stream key `day_key`.
+
+### `src/faults.rs` — Data faults at the provider boundary (the `data_faults` script, docs/05 §9), from the `Faults`
+- fn `apply(seed: u64, day_key: u64, minute: usize, rate: f64, bars: &mut Vec<(SymbolId, Bar)>)` — Applies faults to one minute's bars in place.
+
+### `src/lib.rs` — `artha-market` — the market provider trait and the synthetic market of Phase 1 (docs/05).
+- mod `day`
+- mod `factors`
+- mod `faults`
+- mod `market`
+- mod `path`
+- mod `profile`
+- mod `provider`
+- mod `regime`
+- mod `render`
+- mod `rng`
+- mod `scripts`
+- mod `seasonal`
+- mod `skeleton`
+- mod `tables`
+- mod `universe`
+
+### `src/market.rs` — `SyntheticMarket`: the Phase 1 [`MarketProvider`] (docs/05).
+- fn `day_key(d: TradingDay) -> u64` — Stream key of a day: whole days from the Unix epoch to its noon (ET), as an unsigned number.
+- struct `SyntheticMarket` — The synthetic market: a seeded generator of sessions with truth labels.
+- fn `SyntheticMarket::new(cfg: &MarketConfig, seed: u64, start_day: TradingDay, sessions: u32, cal: &dyn…` — A market from `cfg` and `seed` whose first trading session is `start_day` (or the next trading
+- fn `SyntheticMarket::set_truth_enabled(&mut self, on: bool)` — Turns truth labels on or off (off: `TruthSession.symbols` is empty). Events do not change.
+- fn `SyntheticMarket::seed(&self) -> u64` — The base seed.
+- fn `SyntheticMarket::session_days(&self) -> Vec<TradingDay>` — The trading days of the sessions this market yields.
+- fn `catalyst_id(day_key: u64, sym: u32) -> u64` — Catalyst item id: unique per symbol-day (`day key × 100 000 + symbol + 1`).
+
+### `src/path.rs` — The latent minute path of one symbol-day (docs/05 §1, §4, §5, §7), from the `Path` stream keyed
+- const `GARCH_OMEGA: f64` — GARCH(1,1) constant.
+- const `GARCH_ALPHA: f64` — GARCH(1,1) shock coefficient.
+- const `GARCH_BETA: f64` — GARCH(1,1) persistence.
+- const `JUMP_SCALE: f64` — Jump size scale in units of `σ_i,d`.
+- const `MAX_JUMPS: usize` — Most random jumps applied per session.
+- struct `MinuteLatent` — One simulated minute before rendering.
+- struct `PathInputs<'a>` — Inputs of one symbol-day simulation.
+- fn `simulate(seed: u64, sym: u32, day_key: u64, inp: &PathInputs<'_>, out: &mut Vec<MinuteLatent>)` — Simulates the latent minutes of a symbol-day into `out` (cleared and refilled; its capacity is
+
+### `src/profile.rs` — Intraday drift profiles (docs/05 §4): piecewise-linear `m(τ)` between knots drawn per day, in units
+- const `MAX_KNOTS: usize` — Most knots any profile has.
+- struct `Profile` — A drift profile: knots `(τ, m)` with `τ` strictly increasing from 0 to 1.
+- const `Profile::FLAT: Profile` — The flat profile `m ≡ 0` (Range days).
+- fn `Profile::from_knots(k: &[(f64, f64)]) -> Self` — A profile from knots (at most [`MAX_KNOTS`]; extra knots are ignored).
+- fn `Profile::knots(&self) -> &[(f64, f64)]` — The knots.
+- fn `Profile::to_vec(&self) -> Vec<(f64, f64)>` — The knots as an owned vector (truth labels).
+- fn `Profile::mirrored(mut self) -> Self` — The profile with `m` negated (TrendDown from TrendUp, PlungeRecover from SpikeFade).
+- fn `Profile::value(&self, tau: f64) -> f64` — `m(τ)` by linear interpolation; constant beyond the last knot.
+- fn `Profile::end(&self) -> f64` — `m(1)`, the expected open-to-close move in units of σ.
+- fn `draw(day_type: PatternKind, d: &mut Draw, upper_third: bool) -> Profile` — Draws the profile of a day type. `upper_third` draws amplitudes from the upper third of their
+- struct `Cursor` — Walks a profile forward in `τ`, returning the increment `m(τ) − m(τ_prev)` per call.
+- fn `Cursor::new(p: &Profile) -> Self` — A cursor at `τ = 0`.
+- fn `Cursor::step(&mut self, p: &Profile, tau: f64) -> f64` — Advances to `tau` (non-decreasing between calls) and returns `m(tau) − m(previous tau)`.
+
+### `src/provider.rs` — The market provider trait and the data it hands to the engine (docs/05 §9).
+- trait `MarketProvider` — A source of market sessions: the synthetic market in Phase 1, recorded or live data later.
+- struct `WarmupData` — History delivered before the first trading session.
+- struct `SessionData` — One trading session.
+
+### `src/regime.rs` — The market level of one day (docs/05 §2): regime transition, daily log-volatility, the factor's
+- const `H_PHI: f64` — Persistence of the market log-volatility state.
+- const `H_SIGMA: f64` — Innovation scale of the market log-volatility state.
+- const `H_VAR: f64` — Stationary variance of the market log-volatility state.
+- const `GAP_SCALE: f64` — Market gap scale in units of `σ_M,d`.
+- struct `MarketState` — State of the market level carried from one day to the next.
+- struct `MarketOverride` — Script overrides at the market level for one day.
+- struct `MarketDay` — Everything the market level fixes for one day.
+- struct `Chain` — Static inputs of the regime chain.
+- fn `Chain::new(speed: f64, initial: Option<RegimeState>) -> Self` — The chain for a `regime_speed` and optional initial regime.
+- fn `Chain::step(&self, prev: Option<RegimeState>, u: f64) -> RegimeState` — Next regime from `prev` with the uniform draw `u`.
+- fn `draw_day(seed: u64, day_key: u64, chain: &Chain, prev: MarketState, ov: MarketOverride) -> MarketDay` — Draws the market level of the day with stream key `day_key`.
+
+### `src/render.rs` — Turns a latent path into bars, quotes and halts (docs/05 §7), and measures the day for truth
+- const `HALT_MINUTES: usize` — Halt length, minutes.
+- const `SHARES_PER_TRADE: f64` — Average shares per trade.
+- struct `TickGrid` — Price rounding to a tick, exact in decimal (`round(x·k)/k` with `k = 1/tick`).
+- fn `TickGrid::new(tick: f64) -> Self` — The grid of a tick size.
+- fn `TickGrid::round(&self, x: f64) -> f64` — Nearest tick, at least one tick.
+- fn `TickGrid::floor(&self, x: f64) -> f64` — Tick at or below `x`, at least one tick.
+- fn `TickGrid::ceil(&self, x: f64) -> f64` — Tick at or above `x`, at least one tick.
+- fn `TickGrid::tick(&self) -> f64` — The tick size.
+- struct `RenderInputs<'a>` — Inputs of a render.
+- struct `RenderStats` — What a render measured.
+- fn `render(inp: &RenderInputs<'_>, lat: &[MinuteLatent], bars: &mut [Bar], quotes: &mut [Option<Quote>]…` — Renders `lat` into `bars` and `quotes` (one slot per minute) and appends halt events to `halts`.
+
+### `src/rng.rs` — Addressed random streams (docs/05 §9) and the few distributions the generator draws from.
+- enum `Stream` — The generator's random streams and what each is keyed by (docs/05 §9).
+- fn `Stream::tag(self) -> u32` — Stable tag hashed into the stream address.
+- fn `stream_seed(seed: u64, stream: Stream, a: u64, b: u64) -> [u8` — The 32-byte ChaCha seed of the stream addressed by `(seed, stream, a, b)`.
+- struct `Draw` — A random source seeded from its address; see the module documentation.
+- fn `Draw::new(seed: u64, stream: Stream, a: u64, b: u64) -> Self` — The stream addressed by `(seed, stream, a, b)`.
+- fn `Draw::unit(&mut self) -> f64` — Uniform on `[0, 1)`.
+- fn `Draw::uniform(&mut self, lo: f64, hi: f64) -> f64` — Uniform on `[lo, hi)`.
+- fn `Draw::log_uniform(&mut self, lo: f64, hi: f64) -> f64` — Log-uniform on `[lo, hi)` (both positive).
+- fn `Draw::int_inclusive(&mut self, lo: u32, hi: u32) -> u32` — Uniform integer on `[lo, hi]` inclusive.
+- fn `Draw::bernoulli(&mut self, p: f64) -> bool` — True with probability `p`.
+- fn `Draw::normal(&mut self) -> f64` — Standard normal draw.
+- fn `Draw::t5_unit(&mut self) -> f64` — Unit-variance Student-t(5) draw: `t₅ · √(3/5)`.
+- fn `Draw::t6_unit(&mut self) -> f64` — Unit-variance Student-t(6) draw: `t₆ · √(4/6)`.
+- fn `Draw::geometric_mean(&mut self, mean: f64) -> u32` — Geometric number of trials until the first success (≥ 1) with the given mean.
+- fn `Draw::poisson(&mut self, lambda: f64) -> u32` — Poisson count with mean `lambda` (Knuth's method; `lambda` is small here).
+- fn `Draw::pick(&mut self, weights: &[f64]) -> usize` — Index drawn with probability proportional to `weights` (non-negative, not all zero).
+
+### `src/scripts.rs` — Scripted overlays (docs/05 §9): fixed choices laid over the stochastic model.
+- enum `EpisodeForce` — How a script fixes the episode of a symbol-day.
+- struct `SymbolOverride` — Script overrides for one symbol-day.
+- struct `ScriptPlan` — The scripts of a configuration, checked against the universe.
+- fn `ScriptPlan::new(scripts: &[Script], universe: &Universe) -> Result<Self, CoreError>` — Checks and collects `scripts`.
+- fn `ScriptPlan::fault_rate(&self) -> Option<f64>` — Fault rate of the `data_faults` script, if present.
+- fn `ScriptPlan::market(&self, offset: i64) -> MarketOverride` — Market-level overrides at session offset `offset`.
+- fn `ScriptPlan::symbol(&self, seed: u64, sym: u32, offset: i64) -> SymbolOverride` — Overrides for symbol `sym` at session offset `offset`.
+
+### `src/seasonal.rs` — Intraday shapes of one session (docs/05 §5, §7): variance shares, volume shares and the quote
+- const `PREMARKET_MINUTES: usize` — Minutes of pre-market (07:00–09:30 ET).
+- const `PREMARKET_VARIANCE: f64` — Pre-market share of the day's variance budget.
+- const `PREMARKET_VOLUME: f64` — Pre-market share of the day's volume.
+- const `PREMARKET_LATE_SHARE: f64` — Share of pre-market volume that falls in its last 30 minutes.
+- fn `var_weight(tau: f64) -> f64` — Seasonal variance weight `w(τ)`.
+- fn `volume_weight(tau: f64) -> f64` — Seasonal volume weight `w_v(τ)`.
+- struct `DayShape` — Per-minute shapes of one session; index 0 is the first generated minute (the first pre-market
+- fn `DayShape::new(n_reg: usize, premarket: bool) -> Self` — The shapes of a session with `n_reg` regular minutes, with or without the pre-market.
+- fn `DayShape::len(&self) -> usize` — Total number of generated minutes.
+- fn `DayShape::is_empty(&self) -> bool` — True when no minute is generated (never for a real session).
+
+### `src/skeleton.rs` — The skeleton of one symbol-day (docs/05 §3–5, §8), from the `Skeleton` stream keyed by
+- const `H_PHI: f64` — Persistence of a symbol's log-volatility state.
+- const `H_SIGMA: f64` — Innovation scale of a symbol's log-volatility state.
+- const `H_VAR: f64` — Stationary variance of a symbol's log-volatility state.
+- const `GAP_SCALE: f64` — Idiosyncratic gap scale in units of `σ_i,d`.
+- const `VOLUME_SHOCK_SD: f64` — Standard deviation of the day-level volume shock `d_i,d`.
+- struct `EpisodeState` — The running episode of a symbol.
+- struct `SymbolState` — State of a symbol carried from one day to the next.
+- fn `SymbolState::initial(p: &SymbolParams) -> Self` — The state before a symbol's first day: an ended Neutral episode, so day one draws the next.
+- struct `CatalystDraw` — A catalyst drawn for a symbol-day (the item is built by the provider).
+- struct `Skeleton` — Everything fixed for a symbol-day before its minutes are simulated.
+- fn `benchmark(seed: u64, sym: u32, day_key: u64, m: &MarketDay) -> Skeleton` — Skeleton of the benchmark: Neutral, the factor's day type, no idiosyncratic part.
+- fn `draw(seed: u64, sym: u32, day_key: u64, p: &SymbolParams, st: &SymbolState, m: &MarketDay, ov: &Sym…` — Draws the skeleton of a non-benchmark symbol-day.
+
+### `src/tables/archetype.rs` — Universe archetype table (docs/05 §6).
+- struct `ArchetypeRow` — One row of the archetype table.
+- const `BENCHMARK: ArchetypeRow` — The benchmark row.
+- const `ROWS: [ArchetypeRow` — The non-benchmark rows, largest first.
+- fn `row(a: Archetype) -> &'static ArchetypeRow` — The row of an archetype.
+- fn `counts(n_symbols: u32) -> [u32` — Counts per row of [`ROWS`] for a universe of `n_symbols` including the benchmark
+
+### `src/tables/catalyst.rs` — Catalyst table (docs/05 §8).
+- const `KINDS: [(CatalystKind, f64)` — Kinds and their arrival weights.
+- fn `credibility(kind: CatalystKind) -> (f64, f64)` — Credibility range of a kind.
+- fn `sentiment(kind: CatalystKind) -> (f64, f64)` — Sentiment range of a kind.
+- const `EVENING_P: f64` — Probability that the item is published the previous evening.
+- const `EVENING_WINDOW: (u32, u32)` — Evening publication window, minutes after midnight ET (16:05–20:00).
+- const `MORNING_WINDOW: (u32, u32)` — Morning publication window, minutes after midnight ET (07:00–09:00).
+- const `GAP_SIGMAS: (f64, f64)` — Catalyst gap in units of the baseline daily σ: `U(2, 6)`.
+- const `VOL_MULT: f64` — Volatility multiplier on a catalyst day.
+- const `VOLUME_MULT: f64` — Volume multiplier on a catalyst day.
+- fn `headlines(kind: CatalystKind, positive: bool) -> [&'static str` — Headline templates: `{name}` is the symbol's display name. Two per kind and sentiment sign.
+
+### `src/tables/day_type.rs` — Day-type table and drift-profile parameters (docs/05 §4).
+- const `COLUMNS: [PatternKind` — Day types in table column order.
+- fn `episode_weights(episode: PatternKind) -> [f64` — Column weights by episode, in `COLUMNS` order.
+- const `CATALYST_POSITIVE: [f64` — Catalyst override, credible and positive.
+- const `CATALYST_NEGATIVE: [f64` — Catalyst override, credible and negative (the mirror of the positive row).
+- const `CATALYST_PROMOTION: [f64` — Catalyst override, low credibility (promotion).
+- const `LOW_CREDIBILITY: f64` — Credibility below which a catalyst counts as low-credibility.
+- fn `tilt(mut w: [f64` — Applies the regime tilts to a weight row.
+- fn `noise_scale(day_type: PatternKind) -> f64` — Noise scale `ν` of a day type.
+- const `TREND_AMPLITUDE: (f64, f64)` — TrendUp amplitude `A ~ U(1.0, 2.2)`.
+- const `PULLBACK_P: f64` — Probability of one pullback on a trend day.
+- const `PULLBACK_RETRACE: (f64, f64)` — Pullback retracement fraction of the progress so far.
+- const `PULLBACK_START: (f64, f64)` — Pullback start fraction of the session.
+- const `PULLBACK_LEN: (f64, f64)` — Pullback length as a fraction of the session.
+- const `SPIKE_AMPLITUDE: (f64, f64)` — SpikeFade amplitude `A ~ U(1.2, 2.5)`.
+- const `SPIKE_PEAK: (f64, f64)` — SpikeFade peak time `τ_p`.
+- const `SPIKE_FADE_END: (f64, f64)` — SpikeFade end-of-fade time `τ_f`.
+- const `SPIKE_RETAIN: (f64, f64)` — SpikeFade retained fraction `ρ`.
+- const `RANGE_HALF_LIFE_MIN: f64` — Range-day pull half-life, minutes.
+
+### `src/tables/episode.rs` — Multi-day episode table (docs/05 §3).
+- enum `Duration` — How an episode's length is drawn.
+- struct `EpisodeRow` — One row of the episode table.
+- const `ROWS: [EpisodeRow` — The six rows.
+- const `BLOWOFF_GAP: (f64, f64)` — BlowOff gap up, in units of the day's idiosyncratic σ: `U(0.8, 2.0)`.
+- const `BREAKOUT_VOLUME: f64` — Volume multiplier on the breakout day (first Rally day after a Consolidation).
+- const `BREAKOUT_FORCE_P: f64` — Probability that the breakout day forces a gap up or a TrendUp day.
+- fn `row(kind: PatternKind) -> &'static EpisodeRow` — The row of an episode; day types (not episodes) fall back to Neutral.
+- fn `vol_multiplier(kind: PatternKind, day: u16, len: u16) -> f64` — Volatility multiplier on day `day` (from 0) of an episode of `len` sessions.
+
+### `src/tables/mod.rs` — The model tables of docs/05, one small module each, with the table in the module's doc comment.
+- mod `archetype`
+- mod `catalyst`
+- mod `day_type`
+- mod `episode`
+- mod `regime`
+- const `TABLES_VERSION: u32` — Version of the tables in this module.
+
+### `src/tables/regime.rs` — Market regime tables (docs/05 §2).
+- const `TRANSITION: [[f64` — Daily transition matrix at `regime_speed = 1`.
+- struct `RegimeParams` — Per-regime parameters of the market factor and the day-type tilts.
+- const `PARAMS: [RegimeParams` — Parameters of each regime in `RegimeState::ALL` order.
+- fn `index(r: RegimeState) -> usize` — Index of a regime in `RegimeState::ALL` order.
+- fn `params(r: RegimeState) -> RegimeParams` — Parameters of `r`.
+- fn `transition(speed: f64) -> [[f64` — The transition matrix with every off-diagonal entry scaled by `speed` and the diagonal absorbing
+- fn `max_speed() -> f64` — Largest `regime_speed` that keeps every diagonal entry non-negative.
+- fn `stationary(m: &[[f64` — Stationary distribution of a transition matrix (power iteration, fixed number of steps).
+
+### `src/universe.rs` — The synthetic universe (docs/05 §6): symbol attributes from the `Universe` stream.
+- const `MAX_UNIVERSE: u32` — Largest universe the ticker scheme supports.
+- struct `SymbolParams` — Generator parameters of one symbol (not part of the contract).
+- fn `sector_label(s: Sector) -> &'static str` — Short sector label used in names and headlines.
+- fn `ticker(i: u32) -> String` — Ticker of symbol `i`: `Z` + three letters; index 0 gives `ZMKT`.
+- fn `tick_for(price: f64) -> f64` — Tick size for a price: 0.01 at or above $1.00, 0.0001 below.
+- fn `build(seed: u64, n: u32) -> (Universe, Vec<SymbolParams>)` — Builds the universe and the per-symbol generator parameters for `n` symbols (benchmark included).
 
 ## artha-portfolio (`crates/artha-portfolio`, 0 items)
 
