@@ -1,0 +1,45 @@
+id = "playbook.range_revert_invalidated"
+title = "range_revert_long enters and is closed when the ADX rises above 25 (invalidated)"
+shows = "docs/08-strategies-and-plans.md#44-range_revert_long--range-reversion-midday--disabled-by-default"
+level = "run"
+covers = ["playbook:range_revert_long:invalidated"]
+
+[run]
+seed = 38
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "range_revert_long"
+symbol = 16
+day_offset = 1
+id = 1
+minute = 155
+entry = { px = 66.68, type = "limit" }
+stop_px = 66.35
+target_px = 67.13
+r_per_share = 0.33
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "range_revert_long"
+symbol = 16
+day_offset = 1
+exit = "invalidated"
+entry_minute = 156
+minute = 192
+entry_px = 66.68
+exit_px = 66.52
+qty = 135
+r = -0.490955331
+note = "the trade exits by invalidated"
+
+[explain]
+setup = "A natural session: seed 38, a 20-symbol universe, 2 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows symbol 16 on session 2."
+text = "range_revert_long ships disabled; its cases enable it. After entry the 5-minute ADX rises above invalidation_adx = 25: the range has turned into a trend."

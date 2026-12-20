@@ -1,0 +1,32 @@
+id = "playbook.power_hour_expired"
+title = "power_hour_long proposes a plan that expires unentered"
+shows = "docs/08-strategies-and-plans.md#46-power_hour_long--late-continuation-powerhour"
+level = "run"
+covers = ["playbook:power_hour_long:expired"]
+
+[run]
+seed = 19
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "power_hour_long"
+symbol = 3
+day_offset = 0
+status = "expired"
+id = 3
+minute = 330
+entry = { px = 127.68, type = "limit" }
+stop_px = 127.49
+target_px = 127.96
+r_per_share = 0.19
+statuses = ["proposed", "sized", "approved", "working", "expired"]
+reason = "plan expiry"
+note = "the power_hour_long plan ends expired"
+
+[explain]
+setup = "A natural session: seed 19, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 3."
+text = "The limit entry is not reached within expiry_min = 5 minutes."

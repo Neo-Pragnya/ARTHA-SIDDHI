@@ -1,0 +1,40 @@
+id = "risk.environment_refused"
+title = "A live environment is refused before any order reaches the gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "unit"
+covers = ["risk:environment_refused"]
+why_unit = "Phase 1 has no live environment: a configuration with env = live is refused when the kernel is built (docs/02 §7), so no run can bring an order to the gate's EnvironmentRefused check. The unit function builds both kernels and calls the gate with a paper and a live order."
+unit = "environment_refused"
+
+[[expect]]
+kind = "unit"
+step = "kernel"
+env = "paper"
+constructed = true
+note = "a paper configuration builds a kernel"
+
+[[expect]]
+kind = "unit"
+step = "kernel"
+env = "live"
+constructed = false
+note = "a live configuration is refused when the kernel is built"
+
+[[expect]]
+kind = "unit"
+step = "gate paper"
+approved = true
+"check.environment_refused.passed" = true
+note = "the gate passes EnvironmentRefused for a paper order"
+
+[[expect]]
+kind = "unit"
+step = "gate live"
+approved = false
+failed = ["environment_refused"]
+"check.environment_refused.value" = 1.0
+note = "the gate fails EnvironmentRefused (value 1, limit 0) for a live order, as a second line of defence"
+
+[explain]
+setup = "A $100,000 flat account at 10:00 on 2025-01-02; a manual market buy of 100 shares of symbol 3 at $50.01 with a stop at $49.00."
+text = "EnvironmentRefused is the first check of the gate and fails for any order whose environment is live. The kernel refuses a live configuration before it starts, so the check is a second line of defence that no run can reach."

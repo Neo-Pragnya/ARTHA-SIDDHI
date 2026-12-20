@@ -1,0 +1,47 @@
+id = "risk.stale_data"
+title = "An entry on a symbol whose last bar is older than max_data_age_s is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:stale_data"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+  { type = "stale", symbol = 3, day_offset = 0, from_minute = 20, minutes = 15 },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+market = { scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["stale_data"]
+"check.stale_data.value" = 600.0
+"check.stale_data.limit" = 120.0
+minute = 30
+note = "StaleData takes the older of the quote's and the features' age and passes while it is at most max_data_age_s (120 s)."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.stale_data.value" = 0.0
+"check.stale_data.limit" = 120.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00; its bars from 09:50 to 10:05 are withheld (a stale script). A manual buy is sent at 10:00."
+text = "StaleData takes the older of the quote's and the features' age and passes while it is at most max_data_age_s (120 s). At 10:00 the last bar of symbol 3 closed at 09:50, so the quote is 600 s old."

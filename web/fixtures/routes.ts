@@ -77,6 +77,7 @@ function ok<T>(s: FixtureSession, data: T, status = 200, changed = false): Fixtu
       as_of: toTs(s.market.now),
       synthetic: true,
       next_cursor: null,
+      total: null,
     },
   };
   return { status, body: env, changed };
@@ -475,6 +476,7 @@ on('GET', '/runs/{run}/truth/symbols/{ticker}', (s, m, r) => {
     hod_min: 180,
     lod_min: 12,
     halts: 0,
+    scripted: false,
   };
   return ok(s, t);
 });

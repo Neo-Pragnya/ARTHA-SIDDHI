@@ -1,0 +1,46 @@
+id = "limits.drawdown_halt"
+title = "A drawdown past max_drawdown engages the kill switch, which flattens every position"
+shows = "docs/09-portfolio-and-risk.md#kill-switch-and-loss-limits"
+level = "run"
+covers = ["topic:limits:drawdown_halt"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_drawdown" = 0.002 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 50.0], [90, 47.0], [390, 47.0]] },
+  { type = "path", symbol = 4, day_offset = 0, waypoints = [[0, 40.0], [390, 40.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 45.0 } },
+  { day_offset = 0, minute = 35, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 38.0 } },
+]
+
+[[expect]]
+kind = "kill"
+minute = 81
+reason = "drawdown 0.21% reached the 0.20% limit"
+note = "the kill switch engages when the drawdown passes 0.2 %"
+
+[[expect]]
+kind = "trade"
+symbol = 3
+exit = "kill"
+minute = 82
+exit_px = 47.85
+note = "symbol 3, still falling, is exited at market with reason kill"
+
+[[expect]]
+kind = "trade"
+symbol = 4
+exit = "kill"
+minute = 82
+exit_px = 40.0
+note = "symbol 4, flat, is exited too: flatten_on_kill sells every position"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 for an hour, then falls to $47.00 by 11:00; symbol 4 is flat at $40.00. 100 shares of each are bought at 10:00 and 10:05 with stops far away ($45.00 and $38.00). max_drawdown is 0.2 %."
+text = "When (peak - equity) / peak exceeds max_drawdown the kill switch engages: working entries are cancelled and, with flatten_on_kill, every position is exited at market."

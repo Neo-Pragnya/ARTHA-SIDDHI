@@ -21,6 +21,28 @@ fn abstain(code: AbstainCode, key: &str, value: f64, note: String) -> Verdict {
     )
 }
 
+/// Row 1 of docs/08 §3 for an ineligible candidate: `NotWarm`, `StaleData` or `Halted` (first in that
+/// order) when one of them is among its rejections, with the evidence `candidate.eligible`; `None`
+/// when it was rejected for another reason (the screener has already recorded why).
+pub fn data_rejection(cand: &ScreenerCandidate) -> Option<(AbstainCode, Vec<Evidence>)> {
+    if cand.eligible {
+        return None;
+    }
+    let data = [
+        (RejectCode::NotWarm, AbstainCode::NotWarm),
+        (RejectCode::StaleData, AbstainCode::StaleData),
+        (RejectCode::Halted, AbstainCode::Halted),
+    ];
+    data.iter()
+        .find(|(r, _)| cand.rejections.contains(r))
+        .map(|(r, a)| {
+            (
+                *a,
+                vec![Evidence::info("candidate.eligible", Some(0.0)).with_note(format!("rejected: {r:?}"))],
+            )
+        })
+}
+
 /// Rows 1–4 of docs/08 §3, which need no plan: data and inference, regime, position or live plan,
 /// cool-down. The kernel may run these before asking for an outcome estimate.
 ///
@@ -30,15 +52,7 @@ fn abstain(code: AbstainCode, key: &str, value: f64, note: String) -> Verdict {
 pub fn pre_checks(cfg: &StrategiesConfig, ctx: &StrategyContext<'_>) -> Verdict {
     let cand = ctx.candidate;
     if !cand.eligible {
-        let data = [
-            (RejectCode::NotWarm, AbstainCode::NotWarm),
-            (RejectCode::StaleData, AbstainCode::StaleData),
-            (RejectCode::Halted, AbstainCode::Halted),
-        ];
-        return match data.iter().find(|(r, _)| cand.rejections.contains(r)) {
-            Some((r, a)) => abstain(*a, "candidate.eligible", 0.0, format!("rejected: {r:?}")),
-            None => Verdict::Skip,
-        };
+        return data_rejection(cand).map_or(Verdict::Skip, |(c, e)| Verdict::Abstain(c, e));
     }
     if let Some(code) = ctx.inference.abstain {
         return abstain(

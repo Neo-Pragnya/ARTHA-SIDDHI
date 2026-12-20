@@ -1,0 +1,50 @@
+id = "fill.impact"
+title = "Impact grows with the square root of the size"
+shows = "docs/10-paper-execution.md#4-costs"
+level = "run"
+covers = ["topic:fill:impact"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_position_frac" = 1.0, "policy.max_symbol_frac" = 1.0 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 500.0], [30, 500.0], [90, 530.0], [390, 530.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 10, kind = { type = "market" }, stop_px = 490.0 } },
+]
+
+[control]
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 40, kind = { type = "market" }, stop_px = 490.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+minute = 31
+px = 500.23
+qty = 10
+ref_px = 500.0
+slippage_bps = 4.6
+note = "10 shares: half spread plus a small impact"
+
+[[expect]]
+kind = "fill"
+run = "control"
+symbol = 3
+role = "entry"
+minute = 31
+px = 500.24
+qty = 40
+ref_px = 500.0
+slippage_bps = 4.8
+note = "40 shares: the impact term is twice as large (sqrt(4)), one tick more"
+
+[explain]
+setup = "Symbol 3 is held at $500.00 until 10:00, then rises 50 cents a minute (a high price, so that impact is many ticks). A market buy of 10 shares is sent at 10:00; the control run buys 40 shares at the same moment. The position limits are relaxed in both runs."
+text = "imp = 0.7 x sigma_day x sqrt(qty / adv20) x px: four times the size gives twice the impact per share, so the control fill is worse."

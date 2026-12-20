@@ -1,0 +1,40 @@
+id = "order.cancel"
+title = "A working order is cancelled by command"
+shows = "docs/10-paper-execution.md#2-order-life-cycle"
+level = "run"
+covers = ["topic:order:cancel"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "limit", px = 49.5 }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 60, command = { type = "cancel_order", order = 1 } },
+]
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+id = 1
+statuses = ["new", "cancelled"]
+filled_qty = 0
+reason = "cancelled by command"
+note = "the resting limit is cancelled by the command at 10:30"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "stop_loss"
+statuses = ["held", "cancelled"]
+reason = "parent cancelled"
+note = "its held stop is cancelled with it"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A limit buy of 100 shares at $49.50 (stop $49.00) rests from 10:00; a cancel_order command for order 1 is sent at 10:30."
+text = "Cancel applies to New and PartiallyFilled orders; the held child is cancelled with its parent."

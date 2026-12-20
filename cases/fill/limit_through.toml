@@ -1,0 +1,42 @@
+id = "fill.limit_through"
+title = "A buy limit fills at its limit once the price trades a tick through it"
+shows = "docs/10-paper-execution.md#32-limit-entry-or-take-profit"
+level = "run"
+covers = ["order_kind:limit", "topic:fill:limit_through"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [60, 47.0], [390, 47.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "limit", px = 49.55 }, stop_px = 47.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+minute = 35
+px = 49.55
+qty = 100
+ref_px = 50.0
+slippage_bps = -90.0
+note = "fills at exactly its limit on the first bar that trades a tick through it"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+order_kind = "limit"
+px = 49.55
+statuses = ["new", "filled"]
+filled_qty = 100
+note = "the limit entry rests, then fills"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 until 10:00, then falls 10 cents a minute to $47.00 at 10:30. A limit buy of 100 shares at $49.55 (stop $47.00) rests from 10:00."
+text = "The limit is not marketable at the open (o + half > L); it fills at L on the first bar whose low is at or below L - tick."

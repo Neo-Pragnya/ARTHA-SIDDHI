@@ -1,0 +1,57 @@
+id = "fill.halt"
+title = "Nothing fills while the symbol is halted"
+shows = "docs/10-paper-execution.md#37-halts-and-session-end"
+level = "run"
+covers = ["topic:fill:halt"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_data_age_s" = 3600 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [45, 49.0], [60, 49.0], [75, 50.0], [390, 50.0]] },
+  { type = "halt", symbol = 3, day_offset = 0, minute = 31, minutes = 49 },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "limit", px = 49.5 }, stop_px = 49.0 } },
+]
+
+[control]
+market = { scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [45, 49.0], [60, 49.0], [75, 50.0], [390, 50.0]] },
+] }
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+count = 0
+note = "no fill: the dip below the limit happens while the symbol is halted"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+order_kind = "limit"
+statuses = ["new", "cancelled"]
+filled_qty = 0
+reason = "flat by"
+note = "the limit entry is cancelled at flat_by, unfilled"
+
+[[expect]]
+kind = "fill"
+run = "control"
+symbol = 3
+role = "entry"
+minute = 38
+px = 49.5
+qty = 100
+ref_px = 50.0
+slippage_bps = -100.0
+note = "without the halt the same limit fills at $49.50"
+
+[explain]
+setup = "Symbol 3 dips from $50.00 at 10:00 to $49.00 at 10:15 and recovers to $50.00 by 10:45. A limit buy at $49.50 rests from 10:00. In the main run the symbol is halted from 10:01 to 10:50, across the whole dip; the control run has no halt."
+text = "During a halt nothing fills and nothing triggers: the dip happens inside the halt, so the main run's limit never fills, while the control run fills at $49.50."

@@ -21,6 +21,10 @@ pub struct Meta {
     pub synthetic: bool,
     /// Cursor of the next page, for paginated lists.
     pub next_cursor: Option<String>,
+    /// Items in the whole list (all pages, with the filters applied), on every list endpoint;
+    /// `null` elsewhere.
+    #[serde(default)]
+    pub total: Option<u64>,
 }
 
 impl Meta {
@@ -33,6 +37,7 @@ impl Meta {
             as_of: wall_now(),
             synthetic: true,
             next_cursor: None,
+            total: None,
         }
     }
 
@@ -45,6 +50,7 @@ impl Meta {
             as_of: wall_now(),
             synthetic: true,
             next_cursor: None,
+            total: None,
         }
     }
 
@@ -52,6 +58,13 @@ impl Meta {
     #[must_use]
     pub fn cursor(mut self, next: Option<String>) -> Self {
         self.next_cursor = next;
+        self
+    }
+
+    /// Sets the list's total.
+    #[must_use]
+    pub fn total(mut self, total: u64) -> Self {
+        self.total = Some(total);
         self
     }
 }
@@ -81,12 +94,16 @@ pub struct CommandAck {
     pub applies_after: Option<Ts>,
 }
 
-/// `?limit=&cursor=` of paginated lists (limit defaults to 50, at most 500).
+/// `?limit=&offset=&cursor=` of paginated lists (limit defaults to 50, at most 500). `offset`
+/// skips that many items (counted after the cursor when both are given); `meta.total` is the
+/// size of the whole filtered list.
 #[derive(Debug, Clone, Default, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct PageQuery {
     /// Page size (default 50, maximum 500).
     pub limit: Option<u32>,
+    /// Items to skip (default 0).
+    pub offset: Option<u32>,
     /// Cursor returned with the previous page.
     pub cursor: Option<String>,
 }
@@ -97,6 +114,7 @@ impl PageQuery {
         artha_store::Page {
             limit: self.limit,
             cursor: self.cursor.clone(),
+            offset: self.offset,
         }
     }
 }

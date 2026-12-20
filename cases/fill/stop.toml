@@ -1,0 +1,42 @@
+id = "fill.stop"
+title = "A protective stop triggered inside a bar fills below the stop by half the spread, impact and the stop slippage"
+shows = "docs/10-paper-execution.md#33-stop-stop-loss-sell-at-s"
+level = "run"
+covers = ["order_kind:stop", "topic:fill:stop", "exit:stop", "order_role:stop_loss"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 50.0], [70, 48.0], [390, 48.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.05 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "stop_loss"
+minute = 65
+px = 49.01
+qty = 100
+ref_px = 49.05
+slippage_bps = 8.154943935
+note = "the stop fills at max(l, S - half - imp - stop_slip) on the bar whose low crosses it"
+
+[[expect]]
+kind = "trade"
+symbol = 3
+exit = "stop"
+entry_px = 50.0
+exit_px = 49.01
+r = -1.043714189
+net = -99.152848
+note = "the trade closes with exit reason stop"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 until 10:30, then falls 20 cents a minute to $48.00 at 10:40. A market buy of 100 shares with a stop at $49.05 is sent at 10:00."
+text = "The stop triggers on the bar whose low reaches $49.05 and fills at max(l, S - half - imp - stop_slip), stop_slip = S x 5 bps."

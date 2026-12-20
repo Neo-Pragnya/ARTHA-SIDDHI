@@ -1,0 +1,71 @@
+# Catalogue members no case could be constructed for, with the reason (WP-46a).
+#
+# `artha case check` accepts a member listed here only when it is not drawn from a frozen enum, no
+# case covers it, and a reason is given; enum members (abstain, risk, sizing, exits, ledger, order
+# roles and statuses, plan statuses, order kinds, day types, regimes) always need a case.
+#
+# The runs the reasons refer to: the natural backtests of dev seeds 1-40 (exercise and default presets,
+# 6 sessions, 20 symbols: 480 sessions), the natural scans of dev seeds 1-40 with range_revert_long
+# enabled (3 sessions each, both presets), and the random scripted-path search of
+# the workbench harness (at least 400 paths per playbook family on dev seed 7).
+# No held-out seed (1001-1020) was used. See docs/plan/findings.md (WP-46a).
+
+[[uncovered]]
+member = "playbook:vwap_pullback_long:target"
+reason = "vwap_pullback_long made no real plan in the natural runs (2 shadow plans in the 480 backtest sessions, 2 in the scans). In the scripted-path search two paths gave real plans (playbook.vwap_pullback_expired and playbook.vwap_pullback_session_end); no entered plan reached its target."
+
+[[uncovered]]
+member = "playbook:vwap_pullback_long:stop"
+reason = "vwap_pullback_long made no real plan in the natural runs; in the scripted-path search no entered plan was stopped out (see playbook:vwap_pullback_long:target)."
+
+[[uncovered]]
+member = "playbook:vwap_pullback_long:time_stop"
+reason = "vwap_pullback_long made no real plan in the natural runs; the one entered plan of the scripted-path search ran to flat_by (playbook.vwap_pullback_session_end) before its time stop."
+
+[[uncovered]]
+member = "playbook:vwap_pullback_long:invalidated"
+reason = "vwap_pullback_long made no real plan in the natural runs; no entered plan of the scripted-path search was invalidated (two 5-minute closes below VWAP, approximated from ret_5m and vwap_slope: finding 45)."
+
+[[uncovered]]
+member = "playbook:range_break_long:invalidated"
+reason = "None of the 100 range_break_long trades of the natural backtests was invalidated (52 target, 31 stop, 17 session_end), nor any trade of the scripted-path search."
+
+[[uncovered]]
+member = "playbook:power_hour_long:invalidated"
+reason = "None of the 58 power_hour_long trades of the natural backtests was invalidated (34 target, 12 stop, 12 session_end), nor any trade of the scripted-path search."
+
+[[uncovered]]
+member = "playbook:plunge_reclaim_long:invalidated"
+reason = "plunge_reclaim_long traded 5 times in the natural backtests (1 target, 4 time_stop); no trade of the natural runs or of the scripted-path search was invalidated (a new low of day after the plan)."
+
+[[uncovered]]
+member = "playbook:range_revert_long:time_stop"
+reason = "The 37 range_revert_long trades of the natural scans ended at the stop (21), the target (15) or invalidation (1); none reached the time stop, nor any trade of the scripted-path search."
+
+[[uncovered]]
+member = "condition:orb_long:intraday.last_minus_vwap"
+reason = "Never the only failing condition of a NoSetup abstention in the natural scans; a condition case needs it to fail alone, so that the abstention names it and only it."
+
+[[uncovered]]
+member = "condition:range_break_long:intraday.last_minus_vwap"
+reason = "Never the only failing condition of a NoSetup abstention in the natural scans; a condition case needs it to fail alone, so that the abstention names it and only it."
+
+[[uncovered]]
+member = "condition:plunge_reclaim_long:day_type.p_plunge_recover"
+reason = "Never the only failing condition of a NoSetup abstention in the natural scans; a condition case needs it to fail alone, so that the abstention names it and only it."
+
+[[uncovered]]
+member = "condition:plunge_reclaim_long:intraday.lod_age_min"
+reason = "Never the only failing condition of a NoSetup abstention in the natural scans; a condition case needs it to fail alone, so that the abstention names it and only it."
+
+[[uncovered]]
+member = "condition:vwap_pullback_long:intraday.above_vwap_frac"
+reason = "Never the only failing condition of a NoSetup abstention in the natural scans; a condition case needs it to fail alone, so that the abstention names it and only it."
+
+[[uncovered]]
+member = "condition:vwap_pullback_long:intraday.higher_lows"
+reason = "Never the only failing condition of a NoSetup abstention in the natural scans; a condition case needs it to fail alone, so that the abstention names it and only it."
+
+[[uncovered]]
+member = "condition:vwap_pullback_long:intraday.pullback_depth"
+reason = "Never the only failing condition of a NoSetup abstention in the natural scans; a condition case needs it to fail alone, so that the abstention names it and only it."

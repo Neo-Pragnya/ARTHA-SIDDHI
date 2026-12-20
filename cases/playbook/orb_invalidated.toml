@@ -1,0 +1,45 @@
+id = "playbook.orb_invalidated"
+title = "orb_long enters and is closed as invalidated"
+shows = "docs/08-strategies-and-plans.md#41-orb_long--opening-range-breakout-open"
+level = "run"
+covers = ["playbook:orb_long:invalidated", "exit:invalidated"]
+
+[run]
+seed = 32
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "orb_long"
+symbol = 15
+day_offset = 0
+status = "closed"
+id = 2
+minute = 50
+entry = { limit = 43.46, trigger = 43.43, type = "stop_limit" }
+stop_px = 43.26
+target_px = 43.77
+r_per_share = 0.17
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the orb_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "orb_long"
+symbol = 15
+day_offset = 0
+exit = "invalidated"
+entry_minute = 52
+minute = 132
+entry_px = 43.43
+exit_px = 43.3
+qty = 230
+r = -0.772763197
+note = "the trade exits by invalidated"
+
+[explain]
+setup = "A natural session: seed 32, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 15."
+text = "After entry the price closes below the middle of the opening range (close_below_or_mid); the next minute after the scan the position is closed as invalidated."

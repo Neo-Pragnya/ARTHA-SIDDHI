@@ -1,0 +1,41 @@
+id = "order.bucket_end_unused"
+title = "A position held across a bucket boundary is not exited there: ExitReason::BucketEnd is unused in Phase 1"
+shows = "docs/08-strategies-and-plans.md#2-time-buckets"
+level = "run"
+covers = ["exit:bucket_end", "topic:time:bucket_boundaries"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "trade"
+symbol = 3
+bucket = "open"
+entry_minute = 31
+minute = 381
+exit = "session_end"
+note = "the trade opened in the open bucket is held through every later bucket and closes at session end"
+
+[[expect]]
+kind = "trade"
+exit = "bucket_end"
+count = 0
+note = "no trade closes with exit reason bucket_end"
+
+[[expect]]
+kind = "bucket"
+count = { min = 6 }
+note = "the buckets change through the day (pre-market, open, morning, midday, observation, afternoon, close)"
+
+[explain]
+setup = "As fill.market: 100 shares of symbol 3 bought at 10:00 in the open bucket, held all day."
+text = "A position belongs to the bucket in which its plan was created and keeps that bucket's envelope until it is closed, even when held into a later bucket (docs/08 §2 rule 2), so no exit happens at a bucket boundary. BucketEnd exists in the frozen ExitReason enum but no Phase 1 rule produces it (docs/02 §5)."

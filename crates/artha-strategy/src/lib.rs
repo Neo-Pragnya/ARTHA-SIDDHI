@@ -16,7 +16,7 @@ pub mod rules;
 pub use build::{ceil_tick, floor_tick, round_tick, tick};
 pub use context::{PlanDraft, Proposal, Strategy, StrategyContext};
 pub use registry::{Registry, RegistryEntry, UNAVAILABLE, Unavailable};
-pub use rules::{Verdict, cap_per_scan, common_rules, edge_check, plan_checks, pre_checks};
+pub use rules::{Verdict, cap_per_scan, common_rules, data_rejection, edge_check, plan_checks, pre_checks};
 
 #[cfg(test)]
 mod tests;

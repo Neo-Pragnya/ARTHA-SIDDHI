@@ -1,0 +1,34 @@
+id = "playbook.vwap_pullback_expired"
+title = "vwap_pullback_long proposes a plan at a pullback to VWAP that expires unentered"
+shows = "docs/08-strategies-and-plans.md#42-vwap_pullback_long--pullback-to-vwap-in-an-up-trend-latemorning-afternoon"
+level = "run"
+covers = ["playbook:vwap_pullback_long:expired"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["vwap_pullback_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 49.82], [20, 50.33], [40, 50.13], [60, 50.65], [80, 50.44], [100, 50.96], [120, 50.75], [140, 51.27], [160, 51.06], [180, 51.58], [200, 51.37], [220, 51.89], [240, 51.67], [260, 52.2], [270, 52.09], [300, 50.73], [312, 50.59], [320, 50.88], [390, 53.13]], noise = 0.28 },
+] }
+
+[[expect]]
+kind = "plan"
+strategy = "vwap_pullback_long"
+symbol = 3
+day_offset = 0
+status = "expired"
+id = 1
+minute = 325
+entry = { px = 50.97, type = "limit" }
+stop_px = 50.81
+target_px = 52.1
+r_per_share = 0.16
+statuses = ["proposed", "sized", "approved", "working", "expired"]
+reason = "plan expiry"
+note = "the vwap_pullback_long plan ends expired"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only vwap_pullback_long enabled. Symbol 3 follows a scripted path through 19 waypoints with noise 0.28 (found by a search over dev-seed paths): a stair-step rise with higher lows, then a pullback towards VWAP."
+text = "The pullback meets the setup (above VWAP most of the day, higher lows, a 25-60 % pullback near VWAP); the limit entry is not reached within expiry_min = 10 minutes."

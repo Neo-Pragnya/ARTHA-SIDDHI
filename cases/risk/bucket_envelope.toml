@@ -1,0 +1,45 @@
+id = "risk.bucket_envelope"
+title = "An entry that would overfill its bucket's envelope is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:bucket_envelope"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_position_frac" = 1.0, "policy.max_symbol_frac" = 1.0, "policy.max_sector_frac" = 1.0, "policy.max_gross_frac" = 1.0 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 500, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+set = { "policy.buckets.open.weight_num" = 110 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["bucket_envelope"]
+"check.bucket_envelope.value" = 25130.025
+"check.bucket_envelope.limit" = 22727.272727
+minute = 30
+note = "BucketEnvelope passes while the bucket's used and reserved cash plus this order's need stays within the envelope (weight x equity)."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.bucket_envelope.value" = 25130.025
+"check.bucket_envelope.limit" = 100000.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual buy of 500 shares is sent at 10:00, in the open bucket (weight 25/110 of equity). The exposure caps are raised so that only the envelope binds."
+text = "BucketEnvelope passes while the bucket's used and reserved cash plus this order's need stays within the envelope (weight x equity). Need = 500 x 50.26005 = $25,130.025 against 25/110 x $100,000 = $22,727.27; the control gives the open bucket the whole of equity (weight 110/110)."

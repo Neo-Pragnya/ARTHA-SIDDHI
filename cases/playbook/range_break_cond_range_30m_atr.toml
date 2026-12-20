@@ -1,0 +1,32 @@
+id = "playbook.range_break_cond_range_30m_atr"
+title = "range_break_long: the setup nearly forms but the 30-minute range in ATRs fails"
+shows = "docs/08-strategies-and-plans.md#45-range_break_long--afternoon-range-break-afternoon"
+level = "run"
+covers = ["condition:range_break_long:intraday.range_30m_atr"]
+
+[run]
+seed = 1
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "range_break_long"
+symbol = 14
+day_offset = 0
+minute = 270
+code = "no_setup"
+failed = ["intraday.range_30m_atr"]
+"evidence.intraday.range_30m_atr.missing" = false
+"evidence.intraday.range_30m_atr.norm" = { absent = true }
+"evidence.intraday.range_30m_atr.note" = "<= 2: fail"
+"evidence.intraday.range_30m_atr.value" = 2.090726178
+"evidence.intraday.range_30m_atr.weight" = 0.0
+note = "Every other forming and setup condition of range_break_long passes; intraday.range_30m_atr fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows range_break_long on symbol 14 at 14:00."
+text = "Every other forming and setup condition of range_break_long passes; intraday.range_30m_atr fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

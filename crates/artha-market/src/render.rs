@@ -85,6 +85,9 @@ pub struct RenderInputs<'a> {
     pub last_close: f64,
     /// Generate halts.
     pub halts: bool,
+    /// A scripted halt (WP-46): `(regular minute whose close starts it, minutes)`. It applies
+    /// whatever the band says, when the halt and its reopening bar fit before the close.
+    pub forced_halt: Option<(usize, usize)>,
 }
 
 /// What a render measured.
@@ -104,6 +107,18 @@ pub struct RenderStats {
     pub lod_min: u16,
     /// Halts started.
     pub halts: u8,
+}
+
+/// Appends a halt's start and end events (a scripted halt carries `NewsPending`, a band halt `Volatility`).
+fn push_halt(halts: &mut Vec<Halt>, symbol: SymbolId, start: Ts, end: Ts, code: HaltCode) {
+    for end in [None, Some(end)] {
+        halts.push(Halt {
+            symbol,
+            start,
+            end,
+            code,
+        });
+    }
 }
 
 fn flat(ts: Ts, px: f64, session: Session) -> Bar {
@@ -223,6 +238,20 @@ pub fn render(
             rv += lr * lr;
             prev_c = bar.c;
 
+            // A scripted halt starts at its minute's close whatever the band says.
+            if let Some((at, len)) = inp.forced_halt
+                && r == at
+                && !in_halt
+                && r + len + 1 < n_reg
+            {
+                let start = ts.plus_ms(MINUTE_MS);
+                let end = start.plus_ms(len as i64 * MINUTE_MS);
+                push_halt(halts, inp.symbol, start, end, HaltCode::NewsPending);
+                n_halts = n_halts.saturating_add(1);
+                halted_until = Some(t + 1 + len);
+                ring_n = 0;
+                continue;
+            }
             // Halt detection on the latent close.
             if inp.halts && !in_halt && !reopening {
                 let band = if p_close >= 3.0 { 0.10 } else { 0.20 };
@@ -231,18 +260,7 @@ pub fn render(
                 if eligible && window.iter().any(|q| (p_close / q - 1.0).abs() > band) {
                     let start = ts.plus_ms(MINUTE_MS);
                     let end = start.plus_ms(HALT_MINUTES as i64 * MINUTE_MS);
-                    halts.push(Halt {
-                        symbol: inp.symbol,
-                        start,
-                        end: None,
-                        code: HaltCode::Volatility,
-                    });
-                    halts.push(Halt {
-                        symbol: inp.symbol,
-                        start,
-                        end: Some(end),
-                        code: HaltCode::Volatility,
-                    });
+                    push_halt(halts, inp.symbol, start, end, HaltCode::Volatility);
                     n_halts = n_halts.saturating_add(1);
                     halted_until = Some(t + 1 + HALT_MINUTES);
                     ring_n = 0;
@@ -318,6 +336,7 @@ mod tests {
             logp: p.price0.ln(),
             last_close: p.price0,
             halts: true,
+            forced_halt: None,
         };
         let st = render(&inp, &l, &mut bars, &mut quotes, &mut halts);
         assert_eq!(halts, []);
@@ -357,6 +376,7 @@ mod tests {
             logp: p.price0.ln(),
             last_close: p.price0,
             halts: true,
+            forced_halt: None,
         };
         let st = render(&inp, &l, &mut bars, &mut quotes, &mut halts);
         assert_eq!(st.halts, 1);

@@ -1,0 +1,45 @@
+id = "playbook.orb_stop"
+title = "orb_long enters and stops out"
+shows = "docs/08-strategies-and-plans.md#41-orb_long--opening-range-breakout-open"
+level = "run"
+covers = ["playbook:orb_long:stop", "exit:stop"]
+
+[run]
+seed = 21
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "orb_long"
+symbol = 11
+day_offset = 0
+status = "closed"
+id = 1
+minute = 20
+entry = { limit = 390.23, trigger = 390.17, type = "stop_limit" }
+stop_px = 389.49
+target_px = 391.53
+r_per_share = 0.68
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the orb_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "orb_long"
+symbol = 11
+day_offset = 0
+exit = "stop"
+entry_minute = 24
+minute = 117
+entry_px = 390.23
+exit_px = 389.31
+qty = 25
+r = -1.369101235
+note = "the trade exits by stop"
+
+[explain]
+setup = "A natural session: seed 21, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 11."
+text = "The breakout fails: after the entry fills the price falls back through the plan's stop."

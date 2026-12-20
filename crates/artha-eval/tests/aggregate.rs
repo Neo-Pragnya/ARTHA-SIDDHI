@@ -73,6 +73,7 @@ fn meta(others: Vec<f64>) -> BacktestMeta {
         market_model_version: 1,
         status: "completed".into(),
         other_trial_sharpes: others,
+        extra_trials: 0,
         seed: 9,
         exercise: false,
         null_market: false,

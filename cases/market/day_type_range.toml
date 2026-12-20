@@ -1,0 +1,53 @@
+id = "market.day_type_range"
+title = "A range day: the day-type posterior through the session against the truth label"
+shows = "docs/07-siddhi-inference.md#43-posterior"
+level = "run"
+covers = ["day_type:range"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 12 }
+
+[[expect]]
+kind = "truth"
+symbol = 3
+day_offset = 0
+day_type = "range"
+episode = "consolidation"
+lod_min = 118
+hod_min = 0
+note = "the hidden label of symbol 3 that day is range"
+
+[[expect]]
+kind = "day_type"
+symbol = 3
+day_offset = 0
+minute = 30
+"p.range" = 0.338742325
+truth = "range"
+note = "the posterior of range at 10:00 against the truth label"
+
+[[expect]]
+kind = "day_type"
+symbol = 3
+day_offset = 0
+minute = 120
+"p.range" = 0.408898935
+truth = "range"
+note = "the posterior of range at 11:30 against the truth label"
+
+[[expect]]
+kind = "day_type"
+symbol = 3
+day_offset = 0
+minute = 330
+"p.range" = 0.564568964
+truth = "range"
+note = "the posterior of range at 15:00 against the truth label"
+
+[explain]
+setup = "A natural run: seed 7, a 12-symbol universe, 1 session(s), the exercise preset and the default playbooks (dev seed). The case follows symbol 3."
+text = "The intraday day-type posterior is updated at each scan from the symbol's own path; the truth label is hidden from the kernel and only joined here for the comparison. The posterior need not agree with the label: the truth report scores how often it does."

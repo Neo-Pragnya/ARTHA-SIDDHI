@@ -15,6 +15,7 @@ score a live paper run and a finished backtest. Results are on a synthetic marke
 | `stationary_bootstrap_ci(per_session, mean_block, reps, seed)` | 90% interval of the mean, resampling sessions |
 | `sharpe`, `sharpe_daily`, `sortino`, `psr`, `deflated_sharpe`, `expected_max_sharpe` | Sharpe family of daily returns |
 | `aggregate(Vec<SeedRun>, &BacktestMeta)` | `BacktestReport`: cross-seed spreads, pooled summary, groups, calibration, truth, DSR, `equity_band`; `expectancy_r` and `sharpe` are `None` when no seed has a value, else spread over the seeds that do |
+| `compare(report_a, a, report_b, b, paired)` | `Comparison` of two reports seed by seed (WP-46a, docs/11 §8.1): per-seed differences of `net_return`, `expectancy_r`, `max_drawdown`, `trades`, their mean and a 90 % bootstrap interval over seeds (`COMPARE_RESAMPLES = 2000`, `COMPARE_SEED = 46`); unpaired resamples each report independently |
 | `equity_band(&[SeedRun])` | Per reported session: p05/p50/p95 across seeds of session-close equity ÷ starting equity |
 | `RunCounts`, `ShadowTally`, `GroupBy` | Inputs of `summarize` / `groups` |
 | `InferenceRecord`, `SessionInference`, `SymbolInference`, `DayTypeSnapshot`, `Checkpoint`, `PlanOutcome` | What inference said per session, for the truth report |

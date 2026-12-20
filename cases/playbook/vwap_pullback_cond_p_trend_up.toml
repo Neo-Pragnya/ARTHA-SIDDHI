@@ -1,0 +1,32 @@
+id = "playbook.vwap_pullback_cond_p_trend_up"
+title = "vwap_pullback_long: the setup nearly forms but the trend-up day-type probability fails"
+shows = "docs/08-strategies-and-plans.md#42-vwap_pullback_long--pullback-to-vwap-in-an-up-trend-latemorning-afternoon"
+level = "run"
+covers = ["condition:vwap_pullback_long:day_type.p_trend_up"]
+
+[run]
+seed = 15
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "vwap_pullback_long"
+symbol = 16
+day_offset = 1
+minute = 325
+code = "no_setup"
+failed = ["day_type.p_trend_up"]
+"evidence.day_type.p_trend_up.missing" = false
+"evidence.day_type.p_trend_up.norm" = { absent = true }
+"evidence.day_type.p_trend_up.note" = ">= 0.4: fail"
+"evidence.day_type.p_trend_up.value" = 0.092474494
+"evidence.day_type.p_trend_up.weight" = 0.0
+note = "Every other forming and setup condition of vwap_pullback_long passes; day_type.p_trend_up fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 15, a 20-symbol universe, 2 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows vwap_pullback_long on symbol 16 at 14:55 on session 2."
+text = "Every other forming and setup condition of vwap_pullback_long passes; day_type.p_trend_up fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

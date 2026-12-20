@@ -101,6 +101,44 @@ fn plans_filter_and_paginate_newest_first() {
     let p = r.plans(&run, &PlanFilter::default(), &Page::first(30)).unwrap();
     assert_eq!(p.items.len(), 30);
     assert!(p.next_cursor.is_none());
+
+    // Offset and total (WP-46a): total counts the whole filtered list; offset skips items.
+    let at = |offset, limit| Page {
+        limit: Some(limit),
+        cursor: None,
+        offset: Some(offset),
+    };
+    let p = r.plans(&run, &PlanFilter::default(), &at(10, 5)).unwrap();
+    assert_eq!(p.total, 30);
+    assert_eq!(
+        p.items.iter().map(|x| x.id.0).collect::<Vec<_>>(),
+        vec![20, 19, 18, 17, 16]
+    );
+    assert!(p.next_cursor.is_some());
+    let p = r.plans(&run, &orb, &at(14, 5)).unwrap();
+    assert_eq!(p.total, 15);
+    assert_eq!(p.items.iter().map(|x| x.id.0).collect::<Vec<_>>(), vec![2]);
+    assert!(p.next_cursor.is_none());
+    let p = r.plans(&run, &orb, &at(40, 5)).unwrap();
+    assert_eq!((p.total, p.items.len()), (15, 0));
+    // After a cursor the offset counts from the cursor; the total ignores both.
+    let c = r.plans(&run, &PlanFilter::default(), &Page::first(3)).unwrap();
+    assert_eq!(c.total, 30);
+    let p = r
+        .plans(
+            &run,
+            &PlanFilter::default(),
+            &Page {
+                limit: Some(2),
+                cursor: c.next_cursor,
+                offset: Some(1),
+            },
+        )
+        .unwrap();
+    assert_eq!(p.items.iter().map(|x| x.id.0).collect::<Vec<_>>(), vec![26, 25]);
+    assert_eq!(p.total, 30);
+    let runs = r.runs(&RunFilter::default(), &at(1, 1)).unwrap();
+    assert_eq!((runs.total, runs.items.len()), (2, 1));
 }
 
 #[test]

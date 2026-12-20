@@ -1,0 +1,46 @@
+id = "risk.invalid_stop"
+title = "An entry whose stop is above the entry price is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:invalid_stop"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 50.5 } },
+]
+
+[control]
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["invalid_stop", "open_risk"]
+"check.invalid_stop.value" = -49.0
+"check.invalid_stop.limit" = 3.0
+minute = 30
+note = "InvalidStop passes when the stop is below the entry price E by at least min_stop_ticks (3) ticks"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.invalid_stop.value" = 101.0
+"check.invalid_stop.limit" = 3.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual buy of 100 shares with a 'stop' at $50.50, above the price, is sent at 10:00."
+text = "InvalidStop passes when the stop is below the entry price E by at least min_stop_ticks (3) ticks; the value is the distance in ticks. The stop is 49 ticks above E = $50.01; with no valid stop the planned loss per share is the whole price, so OpenRisk ($5,001 against $2,000) fails as well."

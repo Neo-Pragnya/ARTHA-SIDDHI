@@ -1,0 +1,52 @@
+id = "fill.same_bar"
+title = "Stop and target both reachable in one bar: the stop fills and the target is cancelled"
+shows = "docs/10-paper-execution.md#35-same-bar-ambiguity"
+level = "unit"
+covers = ["topic:fill:same_bar"]
+why_unit = "The mock market's minute bars are far narrower than any plan's stop-to-target distance: a search over 600 scripted range-break paths at the largest allowed noise (1.0) found no bar that reached both. The unit function runs the paper broker on a constructed bracket and bar."
+unit = "same_bar"
+
+[[expect]]
+kind = "unit"
+step = "bar 1"
+role = "entry"
+px = 10.01
+qty = 100
+note = "the market entry fills on the first bar"
+
+[[expect]]
+kind = "unit"
+step = "bar 2"
+role = "stop_loss"
+px = 9.78
+qty = 100
+bar = { c = 10.0, h = 10.6, l = 9.7, o = 10.0 }
+note = "on a bar with l <= S and h >= G + tick the stop fills, inside the bar: max(l, S - half - imp - stop_slip) rounded down"
+
+[[expect]]
+kind = "unit"
+step = "bar 2"
+role = "take_profit"
+count = 0
+note = "the target does not fill"
+
+[[expect]]
+kind = "unit"
+step = "final"
+event = "order"
+role = "take_profit"
+status = "cancelled"
+filled_qty = 0
+reason = "oco: stop triggered"
+note = "the target is cancelled as the stop's OCO sibling"
+
+[[expect]]
+kind = "unit"
+step = "final"
+event = "position"
+qty = 0
+note = "the position is flat"
+
+[explain]
+setup = "A paper broker with a quote of $9.99 / $10.01. A bracket of 100 shares: a market entry, a stop at $9.80 and a target at $10.50 (one OCO group). Bar 1: o 10.00 h 10.10 l 9.90 c 10.05. Bar 2: o 10.00 h 10.60 l 9.70 c 10.00."
+text = "A minute bar cannot show which of its high and low came first. The conservative reading is that the stop was hit first: the stop fills at max(9.70, 9.80 - 0.01 - 0 - 0.0049) = 9.7851, rounded down to $9.78, and the target is cancelled with reason oco."

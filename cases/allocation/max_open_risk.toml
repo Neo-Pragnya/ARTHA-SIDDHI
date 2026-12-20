@@ -1,0 +1,50 @@
+id = "allocation.max_open_risk"
+title = "The open-risk budget left after the first plan caps the second"
+shows = "docs/09-portfolio-and-risk.md#42-allocation-across-plans"
+level = "run"
+covers = ["topic:allocation:max_open_risk"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true, "policy.max_position_frac" = 1.0, "policy.buckets.afternoon.weight_num" = 1000, "policy.max_open_risk" = 0.004 }
+market = { universe_size = 20 }
+
+[control]
+set = { "strategies.range_revert_long.enabled" = true, "policy.max_position_frac" = 1.0, "policy.buckets.afternoon.weight_num" = 1000 }
+
+[[expect]]
+kind = "allocation"
+minute = 305
+symbol = 12
+rank = 1
+utility = -0.319986073
+binding = "risk"
+qty = 130
+qty_by_risk = 130
+qty_by_cash = 269
+qty_by_bucket = 2447
+risk = 249.38108
+notional = 48055.8
+note = "the first plan takes $249 of open risk"
+
+[[expect]]
+kind = "allocation"
+minute = 305
+symbol = 17
+rank = 2
+utility = -0.875880756
+binding = "risk"
+qty = 848
+qty_by_risk = 848
+qty_by_cash = 1659
+qty_by_bucket = 27629
+risk = 150.518304
+notional = 26288.0
+note = "the second plan's risk is cut to the $400 budget (0.4 % of equity) less what the first used"
+
+[explain]
+setup = "A natural session: seed 3, a 20-symbol universe, one session, burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). At 14:35 one scan proposes two range_break_long plans, on symbols 12 and 17. max_open_risk is 0.4 % of equity ($400); the position and afternoon-bucket limits are widened. The control run keeps the default max_open_risk."
+text = "Open risk is consumed as the pass goes: the second plan is sized so that the total stays within max_open_risk."

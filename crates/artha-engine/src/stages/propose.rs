@@ -14,7 +14,8 @@ use artha_core::plan::{AbstainCode, Abstention, EntrySpec, StrategyRef, TradePla
 use artha_core::screener::{Evidence, ScreenerCandidate};
 use artha_core::time::Ts;
 use artha_strategy::{
-    PlanDraft, Proposal, StrategyContext, Verdict, cap_per_scan, common_rules, plan_checks, pre_checks,
+    PlanDraft, Proposal, StrategyContext, Verdict, cap_per_scan, common_rules, data_rejection, plan_checks,
+    pre_checks,
 };
 use siddhi_models::{
     DriftInput, EntryKind, EntryStage, OutcomeRequest, RngKey, Shocks, VolInput, estimate_outcome,
@@ -172,7 +173,27 @@ impl Kernel {
         let mut abstained: Vec<Abstained> = Vec::new();
         let mut cands: Vec<ShadowCand> = Vec::new();
         let mut pos = 0usize;
-        for cand in self.scan.candidates.iter().filter(|c| c.eligible) {
+        for cand in &self.scan.candidates {
+            // Row 1 of docs/08 §3 for an ineligible candidate: a data rejection (not warm, stale,
+            // halted) is an abstention of every playbook of the bucket; any other rejection is a skip.
+            if !cand.eligible {
+                if let Some((code, detail)) = data_rejection(cand) {
+                    for strat in self.inputs.registry.eligible(self.clock.bucket) {
+                        abstained.push(Abstained {
+                            abstention: Abstention {
+                                symbol: cand.symbol,
+                                as_of: ts,
+                                strategy: strat.reference(),
+                                code,
+                                detail: detail.clone(),
+                                plan: None,
+                            },
+                            shadow: None,
+                        });
+                    }
+                }
+                continue;
+            }
             let s = cand.symbol.index();
             let (Some(inf), Some(post)) = (&self.scan.inference[s], &self.scan.posterior[s]) else {
                 continue;

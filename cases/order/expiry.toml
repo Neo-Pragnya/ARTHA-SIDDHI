@@ -1,0 +1,45 @@
+id = "order.expiry"
+title = "An entry not filled by the plan's expiry is expired, and its held children are cancelled"
+shows = "docs/10-paper-execution.md#2-order-life-cycle"
+level = "run"
+covers = ["topic:order:expiry", "order_status:expired"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.34], [290, 51.36], [300, 51.85], [390, 51.11]], noise = 0.46 },
+] }
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+order_kind = "stop_limit"
+px = { absent = true }
+statuses = ["new", "expired"]
+filled_qty = 0
+reason = "plan expiry"
+note = "the entry is expired at the plan's expiry"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "stop_loss"
+statuses = ["held", "cancelled"]
+reason = "parent expired"
+note = "its held stop is cancelled with the parent"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "take_profit"
+statuses = ["held", "cancelled"]
+reason = "parent expired"
+note = "its held target is cancelled with the parent"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.46 (found by a search over dev-seed paths): the path of playbook.range_break_expired."
+text = "A plan's entry carries the plan's expiry. Not filled by then, it is expired; its children were never working and are cancelled."

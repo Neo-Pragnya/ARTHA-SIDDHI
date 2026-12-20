@@ -1,0 +1,42 @@
+id = "fill.market"
+title = "A market buy fills on the next bar at the open plus half the spread and impact, kept inside the bar"
+shows = "docs/10-paper-execution.md#31-market"
+level = "run"
+covers = ["order_kind:market", "topic:fill:market"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+minute = 31
+px = 50.03
+qty = 100
+ref_px = 50.0
+slippage_bps = 6.0
+after_order_min = 1.0
+note = "fills on the 10:01 bar at min(h, o + half + imp), rounded up to the tick; slippage is measured from the mid at decision time"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+statuses = ["new", "filled"]
+filled_qty = 100
+reason = { absent = true }
+note = "the market entry goes new -> filled"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 until 10:00, then rises 5 cents a minute to $53.00 at 11:00, with no noise. A manual market buy of 100 shares (stop $49.00) is sent at 10:00."
+text = "The order is created at 10:00 and fills on the 10:01 bar: min(h, o + half + imp), rounded up to the tick."

@@ -1,0 +1,32 @@
+id = "rules.stop_too_small"
+title = "Stop distance too small against the spread: r_per_share < 3 x spread"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["topic:rules:stop_too_small"]
+
+[run]
+seed = 31
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "orb_long"
+symbol = 5
+day_offset = 0
+minute = 30
+code = "no_setup"
+failed = ["plan.r_spread"]
+"evidence.plan.r_spread.missing" = false
+"evidence.plan.r_spread.norm" = { absent = true }
+"evidence.plan.r_spread.note" = ">= 3: fail"
+"evidence.plan.r_spread.value" = 2.5
+"evidence.plan.r_spread.weight" = 0.0
+note = "The stop-distance rule requires r_per_share >= 3 x the spread; here it is not, so the setup abstains with NoSetup and plan.r_spread fails."
+
+[explain]
+setup = "A natural session: seed 31, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows orb_long on symbol 5 at 10:00."
+text = "The stop-distance rule requires r_per_share >= 3 x the spread; here it is not, so the setup abstains with NoSetup and plan.r_spread fails."

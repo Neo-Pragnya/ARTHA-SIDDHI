@@ -89,7 +89,7 @@ pub async fn trades(
     let (id, page) = (ctx.id().clone(), p.page());
     let res = state.0.readers.read(move |r| r.trades(&id, &f, &page)).await?;
     let items = res.items.into_iter().map(|t| TradeItem::new(&u, t)).collect();
-    Ok(ok(items, ctx.meta().cursor(res.next_cursor)))
+    Ok(ok(items, ctx.meta().cursor(res.next_cursor).total(res.total)))
 }
 
 /// The run's evaluation so far.

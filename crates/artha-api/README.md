@@ -24,6 +24,16 @@ body carries `meta.synthetic = true`: Phase 1 runs on the synthetic market only,
   core items (`PlanItem`, `OrderItem`, `FillItem`, `TradeItem`, `PositionItem`), `RunListItem` (with
   `net_pnl`, `trades`) and `ManualOrderAck` (with `client_ref`). `rvpace`: the `rv_pace` series.
 - `stage_times`: a `tracing` layer (`layer()`) that times the engine's stage spans into a process-wide table (`global().table()` → `StageTiming` rows, in pipeline order); `/metrics` serves it as `stages` and `artha backtest --timing` prints it. Each paper step and backtest seed runs inside a `run` span (run id, seed).
+- `methods` (WP-46a): `parse_set`, `parse_sweep`, `grid` (at most `MAX_SWEEP_POINTS = 64`), `only_strategies`,
+  `apply_to_section`, `settable_keys` — `--set`/`--sweep`/`--strategies` by dotted key with near-match errors
+  (docs/11 §8.1). `backtest::{run_sweep, compare_reports, reproduce, report_configs}`, `SweepSummary`,
+  `SweepPoint`; the routes `GET /backtests/compare`, `GET /backtests/sweeps/{id}`, `GET /config/keys`.
+- `cases` (WP-46a, docs/11 §10): the case library. `file` (`CaseFile`, `RunSpec`, `Expect`, `load_dir`),
+  `runner` (`execute`, `run_case`, `run_all`, stored hashes), `rows` (`RunRecord`, the 24 row kinds),
+  `matcher` (dotted keys, also keys that contain dots; `EPS = 5e-7`; the reserved `at` key),
+  `unit::REGISTRY` (the unit cases), `catalogue` (`members`, `check_with`, `load_excuses` for
+  `cases/uncovered.toml`, `is_enum_member`), `doc` (the generated example pages). Routes `GET /cases`,
+  `GET /cases/{id}`, `POST /cases/{id}/run`. Every list route takes `offset` and returns `meta.total`.
 - `openapi::document()`: the utoipa document committed as `web/openapi.json` (`artha openapi --check`).
 - `console` (feature `console`, default): web/dist embedded with SPA fallback; `assets/` cached as
   immutable, the rest `no-cache`; a plain "console not built" page when web/dist is absent.
@@ -31,7 +41,8 @@ body carries `meta.synthetic = true`: Phase 1 runs on the synthetic market only,
 ## Dependencies
 
 `artha-core`, `artha-engine`, `artha-store`, `artha-eval`, `artha-strategy`, `siddhi-features`, and
-`artha-market` at run time (bar regeneration for stored runs); tokio, axum, tower-http, utoipa,
+`artha-market` at run time (bar regeneration for stored runs); `artha-exec`, `artha-portfolio`,
+`artha-risk`, `siddhi-models` and `artha-core`'s `samples` feature for the unit cases; tokio, axum, tower-http, utoipa,
 arc-swap, parking_lot; rust-embed and mime_guess behind `console`.
 
 ## Invariants
@@ -50,13 +61,18 @@ arc-swap, parking_lot; rust-embed and mime_guess behind `console`.
 - The backtest `config_hash` is the run config hash with `seed = 0`, shared by every seed.
 - Stopping a paper run marks it `interrupted`; a finished one is `completed` or `halted`.
 - Metrics carry per-step timings (p50/p99) and events per second; per-stage timings are not split out.
+- A case's `burn_in_sessions` defaults to 0 (the run default is 20): a case states what it learns from.
+- A `[control]` table merges over `[run]` key by key; a scalar or array replaces, so a control that
+  restores a default must state it (`set = { "strategies.max_live_shadow" = 400 }`).
 
 ## How to test
 
 ```bash
 cargo test -p artha-api   # unit tests; tests/rest.rs (every endpoint validated against the schema),
                           # console.rs (the WP-33 console needs, one test per item),
-                          # clock.rs, ws.rs (order, gap recovery, slow client), determinism.rs
+                          # clock.rs, ws.rs (order, gap recovery, slow client), determinism.rs,
+                          # methods.rs (--set, sweeps, compare, reproduce),
+                          # library.rs (catalogue completeness, shows links)
 cargo test -p artha       # CLI: backtest report, start-up < 3 s, bind refusal, openapi --check
-make contracts determinism
+make contracts determinism cases
 ```

@@ -1,0 +1,47 @@
+id = "playbook.plunge_stop"
+title = "plunge_reclaim_long enters and stops out at a new low"
+shows = "docs/08-strategies-and-plans.md#43-plunge_reclaim_long--reversal-after-a-morning-plunge-latemorning"
+level = "run"
+covers = ["playbook:plunge_reclaim_long:stop"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["plunge_reclaim_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 49.81], [20, 48.24], [40, 48.9], [60, 48.84], [80, 49.32], [110, 49.32], [130, 48.39], [150, 49.12], [390, 49.32]], noise = 0.21 },
+] }
+
+[[expect]]
+kind = "plan"
+strategy = "plunge_reclaim_long"
+symbol = 3
+day_offset = 0
+status = "closed"
+id = 1
+minute = 75
+entry = { limit = 49.25, trigger = 49.18, type = "stop_limit" }
+stop_px = 48.66
+target_px = 50.22
+r_per_share = 0.52
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the plunge_reclaim_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "plunge_reclaim_long"
+symbol = 3
+day_offset = 0
+exit = "stop"
+entry_minute = 77
+minute = 123
+entry_px = 49.22
+exit_px = 48.64
+qty = 203
+r = -1.118304216
+note = "the trade exits by stop"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only plunge_reclaim_long enabled. Symbol 3 follows a scripted path through 9 waypoints with noise 0.21 (found by a search over dev-seed paths): a plunge after the open, a partial recovery, then a new low."
+text = "After the entry the price makes a new low through the 0.2 ATR stop below the low of the day."

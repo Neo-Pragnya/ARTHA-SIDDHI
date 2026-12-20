@@ -1,0 +1,45 @@
+id = "risk.insufficient_cash"
+title = "An entry that needs more cash than is available is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:insufficient_cash"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_position_frac" = 2.0, "policy.max_symbol_frac" = 2.0, "policy.max_sector_frac" = 2.0, "policy.max_gross_frac" = 2.0, "policy.max_open_risk" = 1.0, "policy.buckets.open.weight_num" = 1100 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 2500, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+starting_cash = 200000.0
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["insufficient_cash"]
+"check.insufficient_cash.value" = 125650.125
+"check.insufficient_cash.limit" = 100000.0
+minute = 30
+note = "InsufficientCash compares qty x (max(E x (1 + market_buffer), reservation) + commission) with the available cash."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.insufficient_cash.value" = 125650.125
+"check.insufficient_cash.limit" = 200000.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual buy of 2,500 shares is sent at 10:00 with $100,000 of cash. The exposure caps and the open bucket's weight are raised so that only the cash check binds."
+text = "InsufficientCash compares qty x (max(E x (1 + market_buffer), reservation) + commission) with the available cash. Need = 2,500 x (50.01 x 1.005 rounded up to the micro-dollar) = $125,650.125 against $100,000 available; the control run starts with $200,000."

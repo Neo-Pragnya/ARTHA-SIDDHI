@@ -1,0 +1,56 @@
+id = "sizing.kelly"
+title = "Kelly sizing: f* <= 0 gives zero quantity with binding Kelly"
+shows = "docs/09-portfolio-and-risk.md#41-size-of-one-plan"
+level = "run"
+covers = ["sizing:kelly", "topic:sizing:kelly_on_off"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+] }
+set = { "policy.kelly_enabled" = true }
+
+[control]
+set = { "policy.kelly_enabled" = false }
+
+[[expect]]
+kind = "allocation"
+symbol = 3
+strategy = "range_break_long"
+binding = "kelly"
+qty = 0
+qty_by_risk = 0
+qty_by_cash = 1942
+qty_by_position_cap = 195
+qty_by_liquidity = 10604
+qty_by_bucket = 264
+kelly_scale = 0.0
+notional = 0.0
+risk = 0.0
+note = "the first allocation of the range_break_long plan on symbol 3: all bounds, kelly binds"
+
+[[expect]]
+kind = "plan"
+symbol = 3
+strategy = "range_break_long"
+"outcome.exp_r_net_lo" = -0.879362053
+"outcome.r2_net_lo" = 3.021640412
+note = "the plan's lower expected R is negative, so f* <= 0"
+
+[[expect]]
+kind = "allocation"
+run = "control"
+symbol = 3
+strategy = "range_break_long"
+binding = "position_cap"
+qty = 195
+kelly_scale = 1.0
+note = "Kelly off (control): fixed-fraction sizing gives a positive quantity for the same plan"
+
+[explain]
+setup = "The range_break_long plan of playbook.range_break_target (seed 7, symbol 3, a scripted afternoon range break). Kelly sizing is switched on (the exercise preset switches it off)."
+text = "With Kelly on, f = min(risk_per_trade, kelly_fraction x f*), f* = exp_r_net_lo / r2_net_lo. This plan's lower expected R is negative (the exercise preset admits it with min_edge = -1), so f* <= 0 and the quantity is zero with binding Kelly."

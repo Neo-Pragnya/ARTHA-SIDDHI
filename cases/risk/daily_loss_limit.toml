@@ -1,0 +1,46 @@
+id = "risk.daily_loss_limit"
+title = "After the day's loss passes max_daily_loss, a new entry is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:daily_loss_limit"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_daily_loss" = 0.0005 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 50.0], [90, 47.0], [390, 47.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 150, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 46.0 } },
+]
+
+[control]
+set = { "policy.max_daily_loss" = 0.015 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["daily_loss_limit"]
+"check.daily_loss_limit.value" = 0.0010015282
+"check.daily_loss_limit.limit" = 0.0005
+minute = 150
+note = "DailyLossLimit states the day's loss as a fraction of start-of-day equity and passes while it is at most max_daily_loss"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 150
+"check.daily_loss_limit.value" = 0.0010015282
+"check.daily_loss_limit.limit" = 0.015
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 for an hour, then falls to $47.00 by 11:00. A buy of 100 shares at 10:00 (stop $49.00) is stopped out on the way down; a second buy of 100 shares (stop $46.00) is sent at 12:00. max_daily_loss is 0.0005 (0.05 %)."
+text = "DailyLossLimit states the day's loss as a fraction of start-of-day equity and passes while it is at most max_daily_loss; the stop-out lost about 0.1 %, more than 0.05 %. With the default 1.5 % the second order passes. The stop-out lost $100.15 (100 shares from $50.01 to $49.00 plus fees) of $100,000, 0.0010015 of start-of-day equity, above 0.0005."

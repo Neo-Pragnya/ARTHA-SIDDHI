@@ -11,6 +11,9 @@ limits or place orders. Every playbook is an unvalidated research hypothesis on 
   `entry_px()`, `horizon_min()`.
 - `Registry::from_config(&StrategiesConfig)`, `eligible(bucket)`, `get`, `entry`, `entries`,
   `set_enabled`, `unavailable`; `UNAVAILABLE` lists `premarket_gap_long` and `overnight_drift_long`.
+- `data_rejection(candidate)` (WP-46a): the first data reason the screener rejected a candidate for
+  (`NotWarm`, `StaleData`, `Halted`, in that order) with the evidence `candidate.eligible`, or `None`;
+  `pre_checks` uses it for row 1, and the kernel uses it to record row 1 for ineligible candidates.
 - Common rules (docs/08 §3): `pre_checks` (rows 1–4), `plan_checks` (5–6), `edge_check` (7),
   `common_rules` (1–7 in order) returning `Verdict::{Pass, Abstain, Skip}`; `cap_per_scan` (row 8).
 - `playbooks::{OrbLong, VwapPullbackLong, PlungeReclaimLong, RangeRevertLong, RangeBreakLong,

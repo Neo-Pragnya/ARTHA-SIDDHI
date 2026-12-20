@@ -182,4 +182,81 @@ pub enum Script {
         /// Sessions after the first trading session.
         day_offset: u32,
     },
+    /// One symbol-day follows a scripted price line (WP-46): the latent regular-session price is the
+    /// piecewise-linear line through `waypoints` (minute of session 0–390, price in dollars), plus
+    /// `noise` times the symbol's own simulated increments. The close of regular minute `r` is the
+    /// line at minute `r + 1`, rounded to the tick, when `noise = 0`.
+    Path {
+        /// Symbol.
+        symbol: SymbolId,
+        /// Sessions after the first trading session (burn-in and warm-up sessions are negative and
+        /// cannot be scripted).
+        day_offset: u32,
+        /// `(minute of session, price)` points, minutes strictly increasing, prices positive.
+        #[cfg_attr(feature = "openapi", schema(value_type = Vec<Vec<f64>>))]
+        waypoints: Vec<(u16, f64)>,
+        /// Share of the symbol's simulated wiggle kept around the line (0–1; 0 = the line itself).
+        #[serde(default)]
+        noise: f64,
+        /// Optional `(minute, multiplier)` points of a piecewise-linear volume multiplier.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "openapi", schema(value_type = Vec<Vec<f64>>))]
+        volume_mult: Vec<(u16, f64)>,
+        /// True (default): the first waypoint is an absolute price, and its distance from the
+        /// previous close is the opening gap. False: every waypoint price is scaled by
+        /// `previous close / first waypoint price`, so the line starts at the previous close.
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
+        open_gap: bool,
+    },
+    /// One symbol is halted for `minutes` minutes from the close of regular minute `minute`
+    /// (WP-46): a `HaltChange` pair, flat bars without quotes, then a reopening bar at the latent price.
+    Halt {
+        /// Symbol.
+        symbol: SymbolId,
+        /// Sessions after the first trading session.
+        day_offset: u32,
+        /// Regular minute (0 = 09:30) whose close starts the halt.
+        minute: u16,
+        /// Halt length in minutes (at least 1).
+        minutes: u16,
+    },
+    /// One symbol-day's quoted spread parameter is `bps` instead of its own (WP-46).
+    Spread {
+        /// Symbol.
+        symbol: SymbolId,
+        /// Sessions after the first trading session.
+        day_offset: u32,
+        /// Base spread in basis points (the quote rule of docs/05 §7 widens it at the open).
+        bps: f64,
+    },
+    /// One symbol-day's volume is multiplied by `mult` (WP-46).
+    Volume {
+        /// Symbol.
+        symbol: SymbolId,
+        /// Sessions after the first trading session.
+        day_offset: u32,
+        /// Multiplier (positive).
+        mult: f64,
+    },
+    /// No bars or quotes are delivered for one symbol for `minutes` minutes from regular minute
+    /// `from_minute` (WP-46). The latent price keeps moving; the next delivered bar shows the move.
+    Stale {
+        /// Symbol.
+        symbol: SymbolId,
+        /// Sessions after the first trading session.
+        day_offset: u32,
+        /// First regular minute (0 = 09:30) without a bar.
+        from_minute: u16,
+        /// Minutes without a bar.
+        minutes: u16,
+    },
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_true(b: &bool) -> bool {
+    *b
 }

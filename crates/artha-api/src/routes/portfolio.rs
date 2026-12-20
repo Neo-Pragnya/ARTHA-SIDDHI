@@ -184,7 +184,7 @@ pub async fn ledger(
     let f = LedgerFilter { kind: q.kind };
     let (id, page) = (ctx.id().clone(), p.page());
     let res = state.0.readers.read(move |r| r.ledger(&id, &f, &page)).await?;
-    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor)))
+    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor).total(res.total)))
 }
 
 /// Orders, newest first.
@@ -206,7 +206,7 @@ pub async fn orders(
     let (id, page) = (ctx.id().clone(), p.page());
     let res = state.0.readers.read(move |r| r.orders(&id, &f, &page)).await?;
     let items = res.items.into_iter().map(|o| OrderItem::new(&u, o)).collect();
-    Ok(ok(items, ctx.meta().cursor(res.next_cursor)))
+    Ok(ok(items, ctx.meta().cursor(res.next_cursor).total(res.total)))
 }
 
 /// One order with its fills.
@@ -332,5 +332,5 @@ pub async fn fills(
         .read(move |r| r.fills_filtered(&id, &f, &page))
         .await?;
     let items = res.items.into_iter().map(|x| FillItem::new(&u, x)).collect();
-    Ok(ok(items, ctx.meta().cursor(res.next_cursor)))
+    Ok(ok(items, ctx.meta().cursor(res.next_cursor).total(res.total)))
 }

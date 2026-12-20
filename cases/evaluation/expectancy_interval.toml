@@ -1,0 +1,174 @@
+id = "evaluation.expectancy_interval"
+title = "Expectancy in R and its bootstrap interval on a known set of 30 trades"
+shows = "docs/11-evaluation-and-backtest.md#41-interval-for-expectancy"
+level = "run"
+covers = ["topic:evaluation:expectancy_interval"]
+
+[run]
+seed = 7
+sessions = 10
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 1, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 1, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 1, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+  { type = "path", symbol = 3, day_offset = 2, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 2, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 2, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 3, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 3, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 3, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+  { type = "path", symbol = 3, day_offset = 4, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 4, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 4, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 5, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 5, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 5, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+  { type = "path", symbol = 3, day_offset = 6, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 6, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 6, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 7, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 7, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 7, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+  { type = "path", symbol = 3, day_offset = 8, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 8, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 8, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 9, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 9, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 9, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 1, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 1, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 1, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 2, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 2, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 2, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 3, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 3, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 3, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 4, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 4, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 4, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 5, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 5, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 5, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 6, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 6, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 6, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 7, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 7, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 7, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 8, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 8, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 8, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 9, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 9, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 9, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+sessions = 9
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 1, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 1, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 1, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 2, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 2, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 2, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 3, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 3, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 3, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 4, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 4, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 4, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 5, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 5, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 5, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 6, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 6, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 6, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 7, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 7, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 7, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 8, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 8, minute = 30, command = { type = "manual_order", symbol = 4, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 8, minute = 30, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+market = { scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 1, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 1, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 1, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+  { type = "path", symbol = 3, day_offset = 2, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 2, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 2, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 3, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 3, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 3, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+  { type = "path", symbol = 3, day_offset = 4, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 4, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 4, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 5, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 5, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 5, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+  { type = "path", symbol = 3, day_offset = 6, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 6, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 6, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+  { type = "path", symbol = 3, day_offset = 7, waypoints = [[0, 50.0], [30, 50.0], [380, 49.1], [390, 49.1]] },
+  { type = "path", symbol = 4, day_offset = 7, waypoints = [[0, 50.0], [30, 50.0], [380, 50.8], [390, 50.8]] },
+  { type = "path", symbol = 5, day_offset = 7, waypoints = [[0, 50.0], [30, 50.0], [380, 50.1], [390, 50.1]] },
+  { type = "path", symbol = 3, day_offset = 8, waypoints = [[0, 50.0], [30, 50.0], [380, 51.2], [390, 51.2]] },
+  { type = "path", symbol = 4, day_offset = 8, waypoints = [[0, 50.0], [30, 50.0], [380, 49.4], [390, 49.4]] },
+  { type = "path", symbol = 5, day_offset = 8, waypoints = [[0, 50.0], [30, 50.0], [380, 50.4], [390, 50.4]] },
+] }
+
+[[expect]]
+kind = "trade"
+count = 30
+note = "30 trades, each closed at flat_by (15:50)"
+
+[[expect]]
+kind = "trade"
+symbol = 3
+day_offset = 0
+r = 1.19841064
+exit = "session_end"
+entry_px = 50.0
+exit_px = 51.2
+fees = 0.158936
+note = "the first: bought at $50.00 with the stop at $49.00 (R = $1 a share), sold at $51.20: +1.2 R less fees"
+
+[[expect]]
+kind = "summary"
+day_offset = 9
+"overall.trades" = 30
+"overall.expectancy_r" = 0.165106033
+"overall.expectancy_ci" = { hi = 0.19843844000000002, lo = 0.13177362666666667 }
+"overall.win_rate" = 0.666666667
+note = "30 trades over 10 sessions: the expectancy and its 90 % interval are stated"
+
+[[expect]]
+kind = "summary"
+run = "control"
+day_offset = 8
+"overall.trades" = 27
+"overall.expectancy_r" = { absent = true }
+"overall.expectancy_ci" = { absent = true }
+note = "the same trades over 9 sessions (27 trades): too few, nothing is stated"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, ten sessions, no playbooks. Each session symbols 3, 4 and 5 are flat at $50.00 until 10:00 and then move in a straight line to a set price at 15:50, cycling through +1.20, -0.60, +0.40, -0.90, +0.80 and +0.10 dollars; 100 shares of each are bought at 10:00 with the stop at $49.00 and held to flat_by. The control run stops after nine sessions."
+text = "Expectancy is the mean net R per trade, here about (1.2 - 0.6 + 0.4 - 0.9 + 0.8 + 0.1) / 6 = 0.167 less fees. Its 90 % interval is a stationary bootstrap over sessions. Both are stated only from 30 trades and 10 sessions on ([11 §7](../11-evaluation-and-backtest.md)); below that the report states nothing."

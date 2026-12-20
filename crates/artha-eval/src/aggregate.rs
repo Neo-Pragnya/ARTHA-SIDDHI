@@ -51,6 +51,9 @@ pub struct BacktestMeta {
     /// Annualised pooled Sharpe (`BacktestReport::pooled.sharpe`) of every *other* distinct
     /// configuration with a stored report in the same label family; this one is added here.
     pub other_trial_sharpes: Vec<f64>,
+    /// Other configurations tried that have no Sharpe (a sweep point with no return series): they
+    /// count in `trials` but cannot enter the deflated Sharpe's variance (WP-46).
+    pub extra_trials: u32,
     /// Seed of the pooled expectancy bootstrap.
     pub seed: u64,
     /// The configurations exercise the machinery (`RunConfig::is_exercise`): the notice says so.
@@ -86,7 +89,7 @@ fn mean_some(xs: impl Iterator<Item = Option<f64>>) -> Option<f64> {
 /// summary treats the seeds' sessions as one sequence (seed order): trade statistics over all trades,
 /// Sharpe family over the concatenated daily returns, equity and counts summed, drawdowns the worst seed,
 /// exposure, turnover, fill rate and cost share the mean over seeds. `trials` is
-/// `other_trial_sharpes.len() + 1` and `dsr` the deflated Sharpe of the pooled daily returns.
+/// `other_trial_sharpes.len() + 1 + extra_trials` and `dsr` the deflated Sharpe of the pooled daily returns.
 pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport {
     seeds.sort_by(|a, b| {
         (a.result.seed, &a.result.output_hash, &a.result.run_id.0).cmp(&(
@@ -168,7 +171,7 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
             .collect(),
         calibration: calibration(&resolutions),
         truth: truth.report(),
-        trials: meta.other_trial_sharpes.len() as u32 + 1,
+        trials: meta.other_trial_sharpes.len() as u32 + 1 + meta.extra_trials,
         dsr,
         notice: artha_core::eval::notice_for(meta.exercise, meta.null_market),
         equity_band,

@@ -428,6 +428,21 @@ impl MarketProvider for SyntheticMarket {
             events.push(InputEvent::Catalyst { item });
         }
         let rate = self.gen_.scripts.fault_rate();
+        // `stale` scripts (WP-46): the symbol's bars and quotes are not delivered in the window.
+        let n_pre = if self.cfg.premarket {
+            usize::try_from(info.bounds.open.ms_since(info.bounds.pre_open) / MINUTE_MS).unwrap_or(0)
+        } else {
+            0
+        };
+        for (sym, from, n) in self.gen_.scripts.day.stale(info.offset) {
+            let a = (n_pre + usize::from(from)).min(res.minute_bars.len());
+            let b = (a + usize::from(n)).min(res.minute_bars.len());
+            let id = artha_core::ids::SymbolId(sym);
+            for t in a..b {
+                res.minute_bars[t].retain(|(s, _)| *s != id);
+                res.minute_quotes[t].retain(|(s, _)| *s != id);
+            }
+        }
         let quotes = std::mem::take(&mut res.minute_quotes);
         for (t, (mut bars, quotes)) in std::mem::take(&mut res.minute_bars)
             .into_iter()

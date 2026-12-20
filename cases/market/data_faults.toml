@@ -1,0 +1,53 @@
+id = "market.data_faults"
+title = "Data faults at the provider boundary: dropped, duplicated, reordered and invalid bars"
+shows = "docs/05-mock-market.md#9-determinism-addressing-and-the-provider"
+level = "run"
+covers = ["topic:market:fault_dropped", "topic:market:fault_duplicated", "topic:market:fault_reordered", "topic:market:fault_invalid"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+market = { universe_size = 20, scripts = [
+  { type = "data_faults", rate = 0.01 },
+] }
+
+[[expect]]
+kind = "fault"
+code = "duplicate_bar"
+symbol = 14
+minute = -141
+detail = "second bar at 2025-01-02T12:08:00.000Z"
+note = "a duplicated bar: the second copy is dropped and reported as duplicate_bar"
+
+[[expect]]
+kind = "fault"
+code = "bar_range_inverted"
+symbol = 9
+minute = -111
+detail = "invalid bar at 2025-01-02T12:38:00.000Z"
+note = "an invalid bar (high below low) is refused and reported with the validation code"
+
+[[expect]]
+kind = "fault"
+code = "out_of_order_bar"
+count = 0
+note = "a reordered batch (two symbols swapped) is not a fault: the kernel sorts each minute's bars by symbol"
+
+[[expect]]
+kind = "abstention"
+code = "stale_data"
+symbol = 5
+minute = 5
+strategy = "orb_long"
+note = "a dropped bar is not reported by itself; the next bar of that symbol arrives after a gap, the features are stale and the playbooks abstain with StaleData"
+
+[[expect]]
+kind = "run"
+status = "completed"
+invariant_failures = 0
+note = "the run completes with no invariant failure"
+
+[explain]
+setup = "Seed 3, a 20-symbol universe, one session, the exercise preset; a data_faults script at a rate of 1 % per bar: each faulty bar is dropped, duplicated, swapped with the next symbol's bar or made invalid, with equal odds."
+text = "The kernel checks every minute batch: a bar of an unknown symbol, of another minute or failing validation is refused, a second bar of a symbol is refused, each with a DataFault event; the kept bars are sorted by symbol. A dropped bar leaves a gap that the features see as a stale symbol."

@@ -1,7 +1,7 @@
 //! The axum application: routes, the WebSocket, the console fallback, the optional access token,
 //! and the bind rule of docs/02 §13.
 
-use crate::routes::{backtests, evaluation, market, plans, portfolio, runs, screener, system};
+use crate::routes::{backtests, cases, evaluation, market, plans, portfolio, runs, screener, system};
 use crate::state::AppState;
 use crate::{console, ws};
 use artha_core::config::app::ServerConfig;
@@ -23,6 +23,7 @@ fn api() -> Router<AppState> {
         .route("/meta", get(system::meta))
         .route("/metrics", get(system::metrics))
         .route("/config/defaults", get(system::config_defaults))
+        .route("/config/keys", get(system::config_keys))
         .route("/openapi.json", get(system::openapi_json))
         .route("/runs", get(runs::list_runs).post(runs::create_run))
         .route(run, get(runs::get_run).delete(runs::delete_run))
@@ -97,10 +98,15 @@ fn api() -> Router<AppState> {
             "/backtests",
             get(backtests::list_backtests).post(backtests::create_backtest),
         )
+        .route("/backtests/compare", get(backtests::compare))
+        .route("/backtests/sweeps/{sweep_id}", get(backtests::get_sweep))
         .route(
             "/backtests/{report_id}",
             get(backtests::get_backtest).delete(backtests::delete_backtest),
         )
+        .route("/cases", get(cases::list_cases))
+        .route("/cases/{case_id}", get(cases::get_case))
+        .route("/cases/{case_id}/run", post(cases::run_case))
 }
 
 /// The whole application with its state.

@@ -8,14 +8,14 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 |---|---|
 | Base path | `/api/v1` |
 | Format | JSON, UTF-8; wire rules from [03 §1](03-contracts.md) |
-| Envelope | `{ "data": …, "meta": { "run_id": "run_…" \| null, "mode": "paper", "clock": "…" \| null, "as_of": "…", "synthetic": true, "next_cursor": null } }` |
+| Envelope | `{ "data": …, "meta": { "run_id": "run_…" \| null, "mode": "paper", "clock": "…" \| null, "as_of": "…", "synthetic": true, "next_cursor": null, "total": null } }` |
 | Errors | HTTP status and `{ "error": { "code": "not_found", "message": "…", "request_id": "…", "details": … } }` |
 | Error codes | `bad_request` 400, `not_found` 404, `conflict` 409, `unprocessable` 422, `refused` 403 (environment or kill switch), `internal` 500 |
 | Symbols in paths | ticker, upper case |
 | Symbols in bodies | the numeric `symbol` id of [03](03-contracts.md); plan, order, fill, trade and position items also carry `ticker` beside it (an order's id is `intent.symbol`) |
 | Days in queries | `YYYY-MM-DD`; a `day=` filter selects the America/New_York calendar day `[00:00, next 00:00)` |
 | Run scope | Every run-scoped path starts with `/runs/{run_id}`; `current` is an alias for the active paper run (404 when none) |
-| Pagination | `?limit=` (default 50, maximum 500) and `?cursor=`; newest first unless stated |
+| Pagination | `?limit=` (default 50, maximum 500), `?offset=` (items to skip; counted after the cursor when both are given) and `?cursor=`; newest first unless stated. Every list endpoint sets `meta.total`: the size of the whole filtered list, ignoring cursor, offset and limit (`null` on other endpoints). `GET /backtests` counts queued, running and failed backtests in it (WP-46a) |
 | Commands | `POST`; applied at the next kernel step; response is `202` with `{ "accepted": true, "applies_after": "<clock>" }` |
 | Malformed input | A body that does not parse is `422 unprocessable`; a bad query or path parameter is `400 bad_request`; both use the error envelope |
 | Auth | None on localhost in Phase 1. The server binds to loopback only, unless `server.allow_remote = true` and `server.access_token` is set; then every request needs `Authorization: Bearer <token>` (or `?token=` on `/ws`) |
@@ -30,6 +30,7 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 | GET | `/meta` | `version`, `feature_schema`, `market_model_version`, `active_run` (`run_id`, `status`, `mode`, `clock`, `sessions_done`, `sessions`, `truth_revealed`, or `null`), `universe_size`, `calendar` (`first_day`, `last_day`), `notice` (the synthetic-market sentence; then the null-market sentence when the active run, or without one the server's market, has `drift_scale = 0`; then a sentence for an exercise run) and `exercise` (the active run, or without one the server's preset, is an exercise run) |
 | GET | `/metrics` | `step_ms_p50`, `step_ms_p99`, `steps`, `events`, `events_per_sec`, `queue_depth`, `store_lag_events`, `clients`, `clients_dropped`, `backtests_running`, and `stages`: one row per kernel stage in pipeline order (`stage`, `count`, `total_ms`, `p50_ms`, `p99_ms`) over everything the process has run, paper and backtest |
 | GET | `/config/defaults` | The sections a new run starts from: `market`, `policy`, `strategies`, `siddhi`, `screener`, plus `burn_in_sessions` (20), `preset` (the server's `--preset`, or `null`) and `market_preset` (the server's `--market-preset`, or `null`; WP-44) |
+| GET | `/config/keys` | `ConfigKey[]`: every key a `set` override may name, `{ "key": "policy.risk_per_trade", "value": 0.005 }`, with its value in the defaults (no preset applied); see §8a |
 | GET | `/openapi.json` | The contract |
 
 ## 3. Runs and the clock
@@ -128,10 +129,30 @@ The regime's state probabilities are a filtered model posterior ([07 §2](07-sid
 | GET | `/runs/{id}/evaluation/calibration` | `CalibrationReport` |
 | GET | `/runs/{id}/truth/report` | `TruthReport`: inference scored against the hidden labels |
 | GET | `/runs/{id}/truth/symbols/{ticker}?day=` | The hidden labels for one symbol-day, **only for days the clock has passed** (409 otherwise, unless `?reveal=true` in a paper run, which marks the run as `truth_revealed`; the mark is stored and survives a restart) |
-| POST | `/backtests` | `{ "seeds": [1,2,3] \| { "from": 1, "count": 20 }, "sessions": 20, "label": "…", "starting_cash": …?, "start_day": …?, "burn_in_sessions": 20?, "preset": "exercise"?, "market_preset": "standard" \| "hard" \| "null"?, "market"/"policy"/"strategies"/"siddhi"/"screener": {…}? }` → `202` with `{ "report_id": "…" }`; 1 to 1,000 seeds; runs on the worker pool |
+| POST | `/backtests` | `{ "seeds": [1,2,3] \| { "from": 1, "count": 20 }, "sessions": 20, "label": "…", "starting_cash": …?, "start_day": …?, "burn_in_sessions": 20?, "preset": "exercise"?, "market_preset": "standard" \| "hard" \| "null"?, "market"/"policy"/"strategies"/"siddhi"/"screener": {…}?, "keep_events": false?, "set": { "<key>": value }?, "enable_only": ["orb_long", …]?, "sweep": { "<key>": [v1, v2, …] }? }` → `202` with `{ "report_id": "…", "report_ids": ["…"], "sweep_id": "sw_…" \| null }`; 1 to 1,000 seeds (points × seeds for a sweep); runs on the worker pool. `keep_events` stores every event of each seed's run (as `artha backtest --keep-events`), so its plans, decisions and orders can be listed. `set`, `enable_only` and `sweep` are §8a |
 | GET | `/backtests` | `BacktestListItem[]`: `report_id`, `label`, `status` (`queued`, `running`, `completed`, `failed`), `seeds_total`, `seeds_done`, `seeds` (same as `seeds_total`), `net_median`, `expectancy_r`, `error`; queued and running ones first on the first page |
 | GET | `/backtests/{report_id}` | `BacktestReport` (`409` with `{ seeds, seeds_done }` in `details` while it runs). `equity_band` holds one point per reported session, `{ day_index, p05, p50, p95 }`: session-close equity ÷ starting cash across the seeds that have that session (`day_index` 0 = the first session) |
 | DELETE | `/backtests/{report_id}` | Remove a report and its runs |
+| GET | `/backtests/compare?a=&b=&unpaired=` | `Comparison` of report `b` against report `a` (§8a); `422` when they cannot be paired and `unpaired` is not `true` |
+| GET | `/backtests/sweeps/{sweep_id}` | `SweepSummary` once every point is done (`404` before): `sweep_id`, `label`, `keys`, `points[]` with `report_id`, `set[]` (`{ key, value }`), `config_hash`, `trades`, `net_median`, `expectancy_r`, `sharpe`, `trials`, `dsr`, and `notice` |
+
+### 8a. Backtest methods and the case library (WP-46a)
+
+**Overrides by key.** A `set` key is a dotted path into the run configuration as it serialises: a section (`market`, `policy`, `strategies`, `siddhi`, `screener`) and field names (`policy.risk_per_trade`, `market.universe_size`, `policy.exec.commission_per_share`), or a top-level field (`sessions`, `start_day`, `burn_in_sessions`, `starting_cash`). In an array a segment picks the element whose `id` equals it, or the element at that index; `strategies.<id>.<field>` reaches a playbook's entry, and a field the entry lacks is one of its `params` (`strategies.orb_long.enabled`, `strategies.orb_long.target_r`). Sets apply after the presets and the section overrides, so a set wins. A key that names nothing is `422` with the nearest keys in the message and in `details.near`; `seed`, `id`, `mode`, `env`, `config_hash` and `label` cannot be set. `enable_only` enables exactly the named playbooks.
+
+**Sweeps.** `sweep` runs the grid of every combination (keys in sorted order, the first varying slowest; at most 64 points), one report per point, as one job. Every distinct configuration of the grid is a trial against every point's deflated Sharpe, on top of the earlier stored reports under the same label: a point's `trials` is the number of distinct configurations in the grid plus the earlier distinct configurations of the label. A configuration whose pooled Sharpe is undefined counts in `trials` but adds nothing to the Sharpe variance of the deflated Sharpe.
+
+**Comparison.** `Comparison` is `{ report_a, report_b, paired, resamples, metrics[], notice }`; each metric (`net_return`, `expectancy_r`, `max_drawdown`, `trades`) has `per_seed[]` (`{ seed, a, b, diff }`, `diff = b − a`, paired only), `mean_diff`, the 90 % bootstrap interval `lo`, `hi` (2,000 resamples over seeds, fixed seed; `null` with fewer than two seeds) and `n`. Paired comparison is refused unless both reports ran the same seeds, sessions, first day, burn-in and market section.
+
+**Cases.**
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/cases?group=&limit=&offset=` | `CaseListItem[]` sorted by id: `id`, `title`, `group`, `shows`, `level` (`run` \| `unit`), `covers[]`, `has_control`, `last_passed` (the last run through this server process, or `null`) |
+| GET | `/cases/{case_id}` | `CaseDetail`: `id`, `group`, `file` (the TOML text), `case` (the parsed `CaseFile`), `expectations[]`, `stored_hashes` (`main`, `control`, `unit`), `last` (`CaseResult` or `null`) |
+| POST | `/cases/{case_id}/run` | Body optional, `{ "paused": false }`. Runs the case and checks it (`CaseResult`: `passed`, `expectations[]` with `kind`, `run`, `note`, `passed`, `matched`, `count`, `expected`, `observed`; `hashes`, `stored_hashes`, `hash_ok`, `elapsed_ms`, `error`, `worked`), and stores its main run and control run as paper runs at speed 0 with every event kept, labelled `case: <id>` → `201` with `{ "case_id", "run_id", "control_run_id", "paused": false, "result" }`. With `"paused": true` the main run becomes the active paper run, created and not yet stepped, with the case's commands scheduled; step it with `POST /runs/current/clock` (`409` while another paper run is live; `422` for a unit case) |
+
+The server reads the case library from `artha --cases <dir>` (default `cases`, relative to where it was started).
 
 ## 9. WebSocket
 
@@ -212,3 +233,5 @@ WP-33 added the console's needs: `ticker` on plan, order, fill, trade and positi
 WP-42 (acceptance) added `truth_revealed` to `RunInfo`, stored with the run (store migration 3) and set the first time a run's truth is revealed; `stages` to `/metrics`; and made a backtest report's across-seed `expectancy_r` and `sharpe` `null` when no seed has a value (they were a spread of zeros) ([contract-changes.md](plan/contract-changes.md)).
 
 WP-44 added `market_preset` to `POST /runs`, `POST /backtests` and `/config/defaults`, `drift_scale` to the market section, the null-market sentence of `notice`, and `offset_delta` and `offset_weight` on each strategy row of a calibration report ([contract-changes.md](plan/contract-changes.md)).
+
+WP-46a added `offset` to every list query and `meta.total`; `keep_events`, `set`, `enable_only` and `sweep` to `POST /backtests` and `report_ids` and `sweep_id` to its response; `GET /backtests/compare`, `GET /backtests/sweeps/{sweep_id}`, `GET /config/keys`; the case routes; and the market scripts of [05 §9](05-mock-market.md) in `MarketConfig.scripts` ([contract-changes.md](plan/contract-changes.md)).

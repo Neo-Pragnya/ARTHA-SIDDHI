@@ -1,0 +1,41 @@
+id = "market.regime_chop"
+title = "A chop regime day: the regime posterior against the truth label"
+shows = "docs/07-siddhi-inference.md#3-market-regime"
+level = "run"
+covers = ["regime:chop"]
+
+[run]
+seed = 1
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 12 }
+
+[[expect]]
+kind = "truth"
+day_offset = 0
+symbol = 1
+regime = "chop"
+note = "the hidden regime of the session is chop"
+
+[[expect]]
+kind = "regime"
+day_offset = 0
+minute = 5
+p = { bear = 0.016805788891719423, bull = 0.9420338946312173, chop = 0.031160301063687328, stress = 0.010000015413375868 }
+truth = "chop"
+state = "bull"
+note = "the regime posterior at 09:35"
+
+[[expect]]
+kind = "regime"
+day_offset = 0
+minute = 360
+p = { bear = 0.011429224023103781, bull = 0.9542397451470406, chop = 0.024331030817857917, stress = 0.010000000011997795 }
+truth = "chop"
+state = "bull"
+note = "and at 15:30"
+
+[explain]
+setup = "A natural run: seed 1, a 12-symbol universe, 1 session(s), the exercise preset and the default playbooks (dev seed). "
+text = "The market regime model is fitted on the benchmark's history; the truth regime of the session is hidden from it. The posterior need not agree with the label (see evaluation.truth_report for how often it does)."

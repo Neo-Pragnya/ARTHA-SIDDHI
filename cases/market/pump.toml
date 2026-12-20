@@ -1,0 +1,93 @@
+id = "market.pump"
+title = "The pump_classic pattern: quiet sessions, then rallies on promotions; the pump score rises with it"
+shows = "docs/05-mock-market.md#9-determinism-addressing-and-the-provider"
+level = "run"
+covers = ["topic:market:pump", "topic:market:catalyst"]
+
+[run]
+seed = 7
+sessions = 9
+preset = "exercise"
+enable_only = []
+market = { universe_size = 15, scripts = [
+  { type = "pump_classic", symbol = 5 },
+] }
+set = { "policy.min_price" = 0.5, "policy.max_spread_bps" = 1000.0, "policy.restricted_catalysts" = [], "policy.pump_block" = 100.0 }
+commands = [
+  { day_offset = 4, minute = 60, command = { type = "manual_order", symbol = 5, side = "buy", qty = 10, kind = { type = "market" }, stop_px = 0.5 } },
+  { day_offset = 6, minute = 60, command = { type = "manual_order", symbol = 5, side = "buy", qty = 10, kind = { type = "market" }, stop_px = 0.5 } },
+  { day_offset = 7, minute = 60, command = { type = "manual_order", symbol = 5, side = "buy", qty = 10, kind = { type = "market" }, stop_px = 0.5 } },
+  { day_offset = 8, minute = 60, command = { type = "manual_order", symbol = 5, side = "buy", qty = 10, kind = { type = "market" }, stop_px = 0.5 } },
+]
+
+[[expect]]
+kind = "truth"
+symbol = 5
+day_offset = 4
+episode = "consolidation"
+episode_day = 4
+catalyst = { absent = true }
+gap = -0.016145273
+note = "the truth of offset 4"
+
+[[expect]]
+kind = "truth"
+symbol = 5
+day_offset = 6
+episode = "rally"
+episode_day = 0
+catalyst = 2010100006
+gap = 0.495654005
+note = "the truth of offset 6"
+
+[[expect]]
+kind = "truth"
+symbol = 5
+day_offset = 7
+episode = "rally"
+episode_day = 1
+catalyst = 2010200006
+gap = 0.380190544
+note = "the truth of offset 7"
+
+[[expect]]
+kind = "truth"
+symbol = 5
+day_offset = 8
+episode = "rally"
+episode_day = 2
+catalyst = 2010300006
+gap = 0.282469051
+note = "the truth of offset 8"
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+day_offset = 4
+"check.pump_risk.value" = 0.0
+note = "the screener's pump score of symbol 5 at 10:30 on offset 4"
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+day_offset = 6
+"check.pump_risk.value" = 47.656440746
+note = "the screener's pump score of symbol 5 at 10:30 on offset 6"
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+day_offset = 7
+"check.pump_risk.value" = 62.53245415
+note = "the screener's pump score of symbol 5 at 10:30 on offset 7"
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+day_offset = 8
+"check.pump_risk.value" = 60.610100594
+note = "the screener's pump score of symbol 5 at 10:30 on offset 8"
+
+[explain]
+setup = "Seed 7, a 15-symbol universe (symbol 5 is a nano cap), nine sessions, no playbooks. Symbol 5 runs the pump_classic script. A manual buy of 10 shares is sent at 10:30 on offsets 4, 6, 7 and 8 only to read the pump score from the gate; min_price, max_spread_bps, restricted_catalysts and pump_block are relaxed so that they are approved."
+text = "pump_classic gives the symbol quiet sessions and then a rally episode with a promotion catalyst each day; the screener's pump score, read by the gate's PumpRisk check, climbs through the rally. The catalysts are the truth's catalyst field (a promotion is a restricted kind by default, risk.event_restricted)."

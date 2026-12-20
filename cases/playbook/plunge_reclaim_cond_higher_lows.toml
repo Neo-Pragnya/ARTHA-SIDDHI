@@ -1,0 +1,32 @@
+id = "playbook.plunge_reclaim_cond_higher_lows"
+title = "plunge_reclaim_long: the setup nearly forms but the count of higher lows fails"
+shows = "docs/08-strategies-and-plans.md#43-plunge_reclaim_long--reversal-after-a-morning-plunge-latemorning"
+level = "run"
+covers = ["condition:plunge_reclaim_long:intraday.higher_lows"]
+
+[run]
+seed = 1
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "plunge_reclaim_long"
+symbol = 16
+day_offset = 0
+minute = 65
+code = "no_setup"
+failed = ["intraday.higher_lows"]
+"evidence.intraday.higher_lows.missing" = false
+"evidence.intraday.higher_lows.norm" = { absent = true }
+"evidence.intraday.higher_lows.note" = ">= 1: fail"
+"evidence.intraday.higher_lows.value" = 0.0
+"evidence.intraday.higher_lows.weight" = 0.0
+note = "Every other forming and setup condition of plunge_reclaim_long passes; intraday.higher_lows fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows plunge_reclaim_long on symbol 16 at 10:35."
+text = "Every other forming and setup condition of plunge_reclaim_long passes; intraday.higher_lows fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

@@ -130,6 +130,44 @@ pub async fn config_defaults(State(state): State<AppState>) -> Ok200<ConfigDefau
     ok(state.0.defaults.view(), Meta::system())
 }
 
+/// Every key a `set` override may name (`POST /backtests` `set` and `sweep`, `artha backtest
+/// --set`), with its default value: dotted paths into the run configuration as it serialises.
+#[utoipa::path(get, path = "/api/v1/config/keys", tag = "system",
+    responses((status = 200, description = "Settable keys and their defaults", body = Envelope<Vec<ConfigKey>>),
+              (status = "default", description = "Error", body = ErrorBody)))]
+pub async fn config_keys(State(state): State<AppState>) -> crate::error::ApiResult<Ok200<Vec<ConfigKey>>> {
+    let d = crate::cases::runner::case_defaults(&state.0.defaults);
+    let cfg = d.config(
+        artha_core::ids::RunId::from_u64(0),
+        RunMode::Backtest,
+        0,
+        1,
+        None,
+        None,
+        None,
+        &crate::state::RunOverrides::default(),
+    )?;
+    let keys = crate::methods::settable_keys(&cfg);
+    let root = serde_json::to_value(&cfg).map_err(|e| crate::error::ApiError::internal(e.to_string()))?;
+    let items = keys
+        .into_iter()
+        .map(|k| {
+            let value = crate::methods::default_of(&root, &k);
+            ConfigKey { key: k, value }
+        })
+        .collect();
+    Ok(ok(items, Meta::system()))
+}
+
+/// One settable key.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct ConfigKey {
+    /// Dotted key.
+    pub key: String,
+    /// Its value in the server's defaults (no preset applied).
+    pub value: serde_json::Value,
+}
+
 /// The OpenAPI document (not wrapped in an envelope).
 #[utoipa::path(get, path = "/api/v1/openapi.json", tag = "system",
     responses((status = 200, description = "The OpenAPI document", body = Object),

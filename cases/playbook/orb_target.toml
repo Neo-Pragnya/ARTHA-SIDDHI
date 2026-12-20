@@ -1,0 +1,45 @@
+id = "playbook.orb_target"
+title = "orb_long forms, enters and reaches its target"
+shows = "docs/08-strategies-and-plans.md#41-orb_long--opening-range-breakout-open"
+level = "run"
+covers = ["playbook:orb_long:target", "exit:target", "plan_status:open", "plan_status:closed", "plan_status:working", "plan_status:approved", "plan_status:sized", "plan_status:proposed"]
+
+[run]
+seed = 12
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "orb_long"
+symbol = 4
+day_offset = 0
+status = "closed"
+id = 1
+minute = 20
+entry = { limit = 110.35, trigger = 110.32, type = "stop_limit" }
+stop_px = 110.06
+target_px = 110.84
+r_per_share = 0.26
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the orb_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "orb_long"
+symbol = 4
+day_offset = 0
+exit = "target"
+entry_minute = 21
+minute = 29
+entry_px = 110.34
+exit_px = 110.84
+qty = 90
+r = 1.910587094
+note = "the trade exits by target"
+
+[explain]
+setup = "A natural session: seed 12, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 4."
+text = "The opening range breaks upward on rising relative volume; the stop-limit entry fills and the price reaches the 2R target."

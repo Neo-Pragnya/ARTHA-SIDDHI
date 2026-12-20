@@ -18,6 +18,10 @@ labels **beside** the events (`SessionData.truth`), never inside them. Results a
 - `MarketConfig.drift_scale` (0–2, refused outside; docs/05 §4.1, ADR 017) multiplies every directional term:
   `MarketDay::with_drift_scale`, `Profile::scaled`, the skeleton's gaps and episode drift, the Range pull. Every
   draw is unchanged, so `drift_scale = 1` is bit-identical and 0 gives the null market.
+- Symbol-day scripts of the case library (WP-46, `scripted`): `path` (a piecewise-linear price line with optional
+  noise and volume line; closes on the line at `noise = 0`), `halt` (forced, `NewsPending`), `spread`, `volume`,
+  `stale` (bars withheld). `ScriptPlan.day: DayScripts`; `scripted::{line_at, apply_path, PathSpec, RenderMods}`.
+  Each changes one symbol-day only (other symbols bit-identical); a scripted truth row has `scripted: true`.
 - `WarmupData` (daily bars and realised variance per warm-up session, the last
   `intraday_history_days` of minute bars, benchmark history, `first_day`); `SessionData { day, events, truth }`.
 - Model pieces, public for tests and tools: `rng` (addressed streams), `tables::*` (the docs/05 tables,
@@ -49,6 +53,7 @@ labels **beside** the events (`SessionData.truth`), never inside them. Results a
 
 ```bash
 cargo test -p artha-market              # unit tests + tests/provider.rs (determinism, order, splice, scripts)
+                                        # + tests/scripted.rs (path, halt, spread, volume, stale)
 make market-stats                       # docs/05 §11 targets, seeds 1–10, 200 symbols, 250 sessions (release),
                                         # and tests/null_market.rs: no drift and no momentum per day type on the null market
 cargo bench -p artha-market             # session_200_symbols (budget ≤ 40 ms)

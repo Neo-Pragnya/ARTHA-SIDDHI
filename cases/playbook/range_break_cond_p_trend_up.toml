@@ -1,0 +1,32 @@
+id = "playbook.range_break_cond_p_trend_up"
+title = "range_break_long: the setup nearly forms but the trend-up day-type probability fails"
+shows = "docs/08-strategies-and-plans.md#45-range_break_long--afternoon-range-break-afternoon"
+level = "run"
+covers = ["condition:range_break_long:day_type.p_trend_up"]
+
+[run]
+seed = 2
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "range_break_long"
+symbol = 17
+day_offset = 0
+minute = 280
+code = "no_setup"
+failed = ["day_type.p_trend_up"]
+"evidence.day_type.p_trend_up.missing" = false
+"evidence.day_type.p_trend_up.norm" = { absent = true }
+"evidence.day_type.p_trend_up.note" = ">= 0.35: fail"
+"evidence.day_type.p_trend_up.value" = 0.000294378
+"evidence.day_type.p_trend_up.weight" = 0.0
+note = "Every other forming and setup condition of range_break_long passes; day_type.p_trend_up fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 2, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows range_break_long on symbol 17 at 14:10."
+text = "Every other forming and setup condition of range_break_long passes; day_type.p_trend_up fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

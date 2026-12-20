@@ -1,0 +1,47 @@
+id = "playbook.range_break_target"
+title = "range_break_long breaks out of an afternoon range and reaches its target"
+shows = "docs/08-strategies-and-plans.md#45-range_break_long--afternoon-range-break-afternoon"
+level = "run"
+covers = ["playbook:range_break_long:target", "exit:target", "order_role:take_profit"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+] }
+
+[[expect]]
+kind = "plan"
+strategy = "range_break_long"
+symbol = 3
+day_offset = 0
+status = "closed"
+id = 1
+minute = 290
+entry = { limit = 51.23, trigger = 51.22, type = "stop_limit" }
+stop_px = 51.13
+target_px = 51.4
+r_per_share = 0.09
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the range_break_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "range_break_long"
+symbol = 3
+day_offset = 0
+exit = "target"
+entry_minute = 295
+minute = 306
+entry_px = 51.23
+exit_px = 51.4
+qty = 195
+r = 1.871167521
+note = "the trade exits by target"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.39 (found by a search over dev-seed paths): a morning rise, a tight range through the early afternoon, then a break upward."
+text = "After 14:00 the price sits at the top of a tight 30-minute range above VWAP; the plan's entry fills and the 2R target is reached."

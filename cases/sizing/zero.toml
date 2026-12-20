@@ -1,0 +1,32 @@
+id = "sizing.zero"
+title = "Nothing can be sized when the loss per share is not positive or there is no reference price: binding Zero"
+shows = "docs/09-portfolio-and-risk.md#41-size-of-one-plan"
+level = "unit"
+covers = ["sizing:zero"]
+why_unit = "Every plan the playbooks build has a positive R per share and a limit or stop-limit entry with its own price, so the kernel never asks the sizer to size a plan with no loss or no reference price. The unit function sizes a sample plan three ways."
+unit = "sizing_zero"
+
+[[expect]]
+kind = "unit"
+step = "normal"
+binding = "position_cap"
+qty = 943
+note = "the sample plan (stop-limit entry, trigger $10.60, R per share $0.40) sizes normally"
+
+[[expect]]
+kind = "unit"
+step = "no loss"
+binding = "zero"
+qty = 0
+note = "with r_per_share and the cost estimate at 0 the loss is 0: binding Zero"
+
+[[expect]]
+kind = "unit"
+step = "no price"
+binding = "zero"
+qty = 0
+note = "a market entry with no ask has no reference price: binding Zero"
+
+[explain]
+setup = "A $100,000 flat account; the sample plan of artha-core (symbol 1, stop-limit entry with trigger $10.60 and limit $10.65, stop $10.20); adv20 1,000,000 and 2,000 shares a minute."
+text = "loss = r_per_share + est_cost_per_share must be positive and E must exist; otherwise every bound is zero and the binding is Zero."

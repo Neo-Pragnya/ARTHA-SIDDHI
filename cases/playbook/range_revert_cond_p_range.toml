@@ -1,0 +1,32 @@
+id = "playbook.range_revert_cond_p_range"
+title = "range_revert_long: the setup nearly forms but the range-day probability fails"
+shows = "docs/08-strategies-and-plans.md#44-range_revert_long--range-reversion-midday--disabled-by-default"
+level = "run"
+covers = ["condition:range_revert_long:day_type.p_range"]
+
+[run]
+seed = 1
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "range_revert_long"
+symbol = 2
+day_offset = 0
+minute = 205
+code = "no_setup"
+failed = ["day_type.p_range"]
+"evidence.day_type.p_range.missing" = false
+"evidence.day_type.p_range.norm" = { absent = true }
+"evidence.day_type.p_range.note" = ">= 0.55: fail"
+"evidence.day_type.p_range.value" = 0.479126971
+"evidence.day_type.p_range.weight" = 0.0
+note = "Every other forming and setup condition of range_revert_long passes; day_type.p_range fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows range_revert_long on symbol 2 at 12:55."
+text = "Every other forming and setup condition of range_revert_long passes; day_type.p_range fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

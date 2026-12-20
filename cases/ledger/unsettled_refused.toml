@@ -1,0 +1,60 @@
+id = "ledger.unsettled_refused"
+title = "A buy that would need unsettled cash is refused"
+shows = "docs/09-portfolio-and-risk.md#2-ledger"
+level = "run"
+covers = ["topic:ledger:unsettled_refused"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+starting_cash = 10000.0
+enable_only = []
+set = { "policy.buckets.open.weight_num" = 1000, "policy.buckets.late_morning.weight_num" = 1000, "policy.max_position_frac" = 1.0, "policy.max_symbol_frac" = 1.0, "policy.max_gross_frac" = 1.0, "policy.max_sector_frac" = 1.0, "policy.max_open_risk" = 1.0, "policy.risk_per_trade" = 1.0 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 180, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 40, command = { type = "close_position", symbol = 3 } },
+  { day_offset = 0, minute = 90, command = { type = "manual_order", symbol = 3, side = "buy", qty = 180, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 180, kind = { type = "market" }, stop_px = 49.0 } },
+  { day_offset = 0, minute = 40, command = { type = "close_position", symbol = 3 } },
+  { day_offset = 0, minute = 90, command = { type = "manual_order", symbol = 3, side = "buy", qty = 10, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+minute = 90
+approved = false
+failed = ["insufficient_cash"]
+"check.insufficient_cash.value" = 9046.809
+"check.insufficient_cash.limit" = 1000.0
+note = "the second buy needs about $9,000 but settled cash less reservations is about $1,000: the proceeds of the first sale are unsettled"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "sell"
+d_unsettled = 8999.71992
+settles_on = "2025-01-03"
+after = { reserved = 0.0, settled = 1000.0, unsettled = 8999.71992 }
+note = "the first sale's proceeds are unsettled until the next session"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+minute = 90
+approved = true
+"check.insufficient_cash.value" = 502.6005
+"check.insufficient_cash.limit" = 1000.0
+note = "a buy of 10 shares fits in the settled cash and is approved"
+
+[explain]
+setup = "A $10,000 account; symbol 3 is flat at $50.00. 180 shares are bought at 10:00 and closed at 10:10; a second buy of 180 shares is sent at 11:00, in the next bucket. The two buckets' weights and the position and exposure limits are raised so that only cash binds."
+text = "Buys are paid from settled cash only (a cash account): after the round trip almost all of the account is unsettled until the next open, so InsufficientCash fails."

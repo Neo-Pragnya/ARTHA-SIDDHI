@@ -1,0 +1,32 @@
+id = "evaluation.truth_report"
+title = "The truth report: inference scored against the hidden labels"
+shows = "docs/11-evaluation-and-backtest.md"
+level = "run"
+covers = ["topic:evaluation:truth_report"]
+
+[run]
+seed = 7
+sessions = 3
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 12 }
+
+[[expect]]
+kind = "truth_report"
+sessions = 3
+regime_accuracy = 0.0
+regime_accuracy_climatology = 1.0
+labeller_accuracy = 0.848484848
+episode_top1 = 0.151515152
+day_type = [
+  { at = "10:00", log_loss = 0.918147425491236, log_loss_freq = 1.2474518391047635, log_loss_uniform = 1.6094379124341003, n = 33, top1 = 0.6363636363636364, top1_climatology = 0.5757575757575758 },
+  { at = "11:00", log_loss = 0.8209530038169205, log_loss_freq = 1.2474518391047635, log_loss_uniform = 1.6094379124341003, n = 33, top1 = 0.696969696969697, top1_climatology = 0.5757575757575758 },
+  { at = "13:00", log_loss = 0.6943081870576895, log_loss_freq = 1.2474518391047635, log_loss_uniform = 1.6094379124341003, n = 33, top1 = 0.7878787878787878, top1_climatology = 0.5757575757575758 },
+  { at = "15:00", log_loss = 0.5929646253813673, log_loss_freq = 1.2474518391047635, log_loss_uniform = 1.6094379124341003, n = 33, top1 = 0.8181818181818182, top1_climatology = 0.5757575757575758 },
+]
+vol_ratio = 1.882930295
+note = "the report of GET /runs/{id}/truth/report for this run"
+
+[explain]
+setup = "A natural run: seed 7, a 12-symbol universe, 3 session(s), the exercise preset and the default playbooks (dev seed). "
+text = "After each session the truth is revealed to the evaluation (never to the kernel): regime and day-type scores against climatology and uniform baselines, the labeller's accuracy, the volatility forecast's ratio and error."

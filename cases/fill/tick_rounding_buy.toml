@@ -1,0 +1,32 @@
+id = "fill.tick_rounding_buy"
+title = "A buy fill price is rounded up to the tick"
+shows = "docs/10-paper-execution.md#3-fill-rules"
+level = "run"
+covers = ["topic:fill:tick_rounding_buy"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+minute = 31
+px = 50.03
+qty = 100
+ref_px = 50.0
+slippage_bps = 6.0
+note = "o + half + imp is between ticks; the buy pays the next tick up"
+
+[explain]
+setup = "As fill.market: symbol 3 rises from $50.00 at 10:00; a market buy of 100 shares is sent at 10:00."
+text = "o + half + imp is not on the tick; a buy is rounded up (against the account)."

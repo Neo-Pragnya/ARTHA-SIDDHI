@@ -1,0 +1,42 @@
+id = "time.last_minutes"
+title = "No entries in the last minutes of the session"
+shows = "docs/08-strategies-and-plans.md#2-time-buckets"
+level = "run"
+covers = ["topic:time:last_minutes"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 372, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+commands = [
+  { day_offset = 0, minute = 365, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+minute = 372
+approved = false
+failed = ["bucket_closed"]
+note = "at 15:42 the close bucket is past its entry cut-off (20 minutes before its end): BucketClosed"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+minute = 365
+approved = true
+note = "at 15:35 the same order is approved"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual buy of 100 shares is sent at 15:42; the control run sends it at 15:35."
+text = "The PowerHour bucket (15:00-16:00) has entry_cutoff_min = 20: no entry after 15:40; positions are flat by 15:50."

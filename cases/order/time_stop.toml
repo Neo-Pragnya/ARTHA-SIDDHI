@@ -1,0 +1,44 @@
+id = "order.time_stop"
+title = "The time stop sends a market exit order"
+shows = "docs/08-strategies-and-plans.md#5-position-management"
+level = "run"
+covers = ["topic:order:time_stop"]
+
+[run]
+seed = 36
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "order"
+symbol = 1
+role = "exit"
+order_kind = "market"
+qty = 80
+statuses = ["new", "filled"]
+minute = 135
+note = "a market exit order is created at the plan's time stop"
+
+[[expect]]
+kind = "trade"
+symbol = 1
+exit = "time_stop"
+entry_minute = 16
+minute = 136
+exit_px = 125.11
+r = 0.509346967
+note = "the trade closes with exit reason time_stop"
+
+[[expect]]
+kind = "order"
+symbol = 1
+role = "stop_loss"
+statuses = ["held", "new", "cancelled"]
+reason = "exit: TimeStop"
+note = "the bracket's stop is cancelled when the position is exited"
+
+[explain]
+setup = "A natural session: seed 36, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 1 (the orb_long trade of playbook.orb_time_stop)."
+text = "At time_stop the kernel cancels the bracket's working children and sends a market sell for the position."

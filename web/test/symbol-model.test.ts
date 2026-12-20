@@ -133,6 +133,7 @@ const truth: TruthSymbolDay = {
   hod_min: 380,
   lod_min: 12,
   halts: 0,
+  scripted: false,
 };
 
 describe('truth', () => {

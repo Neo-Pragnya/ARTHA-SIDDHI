@@ -1,0 +1,32 @@
+id = "abstain.no_setup"
+title = "NoSetup: the playbook's setup conditions are not met"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["abstain:no_setup"]
+
+[run]
+seed = 1
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "orb_long"
+symbol = 18
+day_offset = 0
+minute = 25
+code = "no_setup"
+failed = ["intraday.rvol_tod"]
+"evidence.intraday.rvol_tod.missing" = false
+"evidence.intraday.rvol_tod.norm" = { absent = true }
+"evidence.intraday.rvol_tod.note" = ">= 1.5: fail"
+"evidence.intraday.rvol_tod.value" = 1.406373814
+"evidence.intraday.rvol_tod.weight" = 0.0
+note = "NoSetup carries every forming and setup condition with its value, threshold and pass or fail."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows orb_long on symbol 18 at 09:55."
+text = "NoSetup carries every forming and setup condition with its value, threshold and pass or fail."

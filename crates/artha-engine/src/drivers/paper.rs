@@ -35,6 +35,7 @@ pub struct PaperSession {
     kernel: Kernel,
     pending: VecDeque<InputEvent>,
     commands: VecDeque<Command>,
+    scheduled: Vec<InputEvent>,
     truth: Vec<TruthSession>,
     hasher: OutputHasher,
     exhausted: bool,
@@ -54,6 +55,7 @@ impl PaperSession {
             kernel,
             pending: VecDeque::new(),
             commands: VecDeque::new(),
+            scheduled: Vec::new(),
             truth: Vec::new(),
             hasher: OutputHasher::new(),
             exhausted: false,
@@ -63,6 +65,15 @@ impl PaperSession {
     /// Queues a command; it is applied before the next input event.
     pub fn queue_command(&mut self, cmd: Command) {
         self.commands.push_back(cmd);
+    }
+
+    /// Schedules input events (commands of a case, WP-46) at fixed times: each is merged into its
+    /// session's events by [`InputEvent::order_key`] when that session is loaded, so a command at the
+    /// close time of a minute applies after that minute's bars. Events timed before the next session
+    /// to load are stepped at the start of it; events after the last session are never stepped.
+    pub fn schedule(&mut self, events: impl IntoIterator<Item = InputEvent>) {
+        self.scheduled.extend(events);
+        self.scheduled.sort_by_key(InputEvent::order_key);
     }
 
     /// Time of the next input event, if any (loads the next session when needed).
@@ -152,7 +163,16 @@ impl PaperSession {
             match self.market.next_session() {
                 Some(s) => {
                     self.truth.push(s.truth);
-                    self.pending.extend(s.events);
+                    let close = s.events.last().map_or(Ts::EPOCH, InputEvent::ts);
+                    let k = self.scheduled.partition_point(|e| e.ts() <= close);
+                    if k == 0 {
+                        self.pending.extend(s.events);
+                    } else {
+                        let mut evs = s.events;
+                        evs.extend(self.scheduled.drain(..k));
+                        evs.sort_by_key(InputEvent::order_key);
+                        self.pending.extend(evs);
+                    }
                 }
                 None => self.exhausted = true,
             }

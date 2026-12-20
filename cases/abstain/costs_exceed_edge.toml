@@ -1,0 +1,31 @@
+id = "abstain.costs_exceed_edge"
+title = "CostsExceedEdge: the gross edge is enough but costs take it below min_edge_r"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["abstain:costs_exceed_edge"]
+
+[run]
+seed = 1
+sessions = 1
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "orb_long"
+symbol = 14
+day_offset = 0
+minute = 25
+code = "costs_exceed_edge"
+failed = ["outcome.exp_r_net_lo"]
+"evidence.outcome.exp_r_net_lo.missing" = false
+"evidence.outcome.exp_r_net_lo.norm" = { absent = true }
+"evidence.outcome.exp_r_net_lo.note" = ">= 0.05: fail"
+"evidence.outcome.exp_r_net_lo.value" = -0.730760181
+"evidence.outcome.exp_r_net_lo.weight" = 0.0
+note = "exp_r_gross >= min_edge_r but exp_r_net_lo < min_edge_r (0.05): the costs of the round trip take the edge away."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 1 session(s), burn-in 0, the default configuration (no preset) with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows orb_long on symbol 14 at 09:55."
+text = "exp_r_gross >= min_edge_r but exp_r_net_lo < min_edge_r (0.05): the costs of the round trip take the edge away."

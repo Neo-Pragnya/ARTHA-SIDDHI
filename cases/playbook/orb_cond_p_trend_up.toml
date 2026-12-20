@@ -1,0 +1,32 @@
+id = "playbook.orb_cond_p_trend_up"
+title = "orb_long: the setup nearly forms but the trend-up day-type probability fails"
+shows = "docs/08-strategies-and-plans.md#41-orb_long--opening-range-breakout-open"
+level = "run"
+covers = ["condition:orb_long:day_type.p_trend_up"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "orb_long"
+symbol = 8
+day_offset = 0
+minute = 35
+code = "no_setup"
+failed = ["day_type.p_trend_up"]
+"evidence.day_type.p_trend_up.missing" = false
+"evidence.day_type.p_trend_up.norm" = { absent = true }
+"evidence.day_type.p_trend_up.note" = ">= 0.35: fail"
+"evidence.day_type.p_trend_up.value" = 0.329489809
+"evidence.day_type.p_trend_up.weight" = 0.0
+note = "Every other forming and setup condition of orb_long passes; day_type.p_trend_up fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 3, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows orb_long on symbol 8 at 10:05."
+text = "Every other forming and setup condition of orb_long passes; day_type.p_trend_up fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

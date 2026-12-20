@@ -1,0 +1,46 @@
+id = "risk.outside_session"
+title = "An entry outside the regular session is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:outside_session"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = -30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["outside_session", "bucket_closed", "bucket_envelope"]
+"check.outside_session.value" = 1.0
+"check.outside_session.limit" = 0.0
+minute = -30
+note = "OutsideSession passes only in the regular session (or the pre-market when allow_premarket is true)."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.outside_session.value" = 0.0
+"check.outside_session.limit" = 0.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual buy is sent at 09:00, in the pre-market, with allow_premarket false."
+text = "OutsideSession passes only in the regular session (or the pre-market when allow_premarket is true). At 09:00 the pre-market bucket is disabled, so BucketClosed fails too and its envelope is $0."

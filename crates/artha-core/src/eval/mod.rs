@@ -221,7 +221,9 @@ impl EvalSummary {
     }
 }
 
+mod compare;
 mod report;
+pub use compare::{ComparedMetric, Comparison, SeedValue};
 
 pub use report::{
     BacktestReport, CalibrationReport, Confusion, EquityBandPoint, FirstConfident, FirstConfidentAt,

@@ -1,0 +1,47 @@
+id = "abstain.stale_data"
+title = "StaleData: the first bar after a gap in a symbol's data marks it stale for that scan"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["abstain:stale_data", "topic:market:stale_symbol"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+  { type = "stale", symbol = 3, day_offset = 0, from_minute = 269, minutes = 30 },
+] }
+
+[[expect]]
+kind = "abstention"
+symbol = 3
+strategy = "range_break_long"
+code = "stale_data"
+minute = 300
+failed = []
+"evidence.candidate.eligible.missing" = false
+"evidence.candidate.eligible.norm" = { absent = true }
+"evidence.candidate.eligible.note" = "rejected: StaleData"
+"evidence.candidate.eligible.value" = 0.0
+"evidence.candidate.eligible.weight" = 0.0
+note = "at 14:30 the first bar after the gap (14:29) has arrived with 30 bars missing: the features are stale and range_break_long abstains with StaleData"
+
+[[expect]]
+kind = "abstention"
+symbol = 3
+code = "stale_data"
+count = 1
+note = "only that scan: the next bar clears the flag"
+
+[[expect]]
+kind = "bar"
+symbol = 3
+minute = 280
+count = 0
+note = "no bar of symbol 3 is delivered between 13:59 and 14:28"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.39 (found by a search over dev-seed paths): a morning rise, a tight afternoon range and a break upward (the path of playbook.range_break_target). The bars of symbol 3 from 13:59 to 14:28 are withheld (a stale script)."
+text = "The features mark a symbol stale on the bar that arrives after missing bars (quality.stale = missing > 0); the screener then rejects it with StaleData and row 1 records the abstention. While no bar arrives at all, the features keep their last state: the risk gate's StaleData check, which uses the age of the quote and features, is what blocks an entry then (risk.stale_data). See findings.md."

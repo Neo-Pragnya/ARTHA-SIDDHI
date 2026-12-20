@@ -57,6 +57,27 @@ fn row_1_candidate_and_inference() {
 }
 
 #[test]
+fn data_rejection_names_the_first_data_reason() {
+    let mut c = samples::candidate();
+    assert_eq!(
+        crate::data_rejection(&c),
+        None,
+        "an eligible candidate has no row-1 abstention"
+    );
+    c.eligible = false;
+    c.rejections = vec![RejectCode::SpreadWide];
+    assert_eq!(crate::data_rejection(&c), None, "a non-data rejection is a skip");
+    c.rejections = vec![RejectCode::Halted, RejectCode::StaleData, RejectCode::NotWarm];
+    let (code, ev) = crate::data_rejection(&c).unwrap();
+    assert_eq!(
+        code,
+        AbstainCode::NotWarm,
+        "NotWarm, StaleData, Halted in that order"
+    );
+    assert_eq!(ev[0].key, "candidate.eligible");
+}
+
+#[test]
 fn row_2_regime() {
     let base = orb();
     let d = draft(&base);

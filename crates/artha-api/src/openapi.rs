@@ -1,6 +1,6 @@
 //! The OpenAPI document generated from the Rust types (`artha openapi > web/openapi.json`).
 
-use crate::routes::{backtests, evaluation, market, plans, portfolio, runs, screener, system};
+use crate::routes::{backtests, cases, evaluation, market, plans, portfolio, runs, screener, system};
 use std::sync::OnceLock;
 use utoipa::OpenApi;
 
@@ -15,7 +15,7 @@ its payload schemas (`ClockState`, `ScreenerSnapshot`, `SymbolLive`, `AlertData`
         license(name = "UNLICENSED")
     ),
     paths(
-        system::health, system::meta, system::metrics, system::config_defaults, system::openapi_json,
+        system::health, system::meta, system::metrics, system::config_defaults, system::config_keys, system::openapi_json,
         runs::list_runs, runs::create_run, runs::get_run, runs::delete_run, runs::post_clock, runs::get_clock,
         market::symbols, market::symbol, market::bars, market::indicators, market::features, market::catalysts, market::halts,
         screener::screener, screener::screener_history, screener::regime, screener::regime_history,
@@ -28,6 +28,8 @@ its payload schemas (`ClockState`, `ScreenerSnapshot`, `SymbolLive`, `AlertData`
         evaluation::trades, evaluation::evaluation, evaluation::groups, evaluation::calibration,
         evaluation::truth_report, evaluation::truth_symbol,
         backtests::create_backtest, backtests::list_backtests, backtests::get_backtest, backtests::delete_backtest,
+        backtests::compare, backtests::get_sweep,
+        cases::list_cases, cases::get_case, cases::run_case,
     ),
     components(schemas(
         crate::error::ErrorBody,
@@ -53,7 +55,8 @@ its payload schemas (`ClockState`, `ScreenerSnapshot`, `SymbolLive`, `AlertData`
         (name = "plans", description = "Plans, decisions, policy, kill switch, strategies"),
         (name = "portfolio", description = "Portfolio, positions, ledger, orders, fills"),
         (name = "evaluation", description = "Trades, evaluation, calibration, truth"),
-        (name = "backtests", description = "Multi-seed backtests"),
+        (name = "backtests", description = "Multi-seed backtests, sweeps and paired comparisons"),
+        (name = "cases", description = "The case library: worked examples that are also tests"),
     )
 )]
 pub struct ApiDoc;

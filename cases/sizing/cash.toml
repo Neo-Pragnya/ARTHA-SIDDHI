@@ -1,0 +1,39 @@
+id = "sizing.cash"
+title = "The cash bound binds: available cash / (E x (1 + market_buffer))"
+shows = "docs/09-portfolio-and-risk.md#41-size-of-one-plan"
+level = "run"
+covers = ["sizing:cash"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+  { type = "path", symbol = 4, day_offset = 0, waypoints = [[0, 40.0], [390, 40.0]] },
+] }
+set = { "policy.max_position_frac" = 1.0, "policy.buckets.afternoon.weight_num" = 1000, "policy.max_symbol_frac" = 1.0, "policy.max_sector_frac" = 1.0, "policy.buckets.open.weight_num" = 1000 }
+commands = [
+  { day_offset = 0, minute = 15, command = { type = "manual_order", symbol = 4, side = "buy", qty = 1500, kind = { type = "market" }, stop_px = 39.5 } },
+]
+
+[[expect]]
+kind = "allocation"
+symbol = 3
+strategy = "range_break_long"
+binding = "cash"
+qty = 777
+qty_by_risk = 1753
+qty_by_cash = 777
+qty_by_position_cap = 1952
+qty_by_liquidity = 10604
+qty_by_bucket = 17660
+kelly_scale = 1.0
+notional = 39797.94
+risk = 110.752803
+note = "the first allocation of the range_break_long plan on symbol 3: all bounds, cash binds"
+
+[explain]
+setup = "The range_break_long plan of playbook.range_break_target (seed 7, symbol 3, a scripted afternoon range break). A manual position of 1,500 shares of symbol 4 at $40.00 ($60,000, bought at 09:45) leaves about $40,000 of cash; the position, symbol, sector and bucket limits widened so that cash is the smallest bound."
+text = "qty_by_cash = available / (E x 1.005), available = settled - reserved."

@@ -1,0 +1,48 @@
+id = "ledger.reserve_released"
+title = "The cash reserved for a working entry is released when it is cancelled unfilled"
+shows = "docs/09-portfolio-and-risk.md#2-ledger"
+level = "run"
+covers = ["topic:ledger:reserve_released"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "limit", px = 49.5 }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "reserve"
+minute = 30
+d_settled = 0.0
+d_unsettled = 0.0
+d_reserved = 4950.0
+after = { reserved = 4950.0, settled = 100000.0, unsettled = 0.0 }
+note = "the limit entry reserves qty x limit plus estimated fees"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "release"
+minute = 380
+d_settled = 0.0
+d_unsettled = 0.0
+d_reserved = -4950.0
+after = { reserved = 0.0, settled = 100000.0, unsettled = 0.0 }
+order = { absent = true }
+note = "at flat_by the unfilled entry is cancelled and its whole reservation released"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "buy"
+count = 0
+note = "no buy"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A limit buy of 100 shares at $49.50 rests from 10:00 and never fills."
+text = "Reserved cash is not available to other orders. When the entry is cancelled, expired or rejected the remaining reservation is released."

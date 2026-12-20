@@ -1,0 +1,47 @@
+id = "playbook.vwap_pullback_session_end"
+title = "vwap_pullback_long enters late and is closed at flat_by"
+shows = "docs/08-strategies-and-plans.md#42-vwap_pullback_long--pullback-to-vwap-in-an-up-trend-latemorning-afternoon"
+level = "run"
+covers = ["exit:session_end"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["vwap_pullback_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 49.85], [15, 50.26], [30, 50.06], [45, 50.48], [60, 50.28], [75, 50.7], [90, 50.5], [105, 50.92], [120, 50.72], [135, 51.14], [150, 50.94], [165, 51.36], [180, 51.16], [195, 51.58], [210, 51.38], [225, 51.8], [240, 51.76], [270, 50.84], [282, 50.66], [290, 50.9], [390, 50.94]], noise = 0.18 },
+] }
+
+[[expect]]
+kind = "plan"
+strategy = "vwap_pullback_long"
+symbol = 3
+day_offset = 0
+status = "closed"
+id = 1
+minute = 290
+entry = { px = 50.85, type = "limit" }
+stop_px = 50.7
+target_px = 51.76
+r_per_share = 0.15
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the vwap_pullback_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "vwap_pullback_long"
+symbol = 3
+day_offset = 0
+exit = "session_end"
+entry_minute = 291
+minute = 381
+entry_px = 50.85
+exit_px = 50.9
+qty = 196
+r = 0.322793197
+note = "the trade exits by session_end"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only vwap_pullback_long enabled. Symbol 3 follows a scripted path through 21 waypoints with noise 0.18 (found by a search over dev-seed paths): a stair-step rise, a late pullback to VWAP and a dip that fills the entry."
+text = "The entry fills in the afternoon; the time stop (150 minutes, capped at flat_by) is flat_by, so the position closes at the session end."

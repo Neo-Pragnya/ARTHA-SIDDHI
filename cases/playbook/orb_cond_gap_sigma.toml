@@ -1,0 +1,32 @@
+id = "playbook.orb_cond_gap_sigma"
+title = "orb_long: the setup nearly forms but the opening-gap limit fails"
+shows = "docs/08-strategies-and-plans.md#41-orb_long--opening-range-breakout-open"
+level = "run"
+covers = ["condition:orb_long:intraday.gap_sigma"]
+
+[run]
+seed = 20
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "orb_long"
+symbol = 9
+day_offset = 0
+minute = 50
+code = "no_setup"
+failed = ["intraday.gap_sigma"]
+"evidence.intraday.gap_sigma.missing" = false
+"evidence.intraday.gap_sigma.norm" = { absent = true }
+"evidence.intraday.gap_sigma.note" = "<= 3: fail"
+"evidence.intraday.gap_sigma.value" = 4.130666033
+"evidence.intraday.gap_sigma.weight" = 0.0
+note = "Every other forming and setup condition of orb_long passes; intraday.gap_sigma fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 20, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows orb_long on symbol 9 at 10:20."
+text = "Every other forming and setup condition of orb_long passes; intraday.gap_sigma fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

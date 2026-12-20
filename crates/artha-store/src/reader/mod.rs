@@ -68,13 +68,17 @@ impl Reader {
             page,
             raw_run,
         )?;
-        let next_cursor = rows.next_cursor;
+        let (next_cursor, total) = (rows.next_cursor, rows.total);
         let items = rows
             .items
             .into_iter()
             .map(RawRun::into_info)
             .collect::<StoreResult<_>>()?;
-        Ok(Paged { items, next_cursor })
+        Ok(Paged {
+            items,
+            next_cursor,
+            total,
+        })
     }
 
     /// One backtest report; `None` if it does not exist.
@@ -108,6 +112,7 @@ impl Reader {
         Ok(Paged {
             items,
             next_cursor: rows.next_cursor,
+            total: rows.total,
         })
     }
 
@@ -167,15 +172,17 @@ impl Reader {
         mut w: Where,
         page: &Page,
     ) -> StoreResult<Paged<T>> {
+        let total = count(&self.conn, table, &w)?;
         if let Some(c) = &page.cursor {
             let k = page::decode_int(list, c)?;
             w.raw(&format!("{key} < ?"), vec![Value::Integer(k)]);
         }
         let limit = page.effective_limit() as usize;
         let sql = format!(
-            "SELECT {key}, json FROM {table} WHERE {} ORDER BY {key} DESC LIMIT {}",
+            "SELECT {key}, json FROM {table} WHERE {} ORDER BY {key} DESC LIMIT {} OFFSET {}",
             w.sql(),
-            limit + 1
+            limit + 1,
+            page.offset.unwrap_or(0)
         );
         let mut st = self.conn.prepare_cached(&sql)?;
         let rows = st.query_map(params_from_iter(w.args.iter()), |r| {
@@ -192,8 +199,20 @@ impl Reader {
             .iter()
             .map(|(_, j)| from_json(j))
             .collect::<StoreResult<_>>()?;
-        Ok(Paged { items, next_cursor })
+        Ok(Paged {
+            items,
+            next_cursor,
+            total,
+        })
     }
+}
+
+/// Rows of `table` matching `w`.
+fn count(conn: &Connection, table: &str, w: &Where) -> StoreResult<u64> {
+    let n: i64 = conn
+        .prepare_cached(&format!("SELECT COUNT(*) FROM {table} WHERE {}", w.sql()))?
+        .query_row(params_from_iter(w.args.iter()), |r| r.get(0))?;
+    Ok(u64::try_from(n).unwrap_or(0))
 }
 
 /// A `WHERE` clause under construction with positional arguments.
@@ -251,6 +270,7 @@ fn composite_page<T>(
     map: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
 ) -> StoreResult<Paged<T>> {
     let mut map = map;
+    let total = count(conn, table, &w)?;
     if let Some(c) = &page.cursor {
         let key = page::decode(list, c)?;
         let (ka, kb) = key
@@ -267,9 +287,10 @@ fn composite_page<T>(
     }
     let limit = page.effective_limit() as usize;
     let sql = format!(
-        "SELECT {cols}, {a}, {b} FROM {table} WHERE {} ORDER BY {a} DESC, {b} DESC LIMIT {}",
+        "SELECT {cols}, {a}, {b} FROM {table} WHERE {} ORDER BY {a} DESC, {b} DESC LIMIT {} OFFSET {}",
         w.sql(),
-        limit + 1
+        limit + 1,
+        page.offset.unwrap_or(0)
     );
     let ncols = cols.split(',').count();
     let mut st = conn.prepare_cached(&sql)?;
@@ -283,6 +304,7 @@ fn composite_page<T>(
             return Ok(Paged {
                 items: out,
                 next_cursor: next,
+                total,
             });
         }
         last = Some((r.get(ncols)?, r.get(ncols + 1)?));
@@ -291,6 +313,7 @@ fn composite_page<T>(
     Ok(Paged {
         items: out,
         next_cursor: None,
+        total,
     })
 }
 

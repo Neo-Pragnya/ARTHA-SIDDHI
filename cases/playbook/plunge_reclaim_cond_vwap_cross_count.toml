@@ -1,0 +1,32 @@
+id = "playbook.plunge_reclaim_cond_vwap_cross_count"
+title = "plunge_reclaim_long: the setup nearly forms but the count of VWAP crossings fails"
+shows = "docs/08-strategies-and-plans.md#43-plunge_reclaim_long--reversal-after-a-morning-plunge-latemorning"
+level = "run"
+covers = ["condition:plunge_reclaim_long:intraday.vwap_cross_count"]
+
+[run]
+seed = 2
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "plunge_reclaim_long"
+symbol = 6
+day_offset = 0
+minute = 105
+code = "no_setup"
+failed = ["intraday.vwap_cross_count"]
+"evidence.intraday.vwap_cross_count.missing" = false
+"evidence.intraday.vwap_cross_count.norm" = { absent = true }
+"evidence.intraday.vwap_cross_count.note" = "<= 3: fail"
+"evidence.intraday.vwap_cross_count.value" = 10.0
+"evidence.intraday.vwap_cross_count.weight" = 0.0
+note = "Every other forming and setup condition of plunge_reclaim_long passes; intraday.vwap_cross_count fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 2, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows plunge_reclaim_long on symbol 6 at 11:15."
+text = "Every other forming and setup condition of plunge_reclaim_long passes; intraday.vwap_cross_count fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

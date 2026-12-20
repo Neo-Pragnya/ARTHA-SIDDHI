@@ -14,12 +14,16 @@ default = ["console"]
 console = ["dep:rust-embed", "dep:mime_guess"]
 
 [dependencies]
-artha-core.workspace = true
+artha-core = { workspace = true, features = ["samples"] }
 artha-engine.workspace = true
 artha-store.workspace = true
 artha-eval.workspace = true
+artha-exec.workspace = true
 artha-market.workspace = true
+artha-portfolio.workspace = true
+artha-risk.workspace = true
 artha-strategy.workspace = true
+siddhi-models.workspace = true
 siddhi-features.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -36,6 +40,9 @@ utoipa.workspace = true
 arc-swap.workspace = true
 parking_lot.workspace = true
 futures.workspace = true
+# The case library: case files are TOML, case and unit hashes SHA-256 (both already workspace dependencies).
+toml.workspace = true
+sha2.workspace = true
 rust-embed = { workspace = true, optional = true }
 mime_guess = { workspace = true, optional = true }
 

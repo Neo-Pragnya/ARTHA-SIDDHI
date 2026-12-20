@@ -1,0 +1,41 @@
+id = "market.regime_bear"
+title = "A bear regime day: the regime posterior against the truth label"
+shows = "docs/07-siddhi-inference.md#3-market-regime"
+level = "run"
+covers = ["regime:bear"]
+
+[run]
+seed = 6
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 12 }
+
+[[expect]]
+kind = "truth"
+day_offset = 0
+symbol = 1
+regime = "bear"
+note = "the hidden regime of the session is bear"
+
+[[expect]]
+kind = "regime"
+day_offset = 0
+minute = 5
+p = { bear = 0.6077706923140164, bull = 0.06394530358290887, chop = 0.17161885444628072, stress = 0.15666514965679398 }
+truth = "bear"
+state = "bear"
+note = "the regime posterior at 09:35"
+
+[[expect]]
+kind = "regime"
+day_offset = 0
+minute = 360
+p = { bear = 0.6293366333689492, bull = 0.058877839290280065, chop = 0.17149621359499448, stress = 0.14028931374577622 }
+truth = "bear"
+state = "bear"
+note = "and at 15:30"
+
+[explain]
+setup = "A natural run: seed 6, a 12-symbol universe, 1 session(s), the exercise preset and the default playbooks (dev seed). "
+text = "The market regime model is fitted on the benchmark's history; the truth regime of the session is hidden from it. The posterior need not agree with the label (see evaluation.truth_report for how often it does)."

@@ -18,6 +18,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backtests/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare two reports seed by seed (refused unless both ran the same seeds, sessions, first day,
+         *     burn-in and market settings; `unpaired=true` compares them as independent samples).
+         */
+        get: operations["compare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backtests/sweeps/{sweep_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The summary of a sweep (409 while a point is still queued or running). */
+        get: operations["get_sweep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backtests/{report_id}": {
         parameters: {
             query?: never;
@@ -36,6 +73,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The case library, sorted by id. */
+        get: operations["list_cases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One case: its file, expectations and last result. */
+        get: operations["get_case"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a case: as stored paper runs to the end (every event kept, labelled `case: <id>`) with its
+         *     expectation results, or with `paused` as the active paper run, before its first session.
+         */
+        post: operations["run_case"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/defaults": {
         parameters: {
             query?: never;
@@ -45,6 +136,26 @@ export interface paths {
         };
         /** The configuration a new run starts from. */
         get: operations["config_defaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every key a `set` override may name (`POST /backtests` `set` and `sweep`, `artha backtest
+         *     --set`), with its default value: dotted paths into the run configuration as it serialises.
+         */
+        get: operations["config_keys"];
         put?: never;
         post?: never;
         delete?: never;
@@ -927,8 +1038,12 @@ export interface components {
         Archetype: "nano_cap" | "micro_cap" | "small_cap" | "mid_cap" | "large_cap" | "index_etf";
         /** @description `202` response of `POST /backtests`. */
         BacktestCreated: {
-            /** @description Report id. */
+            /** @description Report id (the first point's, for a sweep). */
             report_id: string;
+            /** @description Every report queued, in grid order (one for a plain backtest). */
+            report_ids?: string[];
+            /** @description Sweep id (`sw_…`), for a sweep: `GET /backtests/sweeps/{sweep_id}` once every point is done. */
+            sweep_id?: string | null;
         };
         /** @description One entry of `GET /backtests`. */
         BacktestListItem: {
@@ -1218,6 +1333,113 @@ export interface components {
          * @enum {string}
          */
         CalibrationStatus: "uncalibrated" | "shrunk" | "calibrated";
+        /** @description `GET /cases/{id}`: the file, its expectations and its last result. */
+        CaseDetail: {
+            /** @description The parsed case. */
+            case: components["schemas"]["CaseFile"];
+            /** @description The expectations, as in the file. */
+            expectations: components["schemas"]["Expect"][];
+            /** @description The case file's text (TOML). */
+            file: string;
+            /** @description Group. */
+            group: string;
+            /** @description `<group>.<name>`. */
+            id: string;
+            last?: components["schemas"]["CaseResult"] | null;
+            /** @description The stored output hashes (`main`, `control`, `unit`). */
+            stored_hashes: {
+                [key: string]: string;
+            };
+        };
+        /** @description A case file. */
+        CaseFile: {
+            /** @description A second run: `[run]` with this table merged over it (the same plan approved, …). */
+            control?: Record<string, never> | null;
+            /** @description Catalogue members this case demonstrates (`risk_code:daily_loss_limit`, …; see `catalogue`). */
+            covers?: string[];
+            /** @description Expectations; all must hold. */
+            expect?: components["schemas"]["Expect"][];
+            /** @description Prose. */
+            explain?: components["schemas"]["Explain"];
+            /** @description `<group>.<name>`; the group is the folder. */
+            id: string;
+            /** @description `run` or `unit`. */
+            level: components["schemas"]["Level"];
+            run?: components["schemas"]["RunSpec"] | null;
+            /** @description The rule shown: a docs path with an anchor. */
+            shows: string;
+            /** @description One line. */
+            title: string;
+            /** @description Registered unit function (`level = "unit"`). */
+            unit?: string | null;
+            /** @description Why a unit case cannot be a run (required for `level = "unit"`). */
+            why_unit?: string | null;
+        };
+        /** @description One entry of `GET /cases`. */
+        CaseListItem: {
+            /** @description Catalogue members the case demonstrates. */
+            covers: string[];
+            /** @description Group (the folder). */
+            group: string;
+            /** @description Whether the case has a `[control]` run. */
+            has_control: boolean;
+            /** @description `<group>.<name>`. */
+            id: string;
+            /** @description Pass or fail of its last run through the API in this server process; `null` if not run. */
+            last_passed?: boolean | null;
+            /** @description `run` or `unit`. */
+            level: components["schemas"]["Level"];
+            /** @description The rule shown: a docs path with an anchor. */
+            shows: string;
+            /** @description One line. */
+            title: string;
+        };
+        /** @description The result of one case. */
+        CaseResult: {
+            /**
+             * Format: int64
+             * @description Wall time of the case, milliseconds.
+             */
+            elapsed_ms: number;
+            /** @description Why the case could not run, if it could not. */
+            error?: string | null;
+            /** @description Every expectation with its observed value. */
+            expectations: components["schemas"]["ExpectResult"][];
+            /** @description True when `hashes` equals `stored_hashes`. */
+            hash_ok: boolean;
+            /** @description Output hash per run (`main`, `control`; `unit` for a unit case). */
+            hashes: {
+                [key: string]: string;
+            };
+            /** @description Case id. */
+            id: string;
+            /** @description True when every expectation held and the output hashes equal the stored ones. */
+            passed: boolean;
+            /** @description The stored hashes (`<id>.hash`); empty when the file is missing. */
+            stored_hashes: {
+                [key: string]: string;
+            };
+            /** @description The worked numbers of a unit case. */
+            worked?: unknown;
+        };
+        /** @description `POST /cases/{id}/run`. */
+        CaseRunBody: {
+            /**
+             * @description Start the main run as the active paper run, paused before its first session, with the
+             *     case's commands scheduled, instead of running it to the end (step it with the clock).
+             */
+            paused?: boolean;
+        };
+        /** @description Response of `POST /cases/{id}/run`. */
+        CaseRunResult: {
+            /** @description Case id. */
+            case_id: string;
+            control_run_id?: components["schemas"]["RunId"] | null;
+            /** @description True when the main run was started paused as the active paper run. */
+            paused: boolean;
+            result?: components["schemas"]["CaseResult"] | null;
+            run_id?: components["schemas"]["RunId"] | null;
+        };
         /** @description Cash split by settlement state. */
         CashState: {
             /** @description Settled cash reserved for working buy orders. */
@@ -1311,11 +1533,106 @@ export interface components {
          * @enum {string}
          */
         ClockStep: "minute" | "scan" | "bucket" | "session";
+        /** @description A user command. */
+        Command: {
+            /**
+             * @description Server-generated reference returned by `POST /orders`; the risk decision and the orders
+             *     that follow carry it (docs/04 §7).
+             */
+            client_ref?: string | null;
+            /** @description Order type. */
+            kind: components["schemas"]["OrderKind"];
+            /**
+             * Format: int64
+             * @description Shares.
+             */
+            qty: number;
+            /** @description Side. */
+            side: components["schemas"]["OrderSide"];
+            /**
+             * Format: double
+             * @description Protective stop, if any.
+             */
+            stop_px?: number | null;
+            /** @description Symbol. */
+            symbol: components["schemas"]["SymbolId"];
+            /** @enum {string} */
+            type: "manual_order";
+        } | {
+            /** @description Order. */
+            order: components["schemas"]["OrderId"];
+            /** @enum {string} */
+            type: "cancel_order";
+        } | {
+            /** @description Symbol. */
+            symbol: components["schemas"]["SymbolId"];
+            /** @enum {string} */
+            type: "close_position";
+        } | {
+            /** @description True to engage. */
+            engage: boolean;
+            /** @description Reason. */
+            reason: string;
+            /** @enum {string} */
+            type: "kill_switch";
+        } | {
+            /** @description Enabled. */
+            enabled: boolean;
+            /** @description Strategy id. */
+            id: string;
+            /** @enum {string} */
+            type: "set_strategy_enabled";
+        };
         /** @description `202` response to every command: applied at the next kernel step. */
         CommandAck: {
             /** @description Always true. */
             accepted: boolean;
             applies_after?: components["schemas"]["Ts"] | null;
+        };
+        /** @description One metric compared. */
+        ComparedMetric: {
+            /**
+             * Format: double
+             * @description 95th percentile.
+             */
+            hi?: number | null;
+            /**
+             * Format: double
+             * @description 5th percentile of the bootstrap distribution of `mean_diff`.
+             */
+            lo?: number | null;
+            /**
+             * Format: double
+             * @description Mean of `b − a` over seeds with both values (paired), or `mean(b) − mean(a)` (unpaired).
+             */
+            mean_diff?: number | null;
+            /** @description `net_return` (fraction), `expectancy_r` (R per trade), `max_drawdown` (fraction) or `trades` (count). */
+            metric: string;
+            /**
+             * Format: int32
+             * @description Seeds behind `mean_diff` (paired: seeds with both values).
+             */
+            n: number;
+            /** @description Per seed, in seed order. */
+            per_seed: components["schemas"]["SeedValue"][];
+        };
+        /** @description Two reports compared. */
+        Comparison: {
+            /** @description `net_return`, `expectancy_r`, `max_drawdown`, `trades`. */
+            metrics: components["schemas"]["ComparedMetric"][];
+            /** @description The synthetic-market notice. */
+            notice: string;
+            /** @description True for a comparison paired by seed (same seeds, sessions and market). */
+            paired: boolean;
+            /** @description Report A. */
+            report_a: string;
+            /** @description Report B. */
+            report_b: string;
+            /**
+             * Format: int32
+             * @description Bootstrap resamples behind each interval.
+             */
+            resamples: number;
         };
         /** @description `GET /config/defaults`: the configuration a new run starts from. */
         ConfigDefaults: {
@@ -1337,6 +1654,13 @@ export interface components {
             /** @description Strategies. */
             strategies: components["schemas"]["StrategiesConfig"];
         };
+        /** @description One settable key. */
+        ConfigKey: {
+            /** @description Dotted key. */
+            key: string;
+            /** @description Its value in the server's defaults (no preset applied). */
+            value: unknown;
+        };
         /** @description Confusion matrix; rows are the truth, columns the label, both in `labels` order. */
         Confusion: {
             /** @description Counts, rows = truth. */
@@ -1351,6 +1675,13 @@ export interface components {
              * @description Burn-in sessions per seed (default 20; 0 = none).
              */
             burn_in_sessions?: number | null;
+            /** @description Enable only these playbooks (as `artha backtest --strategies a,b`). */
+            enable_only?: string[] | null;
+            /**
+             * @description Store every event of each seed's run (plans, decisions, orders, …), not only trades,
+             *     summaries and session-close portfolio rows (as `artha backtest --keep-events`).
+             */
+            keep_events?: boolean;
             /** @description Label (reports with the same label form a family for the deflated Sharpe). */
             label?: string | null;
             /** @description Market overrides. */
@@ -1368,12 +1699,23 @@ export interface components {
              * @description Sessions per seed.
              */
             sessions: number;
+            /**
+             * @description Overrides by dotted key, applied after the presets and the section overrides (as
+             *     `artha backtest --set key=value`): `{"policy.kelly_enabled": false, "strategies.orb_long.target_r": 2.5}`.
+             */
+            set?: Record<string, never> | null;
             /** @description Inference overrides. */
             siddhi?: Record<string, never> | null;
             start_day?: components["schemas"]["TradingDay"] | null;
             starting_cash?: components["schemas"]["Money"] | null;
             /** @description Strategies overrides. */
             strategies?: Record<string, never> | null;
+            /**
+             * @description A sweep (as `artha backtest --sweep key=v1,v2`): each key with its values; the grid of every
+             *     combination (keys in sorted order, the first varying slowest) runs as one report per point,
+             *     at most 64 points.
+             */
+            sweep?: Record<string, never> | null;
         };
         /** @description `POST /runs`. Omitted sections take the server's defaults; a given section is merged over them. */
         CreateRunBody: {
@@ -1654,8 +1996,12 @@ export interface components {
         Envelope_BacktestCreated: {
             /** @description `202` response of `POST /backtests`. */
             data: {
-                /** @description Report id. */
+                /** @description Report id (the first point's, for a sweep). */
                 report_id: string;
+                /** @description Every report queued, in grid order (one for a plain backtest). */
+                report_ids?: string[];
+                /** @description Sweep id (`sw_…`), for a sweep: `GET /backtests/sweeps/{sweep_id}` once every point is done. */
+                sweep_id?: string | null;
             };
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
@@ -1783,6 +2129,44 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
+        Envelope_CaseDetail: {
+            /** @description `GET /cases/{id}`: the file, its expectations and its last result. */
+            data: {
+                /** @description The parsed case. */
+                case: components["schemas"]["CaseFile"];
+                /** @description The expectations, as in the file. */
+                expectations: components["schemas"]["Expect"][];
+                /** @description The case file's text (TOML). */
+                file: string;
+                /** @description Group. */
+                group: string;
+                /** @description `<group>.<name>`. */
+                id: string;
+                last?: components["schemas"]["CaseResult"] | null;
+                /** @description The stored output hashes (`main`, `control`, `unit`). */
+                stored_hashes: {
+                    [key: string]: string;
+                };
+            };
+            /** @description Run, clock and paging information. */
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The envelope of every successful response. */
+        Envelope_CaseRunResult: {
+            /** @description Response of `POST /cases/{id}/run`. */
+            data: {
+                /** @description Case id. */
+                case_id: string;
+                control_run_id?: components["schemas"]["RunId"] | null;
+                /** @description True when the main run was started paused as the active paper run. */
+                paused: boolean;
+                result?: components["schemas"]["CaseResult"] | null;
+                run_id?: components["schemas"]["RunId"] | null;
+            };
+            /** @description Run, clock and paging information. */
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The envelope of every successful response. */
         Envelope_ClockState: {
             /** @description `GET /runs/{id}/clock`, and the `clock` channel. */
             data: {
@@ -1826,6 +2210,29 @@ export interface components {
                 /** @description Always true. */
                 accepted: boolean;
                 applies_after?: components["schemas"]["Ts"] | null;
+            };
+            /** @description Run, clock and paging information. */
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The envelope of every successful response. */
+        Envelope_Comparison: {
+            /** @description Two reports compared. */
+            data: {
+                /** @description `net_return`, `expectancy_r`, `max_drawdown`, `trades`. */
+                metrics: components["schemas"]["ComparedMetric"][];
+                /** @description The synthetic-market notice. */
+                notice: string;
+                /** @description True for a comparison paired by seed (same seeds, sessions and market). */
+                paired: boolean;
+                /** @description Report A. */
+                report_a: string;
+                /** @description Report B. */
+                report_b: string;
+                /**
+                 * Format: int32
+                 * @description Bootstrap resamples behind each interval.
+                 */
+                resamples: number;
             };
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
@@ -2625,6 +3032,24 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
+        Envelope_SweepSummary: {
+            /** @description The sweep report: one stored backtest report per grid point (`<data_dir>/runs/<sweep_id>/sweep.json`). */
+            data: {
+                /** @description Swept keys, slowest-varying first. */
+                keys: string[];
+                /** @description Label shared by every point. */
+                label?: string | null;
+                /** @description The fixed synthetic-data sentence. */
+                notice: string;
+                /** @description Points in grid order. */
+                points: components["schemas"]["SweepPoint"][];
+                /** @description Sweep id (`sw_…`). */
+                sweep_id: string;
+            };
+            /** @description Run, clock and paging information. */
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The envelope of every successful response. */
         Envelope_SymbolDetail: {
             /** @description `GET /runs/{id}/symbols/{ticker}`. */
             data: {
@@ -2802,6 +3227,12 @@ export interface components {
                  */
                 lod_min: number;
                 /**
+                 * @description True when a `path` script drew this symbol-day (WP-46): `day_type` is then the type that was
+                 *     drawn before the script replaced the price line, and says nothing about the bars. Omitted
+                 *     when false.
+                 */
+                scripted?: boolean;
+                /**
                  * Format: double
                  * @description σ actually used (open-to-close, idiosyncratic).
                  */
@@ -2917,6 +3348,29 @@ export interface components {
             meta: components["schemas"]["Meta"];
         };
         /** @description The envelope of every successful response. */
+        Envelope_Vec_CaseListItem: {
+            data: {
+                /** @description Catalogue members the case demonstrates. */
+                covers: string[];
+                /** @description Group (the folder). */
+                group: string;
+                /** @description Whether the case has a `[control]` run. */
+                has_control: boolean;
+                /** @description `<group>.<name>`. */
+                id: string;
+                /** @description Pass or fail of its last run through the API in this server process; `null` if not run. */
+                last_passed?: boolean | null;
+                /** @description `run` or `unit`. */
+                level: components["schemas"]["Level"];
+                /** @description The rule shown: a docs path with an anchor. */
+                shows: string;
+                /** @description One line. */
+                title: string;
+            }[];
+            /** @description Run, clock and paging information. */
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The envelope of every successful response. */
         Envelope_Vec_CatalystItem: {
             data: {
                 /**
@@ -2942,6 +3396,17 @@ export interface components {
                 symbol: components["schemas"]["SymbolId"];
                 /** @description Publication time. */
                 ts: components["schemas"]["Ts"];
+            }[];
+            /** @description Run, clock and paging information. */
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description The envelope of every successful response. */
+        Envelope_Vec_ConfigKey: {
+            data: {
+                /** @description Dotted key. */
+                key: string;
+                /** @description Its value in the server's defaults (no preset applied). */
+                value: unknown;
             }[];
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
@@ -3524,6 +3989,49 @@ export interface components {
          * @enum {string}
          */
         ExitReason: "target" | "stop" | "time_stop" | "bucket_end" | "session_end" | "invalidated" | "manual" | "kill";
+        /**
+         * @description One expectation: a `kind` of row, keys that a row must match, how many rows must match, and
+         *     the rule it states.
+         */
+        Expect: Record<string, never> & {
+            /** @description How many rows must match every key (default: at least one). */
+            count?: unknown;
+            /** @description Row kind (`plan`, `fill`, `decision`, …; docs/11 §10). */
+            kind: string;
+            /** @description The rule of the specification this expectation states. */
+            note: string;
+            /** @description `main` (default) or `control`. */
+            run?: string | null;
+        };
+        /** @description The result of one expectation. */
+        ExpectResult: {
+            /** @description The count required (`{"min": 1}` by default). */
+            count: unknown;
+            /** @description The keys and their expected values. */
+            expected: Record<string, never>;
+            /** @description Row kind. */
+            kind: string;
+            /** @description Rows that matched every key. */
+            matched: number;
+            /** @description The rule stated. */
+            note: string;
+            /**
+             * @description The observed values at those keys, from the first matching row (or, when none matched, the
+             *     first row that matched the selector keys); a string when no row came close.
+             */
+            observed: unknown;
+            /** @description True when it held. */
+            passed: boolean;
+            /** @description `main` or `control`. */
+            run: string;
+        };
+        /** @description Prose of a case. */
+        Explain: {
+            /** @description The setup in words (what the scripts and commands do). */
+            setup?: string;
+            /** @description Why the result is what it is, with the rule's formula. */
+            text?: string;
+        };
         /** @description All features of one symbol at one instant. */
         FeatureSet: {
             /** @description Close time of the last completed bar used. */
@@ -4078,6 +4586,11 @@ export interface components {
          * @enum {string}
          */
         LedgerKind: "deposit" | "buy" | "sell" | "fee" | "reserve" | "release" | "settle";
+        /**
+         * @description How a case is executed.
+         * @enum {string}
+         */
+        Level: "run" | "unit";
         /** @description `202` response of `POST /runs/{id}/orders`: the command acknowledgement and the order's reference. */
         ManualOrderAck: {
             /** @description Always true. */
@@ -4216,6 +4729,12 @@ export interface components {
             run_id?: components["schemas"]["RunId"] | null;
             /** @description Always true in Phase 1: every value comes from the synthetic market. */
             synthetic: boolean;
+            /**
+             * Format: int64
+             * @description Items in the whole list (all pages, with the filters applied), on every list endpoint;
+             *     `null` elsewhere.
+             */
+            total?: number | null;
         };
         /** @description `GET /meta`. */
         MetaInfo: {
@@ -5407,11 +5926,68 @@ export interface components {
          * @enum {string}
          */
         RunMode: "paper" | "backtest";
+        /** @description The `[run]` block: the body of `POST /runs` without `mode`, plus scheduled commands. */
+        RunSpec: {
+            /**
+             * Format: int32
+             * @description Burn-in sessions (cases default to 0, not the run default of 20: a case states what it learns from).
+             */
+            burn_in_sessions?: number;
+            /** @description Commands applied at fixed times. */
+            commands?: components["schemas"]["ScheduledCommand"][];
+            /** @description Enable only these playbooks (as `artha backtest --strategies`); `[]` disables every playbook. */
+            enable_only?: string[] | null;
+            /** @description Market overrides (partial `MarketConfig`, scripts included). */
+            market?: Record<string, never> | null;
+            market_preset?: components["schemas"]["MarketPreset"] | null;
+            /** @description Policy overrides. */
+            policy?: Record<string, never> | null;
+            preset?: components["schemas"]["Preset"] | null;
+            /** @description Screener overrides. */
+            screener?: Record<string, never> | null;
+            /**
+             * Format: int64
+             * @description Master seed.
+             */
+            seed: number;
+            /**
+             * Format: int32
+             * @description Reported sessions.
+             */
+            sessions: number;
+            /**
+             * @description Overrides by dotted key, applied after the presets and the section overrides, as
+             *     `artha backtest --set` (`{ "policy.max_open_positions" = 1, "strategies.orb_long.enabled" = false }`).
+             */
+            set?: Record<string, never>;
+            /** @description Inference overrides. */
+            siddhi?: Record<string, never> | null;
+            start_day?: components["schemas"]["TradingDay"] | null;
+            starting_cash?: components["schemas"]["Money"] | null;
+            /** @description Strategies overrides. */
+            strategies?: Record<string, never> | null;
+        };
         /**
          * @description Life-cycle state of a run.
          * @enum {string}
          */
         RunStatus: "created" | "running" | "paused" | "completed" | "halted" | "interrupted" | "failed";
+        /** @description A command applied during a case run at a fixed time. */
+        ScheduledCommand: {
+            /** @description The command, as `POST /runs/{id}/…` would queue it. */
+            command: components["schemas"]["Command"];
+            /**
+             * Format: int32
+             * @description Reported session (0 = the first).
+             */
+            day_offset: number;
+            /**
+             * Format: int32
+             * @description Minute from the regular open (0 = 09:30; negative = pre-market, -150 = 07:00): the command
+             *     applies after the bar that closes at this minute.
+             */
+            minute: number;
+        };
         /** @description Weights of the seven score components (docs/06 §6.2); they need not sum to 1. */
         ScoreWeights: {
             /**
@@ -5699,6 +6275,102 @@ export interface components {
             day_offset: number;
             /** @enum {string} */
             type: "stress_gap";
+        } | {
+            /**
+             * Format: int32
+             * @description Sessions after the first trading session (burn-in and warm-up sessions are negative and
+             *     cannot be scripted).
+             */
+            day_offset: number;
+            /**
+             * Format: double
+             * @description Share of the symbol's simulated wiggle kept around the line (0–1; 0 = the line itself).
+             */
+            noise?: number;
+            /**
+             * @description True (default): the first waypoint is an absolute price, and its distance from the
+             *     previous close is the opening gap. False: every waypoint price is scaled by
+             *     `previous close / first waypoint price`, so the line starts at the previous close.
+             */
+            open_gap?: boolean;
+            /** @description Symbol. */
+            symbol: components["schemas"]["SymbolId"];
+            /** @enum {string} */
+            type: "path";
+            /** @description Optional `(minute, multiplier)` points of a piecewise-linear volume multiplier. */
+            volume_mult?: number[][];
+            /** @description `(minute of session, price)` points, minutes strictly increasing, prices positive. */
+            waypoints: number[][];
+        } | {
+            /**
+             * Format: int32
+             * @description Sessions after the first trading session.
+             */
+            day_offset: number;
+            /**
+             * Format: int32
+             * @description Regular minute (0 = 09:30) whose close starts the halt.
+             */
+            minute: number;
+            /**
+             * Format: int32
+             * @description Halt length in minutes (at least 1).
+             */
+            minutes: number;
+            /** @description Symbol. */
+            symbol: components["schemas"]["SymbolId"];
+            /** @enum {string} */
+            type: "halt";
+        } | {
+            /**
+             * Format: double
+             * @description Base spread in basis points (the quote rule of docs/05 §7 widens it at the open).
+             */
+            bps: number;
+            /**
+             * Format: int32
+             * @description Sessions after the first trading session.
+             */
+            day_offset: number;
+            /** @description Symbol. */
+            symbol: components["schemas"]["SymbolId"];
+            /** @enum {string} */
+            type: "spread";
+        } | {
+            /**
+             * Format: int32
+             * @description Sessions after the first trading session.
+             */
+            day_offset: number;
+            /**
+             * Format: double
+             * @description Multiplier (positive).
+             */
+            mult: number;
+            /** @description Symbol. */
+            symbol: components["schemas"]["SymbolId"];
+            /** @enum {string} */
+            type: "volume";
+        } | {
+            /**
+             * Format: int32
+             * @description Sessions after the first trading session.
+             */
+            day_offset: number;
+            /**
+             * Format: int32
+             * @description First regular minute (0 = 09:30) without a bar.
+             */
+            from_minute: number;
+            /**
+             * Format: int32
+             * @description Minutes without a bar.
+             */
+            minutes: number;
+            /** @description Symbol. */
+            symbol: components["schemas"]["SymbolId"];
+            /** @enum {string} */
+            type: "stale";
         };
         /**
          * @description One of the 11 GICS-style sectors.
@@ -5732,11 +6404,41 @@ export interface components {
              */
             from: number;
         };
+        /** @description One seed's value of a metric in each report and the difference `b − a`. */
+        SeedValue: {
+            /**
+             * Format: double
+             * @description Value in report A (`None`: the seed is not in A, or the metric is undefined there).
+             */
+            a?: number | null;
+            /**
+             * Format: double
+             * @description Value in report B.
+             */
+            b?: number | null;
+            /**
+             * Format: double
+             * @description `b − a` when both exist (paired comparisons only).
+             */
+            diff?: number | null;
+            /**
+             * Format: int64
+             * @description Seed.
+             */
+            seed: number;
+        };
         /**
          * @description Part of the trading day an instant falls in.
          * @enum {string}
          */
         Session: "pre" | "regular" | "post" | "closed";
+        /** @description One `key = value` of a sweep point. */
+        SetEntry: {
+            /** @description Dotted key. */
+            key: string;
+            /** @description Value. */
+            value: unknown;
+        };
         /** @description Sale proceeds that settle on one trading day (docs/09 §2): the sum of every unsettled sale due then. */
         SettlementDue: {
             /** @description Net proceeds due that day. */
@@ -6280,6 +6982,58 @@ export interface components {
             /** @description Enabled. */
             enabled: boolean;
         };
+        /** @description One grid point of a sweep and its headline results. */
+        SweepPoint: {
+            /** @description Configuration hash. */
+            config_hash: string;
+            /**
+             * Format: double
+             * @description Deflated Sharpe ratio.
+             */
+            dsr?: number | null;
+            /**
+             * Format: double
+             * @description Pooled expectancy in R (`None` below 30 trades).
+             */
+            expectancy_r?: number | null;
+            /**
+             * Format: double
+             * @description Median net return across seeds.
+             */
+            net_median: number;
+            /** @description Report of this point. */
+            report_id: string;
+            /** @description The swept keys' values at this point. */
+            set: components["schemas"]["SetEntry"][];
+            /**
+             * Format: double
+             * @description Pooled annualised Sharpe.
+             */
+            sharpe?: number | null;
+            /**
+             * Format: int32
+             * @description Trades, all seeds.
+             */
+            trades: number;
+            /**
+             * Format: int32
+             * @description Trials counted against this point (the grid's distinct configurations plus earlier ones).
+             */
+            trials: number;
+        };
+        /** @description The sweep report: one stored backtest report per grid point (`<data_dir>/runs/<sweep_id>/sweep.json`). */
+        SweepSummary: {
+            /** @description Swept keys, slowest-varying first. */
+            keys: string[];
+            /** @description Label shared by every point. */
+            label?: string | null;
+            /** @description The fixed synthetic-data sentence. */
+            notice: string;
+            /** @description Points in grid order. */
+            points: components["schemas"]["SweepPoint"][];
+            /** @description Sweep id (`sw_…`). */
+            sweep_id: string;
+        };
         /** @description `GET /runs/{id}/symbols/{ticker}`. */
         SymbolDetail: {
             /**
@@ -6705,6 +7459,12 @@ export interface components {
              */
             lod_min: number;
             /**
+             * @description True when a `path` script drew this symbol-day (WP-46): `day_type` is then the type that was
+             *     drawn before the script replaced the price line, and says nothing about the bars. Omitted
+             *     when false.
+             */
+            scripted?: boolean;
+            /**
              * Format: double
              * @description σ actually used (open-to-close, idiosyncratic).
              */
@@ -6767,6 +7527,8 @@ export interface operations {
             query?: {
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };
@@ -6816,6 +7578,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_BacktestCreated"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    compare: {
+        parameters: {
+            query: {
+                /** @description Report A (the baseline). */
+                a: string;
+                /** @description Report B (differences are B − A). */
+                b: string;
+                /** @description Compare as two independent samples instead of seed by seed. */
+                unpaired?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comparison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Comparison"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_sweep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sweep id */
+                sweep_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sweep */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SweepSummary"];
                 };
             };
             /** @description Error */
@@ -6893,6 +7723,112 @@ export interface operations {
             };
         };
     };
+    list_cases: {
+        parameters: {
+            query?: {
+                /** @description Only this group (`fill`, `risk`, …). */
+                group?: string;
+                /** @description Page size (default 50, maximum 500). */
+                limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
+                /** @description Cursor returned with the previous page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Vec_CaseListItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id (`<group>.<name>`) */
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_CaseDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    run_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id (`<group>.<name>`) */
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseRunBody"];
+            };
+        };
+        responses: {
+            /** @description Run */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_CaseRunResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     config_defaults: {
         parameters: {
             query?: never;
@@ -6909,6 +7845,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_ConfigDefaults"];
+                };
+            };
+        };
+    };
+    config_keys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settable keys and their defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Vec_ConfigKey"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -7011,6 +7976,8 @@ export interface operations {
                 status?: components["schemas"]["RunStatus"];
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };
@@ -7148,6 +8115,8 @@ export interface operations {
                 day?: components["schemas"]["TradingDay"];
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };
@@ -7257,6 +8226,8 @@ export interface operations {
                 code?: components["schemas"]["RiskCode"];
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };
@@ -7395,6 +8366,8 @@ export interface operations {
                 symbol?: string;
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };
@@ -7505,6 +8478,8 @@ export interface operations {
                 kind?: components["schemas"]["LedgerKind"];
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };
@@ -7546,6 +8521,8 @@ export interface operations {
                 symbol?: string;
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };
@@ -7699,6 +8676,8 @@ export interface operations {
                 day?: components["schemas"]["TradingDay"];
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };
@@ -8472,6 +9451,8 @@ export interface operations {
                 symbol?: string;
                 /** @description Page size (default 50, maximum 500). */
                 limit?: number;
+                /** @description Items to skip (default 0). */
+                offset?: number;
                 /** @description Cursor returned with the previous page. */
                 cursor?: string;
             };

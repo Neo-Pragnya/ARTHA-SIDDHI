@@ -1,0 +1,44 @@
+id = "risk.pump_risk"
+title = "An entry on a symbol whose pump score is at or above pump_block is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:pump_risk"]
+
+[run]
+seed = 7
+sessions = 8
+preset = "exercise"
+enable_only = []
+set = { "policy.min_price" = 0.1, "policy.max_spread_bps" = 500.0, "policy.restricted_catalysts" = [] }
+market = { universe_size = 15, scripts = [
+  { type = "pump_classic", symbol = 5 },
+] }
+commands = [
+  { day_offset = 7, minute = 60, command = { type = "manual_order", symbol = 5, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 1.0 } },
+]
+
+[control]
+set = { "policy.pump_block" = 100.0 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+day_offset = 7
+approved = false
+failed = ["pump_risk"]
+"check.pump_risk.value" = { min = 62.53245, max = 62.53246 }
+"check.pump_risk.limit" = 60.0
+note = "PumpRisk passes while the symbol's pump score is below pump_block (60)"
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+day_offset = 7
+approved = true
+"check.pump_risk.limit" = 100.0
+note = "with pump_block = 100 the same order passes"
+
+[explain]
+setup = "Symbol 5, a nano cap in a 15-symbol universe, runs the pump_classic script: six quiet sessions, then three rally sessions with a promotion catalyst each. On the second rally session (offset 7) a manual buy of 100 shares (stop $1.00) is sent at 10:30. min_price, max_spread_bps and restricted_catalysts are relaxed so that only the pump check binds."
+text = "The screener's pump score of symbol 5 at 10:30 on offset 7 is 62.5, at or above pump_block = 60, so the order is rejected. With pump_block = 100 it passes."

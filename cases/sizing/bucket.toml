@@ -1,0 +1,35 @@
+id = "sizing.bucket"
+title = "The bucket bound binds: (envelope - used - reserved) / E"
+shows = "docs/09-portfolio-and-risk.md#41-size-of-one-plan"
+level = "run"
+covers = ["sizing:bucket"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+] }
+set = { "policy.max_position_frac" = 1.0, "policy.buckets.afternoon.weight_num" = 1 }
+
+[[expect]]
+kind = "allocation"
+symbol = 3
+strategy = "range_break_long"
+binding = "bucket"
+qty = 17
+qty_by_risk = 1753
+qty_by_cash = 1942
+qty_by_position_cap = 1952
+qty_by_liquidity = 10604
+qty_by_bucket = 17
+kelly_scale = 1.0
+notional = 870.74
+risk = 2.423163
+note = "the first allocation of the range_break_long plan on symbol 3: all bounds, bucket binds"
+
+[explain]
+setup = "The range_break_long plan of playbook.range_break_target (seed 7, symbol 3, a scripted afternoon range break). max_position_frac is raised to 1 and the afternoon bucket's weight lowered to 1, so that its envelope is the smallest bound."
+text = "qty_by_bucket = (envelope - used - reserved) / E; the envelope is floor(equity at open x weight_num / weight_den)."

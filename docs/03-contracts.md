@@ -520,6 +520,8 @@ Writes are batched per kernel step in one transaction. The batch also sets `runs
 | `eval` | `GroupStats`, `EvalSummary`, `CalibrationReport`, `TruthReport`, `BacktestReport` and their parts | [11 §6](11-evaluation-and-backtest.md) |
 | `calendar` | `SessionBounds { pre_open, open, close, post_close, early_close: bool }` | §2 |
 
+The case library's types are not in core: `CaseFile`, `RunSpec`, `ScheduledCommand`, `Expect`, `ExpectResult`, `CaseResult` and the catalogue (`members`, `Excuse`, `Completeness`) live in `artha_api::cases` and are specified in [11 §10](11-evaluation-and-backtest.md); the backtest methods' `Set`, `SweepSummary` and `SweepPoint` live in `artha_api::methods` and `artha_api::backtest`, and the comparison (`Comparison`, `ComparedMetric`, `SeedValue` in `artha_core::eval`, computed by `artha_eval::compare`) is specified in [11 §8.1](11-evaluation-and-backtest.md) (WP-46a).
+
 ## 12. Errors
 
 ```rust

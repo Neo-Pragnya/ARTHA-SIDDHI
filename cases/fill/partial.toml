@@ -1,0 +1,48 @@
+id = "fill.partial"
+title = "A market buy larger than the participation cap fills in parts over several bars"
+shows = "docs/10-paper-execution.md#36-quantity-and-partial-fills"
+level = "run"
+covers = ["topic:fill:partial", "order_status:partially_filled"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+  { type = "volume", symbol = 3, day_offset = 0, mult = 0.01 },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+statuses = ["new", "partially_filled", "filled"]
+filled_qty = 100
+note = "the entry goes new -> partially_filled -> filled"
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+minute = 31
+px = 50.0
+qty = 4
+ref_px = 50.0
+slippage_bps = 0.0
+note = "the first part is capped at floor(0.1 x v) of the 10:01 bar"
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+count = { min = 5 }
+note = "the entry completes over several bars"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 and trades at 1 % of its usual volume (a volume script). A market buy of 100 shares is sent at 10:00."
+text = "Each bar can fill at most floor(0.1 x v) shares; the order is partially filled bar by bar until its quantity is complete."

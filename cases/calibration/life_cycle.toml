@@ -1,0 +1,53 @@
+id = "calibration.life_cycle"
+title = "A calibration map going Uncalibrated -> Shrunk -> Calibrated over a run"
+shows = "docs/07-siddhi-inference.md#72-map-for-ptarget"
+level = "run"
+covers = ["topic:calibration:life_cycle"]
+
+[run]
+seed = 3
+sessions = 4
+preset = "exercise"
+burn_in_sessions = 1
+set = { "siddhi.cal_min_cases" = 5, "siddhi.cal_full_cases" = 12, "siddhi.cal_block_min" = 4 }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "calibration"
+day_offset = 0
+strategy = "orb_long"
+status = "uncalibrated"
+n = 2
+p = 0.398348722
+lo = 0.248348722
+hi = 0.548348722
+raw = 0.370117188
+note = "session 1"
+
+[[expect]]
+kind = "calibration"
+day_offset = 1
+strategy = "orb_long"
+status = "shrunk"
+n = 10
+p = 0.833333333
+lo = 0.612315527
+hi = 1.0
+raw = 0.422363281
+note = "session 2"
+
+[[expect]]
+kind = "calibration"
+day_offset = 2
+strategy = "orb_long"
+status = "calibrated"
+n = 19
+p = 0.454545455
+lo = 0.219964631
+hi = 0.644036688
+raw = 0.39453125
+note = "session 3"
+
+[explain]
+setup = "A natural run: seed 3, a 20-symbol universe, 4 session(s), the exercise preset and the default playbooks (dev seed). One burn-in session. The thresholds are lowered so that the life cycle fits in four sessions: cal_min_cases 5 (default 20), cal_full_cases 12 (default 100), cal_block_min 4 (default 20)."
+text = "Below cal_min_cases resolved cases the map is Uncalibrated (the raw probability with the level correction); from cal_min_cases it is Shrunk towards the base rate with k = 50; from cal_full_cases it is Calibrated (isotonic, Wilson interval of its block)."

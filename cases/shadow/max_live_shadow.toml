@@ -1,0 +1,34 @@
+id = "shadow.max_live_shadow"
+title = "Above max_live_shadow no new shadow plan is made"
+shows = "docs/08-strategies-and-plans.md#31-shadow-plans-and-burn-in"
+level = "run"
+covers = ["topic:shadow:max_live_shadow"]
+
+[run]
+seed = 3
+sessions = 1
+burn_in_sessions = 2
+set = { "strategies.range_revert_long.enabled" = true, "strategies.max_live_shadow" = 1 }
+market = { universe_size = 30 }
+
+[control]
+set = { "strategies.max_live_shadow" = 400 }
+
+[[expect]]
+kind = "burn_in"
+plans = 7
+entered = 6
+resolved = 7
+note = "with max_live_shadow = 1 the burn-in makes fewer shadow plans: one live at a time"
+
+[[expect]]
+kind = "burn_in"
+run = "control"
+plans = 10
+entered = 7
+resolved = 10
+note = "with the default 400"
+
+[explain]
+setup = "Seed 3, a 30-symbol universe, the default configuration (no preset) with range_revert_long enabled, two burn-in sessions and one reported session (dev seed). max_live_shadow is 1; the control run keeps the default 400."
+text = "max_live_shadow caps the live shadow plans in total; above it no new ones are made. It applies during burn-in too, where every well-formed setup would otherwise become a shadow plan."

@@ -213,6 +213,16 @@ pub struct StrategyCases { pub strategy: StrategyRef, pub entered: u32, pub targ
 
 Walk-forward is inherent: within a run every model and calibration map used on session *d* was fitted on sessions before *d* ([07 §1](07-siddhi-inference.md)). Development seeds are 1–100; held-out seeds 1001–1100 are for reports only ([13 §5](13-testing-and-gates.md)); the command warns when a held-out seed is used with a label that has been run before under a different configuration.
 
+### 8.1 Methods (WP-46a)
+
+`artha backtest` takes, besides the options above, `--set KEY=VALUE` (repeatable), `--sweep KEY=V1,V2,…` (repeatable), `--strategies a,b`, `--keep-events` and `--timing`; `POST /backtests` takes the same as `set`, `sweep`, `enable_only` and `keep_events` ([04 §8a](04-api.md)).
+
+- **`--set`** changes one configuration value by its dotted key, after the presets and the section overrides, in the order given (`artha_api::methods`). A key is a section (`market`, `policy`, `strategies`, `siddhi`, `screener`) followed by field names, or one of the top-level fields `sessions`, `start_day`, `burn_in_sessions`, `starting_cash`. Inside an array a segment picks the element whose `id` equals it (`policy.buckets.open.weight_num`) or the element at that index; `strategies.<id>.<field>` reaches a playbook's entry, and a field the entry does not have is looked up in its `params` (`strategies.orb_long.target_r`). A value is JSON when it parses (`true`, `0.5`, `[1,2]`), otherwise the text (`2025-03-03`). A key that names nothing fails with the nearest existing keys; `seed`, `id`, `mode`, `env`, `config_hash` and `label` are refused with the reason. `GET /config/keys` lists every settable key with its default.
+- **`--sweep`** runs every combination of the listed values (the first key varying slowest; at most `MAX_SWEEP_POINTS = 64` points) as one stored report per point under one sweep id (`sw_…`), and writes `<data_dir>/runs/<sweep_id>/sweep.json`: per point its sets, report id, net return, expectancy, trades, Sharpe and deflated Sharpe. Every distinct configuration of the sweep counts as a trial against every point's deflated Sharpe, on top of the earlier stored reports of the same label (§4.3); a configuration whose pooled Sharpe is undefined still counts in `trials` and adds nothing to the Sharpe variance.
+- **`--strategies a,b`** enables exactly those playbooks and disables the rest (an unknown id is refused); an empty list disables every playbook.
+- **`artha compare A B [--unpaired] [--json]`** compares two stored reports. Paired (the default) requires the same seeds, sessions, first day, burn-in and market settings and refuses otherwise; per seed it reports the differences B − A of `net_return`, `expectancy_r`, `max_drawdown` and `trades`, and for each metric the mean difference with a 90 % interval from an iid bootstrap over seeds (`COMPARE_RESAMPLES = 2000`, fixed seed `COMPARE_SEED = 46`). `--unpaired` resamples the two reports independently and states the interval of `mean(B) − mean(A)`. Fewer than two seeds give no interval. `GET /backtests/compare?a=&b=&unpaired=` serves the same.
+- **`artha reproduce <report_id>`** reruns every seed of a stored report from its stored configuration, in memory, and prints per seed whether the config hash and the output hash equal the stored ones; it exits non-zero on any difference.
+
 ## 9. Tests
 
 - Hand-computed cases for every metric in §3, including the empty set, one trade, all wins, all losses.
@@ -223,7 +233,84 @@ Walk-forward is inherent: within a run every model and calibration map used on s
 - Aggregation is independent of the order of seeds.
 - Each strategy's calibration row carries its end-of-run offset; a hand example gives `δ = ±0.25`, `w = 4/54` (WP-44).
 - Null market (`make null-market`, slow, not in `make check`): the checks of [13 §5](13-testing-and-gates.md) rule 9.
+- Methods (`crates/artha-api/tests/methods.rs`, WP-46a): `--set` rejects an unknown key with near matches and reaches playbook params and array elements by id; a sweep's points each count every configuration as a trial; `compare` refuses unpaired reports unless `--unpaired`; `reproduce` matches the stored hashes.
+- The case library (§10): `make cases`, and the completeness and link tests of `crates/artha-api/tests/library.rs`.
 - Burn-in: equity equals `starting_cash` at the first reported open and the deposit is in the reported stream; plans of the first reported session use maps with `n > 0`; burn-in emits no allocation, risk decision, order, fill, ledger entry or trade; the output hash is identical on a double run and between paper and backtest; the shifted-future and truth-isolation tests pass with burn-in on.
+
+## 10. The case library (WP-46a)
+
+A **case** is a small scripted run with stated expectations: a worked example of one rule, and a test that fails when the run stops matching. The files are `cases/<group>/<id>.toml`; their stored output hashes are `cases/<group>/<id>.hash`. The mechanism is `artha_api::cases` (`file`, `rows`, `matcher`, `runner`, `unit`, `catalogue`, `doc`); the commands are `artha case list|run|check|doc|bless`; the routes are in [04 §8a](04-api.md). Every result is on a synthetic market and is a statement about the code, not about any market.
+
+### 10.1 The case file
+
+| Key | Meaning |
+|---|---|
+| `id` | `<group>.<name>`, equal to the file's path |
+| `title`, `shows` | One line; the specification section the case demonstrates (`docs/10-paper-execution.md#33-stop-stop-loss-sell-at-s`). A test checks that the page and the heading exist |
+| `level` | `run` (a scripted run of the kernel) or `unit` (a registered function on constructed inputs, only where no configuration or script can bring the kernel to the condition; then `why_unit` says why and `unit` names the function) |
+| `covers` | Catalogue members the case demonstrates (§10.5) |
+| `[run]` | `seed`, `sessions`, `burn_in_sessions` (default **0** for a case, not the run default of 20), `preset`, `market_preset`, `start_day`, `starting_cash`, section overrides `market` (with `scripts`, [05 §9](05-mock-market.md)), `policy`, `strategies`, `siddhi`, `screener`, `set` (dotted keys as `--set`), `enable_only` (as `--strategies`; `[]` disables every playbook), and `commands = [{ day_offset, minute, command }]`: a `Command` of [03 §8](03-contracts.md) applied after the bar that closes at `minute` (minutes from 09:30, negative before it) of reported session `day_offset` |
+| `[control]` | Optional: a table merged key by key over `[run]` for a second run (a nested table merges; a scalar or array replaces). An expectation with `run = "control"` is matched against it |
+| `[[expect]]` | `kind` (a row kind of §10.2), optional `run`, `count`, `note` (the rule of the specification it states; required), and any other keys as field matchers (§10.3) |
+| `[explain]` | `setup` (the scripts and commands in words) and `text` (why the result is what it is) |
+
+The runner resolves the configuration as `POST /runs` does (defaults, presets, section overrides, then `set`, then `enable_only`), runs a `PaperSession` at full speed with the scheduled commands as input events, and records the reported output, the truth, the bars of every symbol the case names in a script or command, the summary and the truth report. A case's hashes are the SHA-256 output hashes of its main and control runs (for a unit case, of its worked rows); `artha case check` fails a case whose expectations hold but whose hash differs from the stored one, so a change in behaviour shows as a diff; `artha case bless <id>|--all` rewrites the hashes after a reviewed change.
+
+### 10.2 Rows
+
+Every expectation is matched against the rows of its `kind`, JSON objects built from the run (`artha case run <id> --dump <kind>` prints them). Every row carries `ts` (ms), `day_offset` (reported session, 0 = first; −1 outside), `minute` (since 09:30 of its day) and `time` (`HH:MM` ET).
+
+| Kind | One row per | Joined or derived fields |
+|---|---|---|
+| `run` | run | `status`, `events`, `sessions`, `invariant_failures`, `output_hash`, `config_hash` |
+| `bar` | minute bar of a symbol the case names, reported sessions only | `symbol` and the `Bar` fields |
+| `plan` | plan (as proposed, with its last state) | `strategy`, `status`, `statuses` (every status in order), `reason`, `target_px`, `p_target`, `calibration`, `shadow`, `entry_kind` |
+| `abstention` | `Abstained` | `strategy`, `failed` (keys whose evidence note ends in `fail`), `evidence.<key>` |
+| `allocation` | `AllocationDecided` | `strategy`, `plan`, `symbol` |
+| `decision` | `RiskDecided` | `subject_kind` (`plan` or `manual`), `symbol`, `plan`, `strategy`, `check.<code>.{value,limit,passed,binding}`, `failed` |
+| `order` | order (last state) | the intent's `symbol`, `side`, `qty`, `role`, `tif`, `plan`, `parent`, `oco`, `order_kind` (also `kind`); `statuses`, `strategy` |
+| `fill` | `Filled` | the order's `role`, `order_kind`, `plan`; `after_order_min`, `order_created_minute` |
+| `trade` | `TradeClosed` | `strategy`, `exit`, `entry_minute` |
+| `ledger` | `Ledger` entry | `ledger_kind` (also `kind`) |
+| `portfolio`, `position` | snapshot / update | the event's fields |
+| `resolution` | `PlanResolved` | `symbol`, `strategy`, `shadow`, `shadow_reason` |
+| `regime` | `RegimeUpdated` | `p.{bull,chop,bear,stress}`, `state`, `truth` (the session's true regime) |
+| `day_type` | `InferenceUpdated` of a symbol | `symbol`, `p.<day type>`, `abstain`, `truth`, `scripted` |
+| `calibration` | first plan of each strategy in each session | that plan's stated P(target): `p`, `lo`, `hi`, `n`, `status`, `raw`; `strategy`, `symbol`, `plan` |
+| `summary` | `SessionSummary` | the `EvalSummary` fields (`overall.expectancy_r`, …) |
+| `burn_in`, `kill`, `bucket`, `fault` | `BurnInDone`, `KillSwitchChanged`, `BucketChanged` (`from`, `to`), `DataFault` (`symbol`, `code`, `detail`) | |
+| `truth` | symbol-session of the truth | `day_type`, `regime`, `episode`, `lod_min`, `hod_min`, `catalyst`, `gap`, … |
+| `truth_report` | run | the truth report of §5 |
+| `event` | output event | `type` and the body |
+
+The expectation's own `kind` key names the row kind, so the rows whose event has a field `kind` (orders, fills, ledger entries) carry it again as `order_kind` or `ledger_kind`, which an expectation can match.
+
+### 10.3 Matching
+
+An expectation passes when the number of rows of its kind that match **every** key lies in `count` (a number, or `{ min, max }`; default at least one). A key is a dotted path into the row; a key that itself contains dots (evidence keys such as `evidence.intraday.rvol_tod.value`) is found by taking, at each level, the shortest key that exists. A value matches:
+
+- a plain value: equal; numbers within `EPS = 5e-7` (money exact to the micro-dollar), arrays element by element, objects key by key;
+- `{ min = a, max = b }` (either may be left out), `{ one_of = [...] }`, `{ contains = x }` (array element or substring), `{ not = x }`, `{ absent = true }` (missing or null), `{ approx = x, tol = t }`.
+
+The key `at = { day_offset, minute }` is reserved: of the rows that match the other selector keys it keeps the last one at or before that instant. A row field named `at` (the truth report's checkpoints) therefore cannot be matched by name. When an expectation fails, the result shows the observed values of the nearest row.
+
+### 10.4 Unit cases
+
+`level = "unit"` runs a registered function (`artha_api::cases::unit::REGISTRY`) that works the rule through on constructed inputs and returns rows of kind `unit` (matched like any other, hashed like a run). They exist where the kernel cannot reach the condition by configuration or script: `environment_refused` (the gate in a live environment), `duplicate_intent`, `same_bar` (a bar that touches both the stop and the target of a bracket), `sizing_zero`, `playbook_offset` and `deflated_sharpe`.
+
+### 10.5 The catalogue
+
+`artha_api::cases::catalogue::members()` lists every member that must have a case, as a `covers` tag: each `AbstainCode`, `RiskCode`, `SizingBound`, `ExitReason`, `LedgerKind`, `OrderRole`, `OrderStatus`, `PlanStatus`, order kind, intraday day type and regime (enum members, taken from `artha-core` with an exhaustive `match` beside each list), each enabled playbook's outcomes (`target`, `stop`, `time_stop`, `invalidated`, `expired`), each playbook condition of [08 §4](08-strategies-and-plans.md), and the topics of the case-library plan (`topic:<group>:<name>`). The completeness check fails when a member has no case or a `covers` tag is not a member. A non-enum member no case could be constructed for may instead be listed in `cases/uncovered.toml` with its reason (`[[uncovered]] member = "…" reason = "…"`); an enum member listed there, or one a case covers, or a tag that is not a member, fails the check. `artha case check` prints these as `catalogue EXCUSED <member>: <reason>`, and `artha case doc` lists them on the catalogue page.
+
+### 10.6 Commands
+
+- `artha case list [--group G] [--json]` — id, level and title.
+- `artha case run <id|path> [--json] [--keep] [--dump KIND [--symbol N] [--control]]` — runs one case and prints each expectation with pass or fail and the observed values; `--dump` prints the rows of a kind (`unit` for a unit case) as JSON lines; `--keep` stores the runs in the data directory.
+- `artha case check [--group G] [--workers N] [--no-catalogue]` — every case (or a group), one line per case, the totals per group and overall, then the catalogue check (whole library only); non-zero exit on any failure.
+- `artha case doc [--root R] [--check]` — writes the generated example pages (`docs/examples/catalogue.md`, the generated blocks of `docs/examples/<group>.md`, the path charts in `docs/assets/cases/`); `--check` fails when one is stale.
+- `artha case bless <ids…> | --all` — rewrites stored hashes.
+
+`make cases` runs `artha case check` and, once `docs/examples/` exists, `artha case doc --check`; it is part of `make gate` and acceptance item A14 of [13 §6](13-testing-and-gates.md).
 
 ## References
 

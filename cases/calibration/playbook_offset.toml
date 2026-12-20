@@ -1,0 +1,50 @@
+id = "calibration.playbook_offset"
+title = "A playbook offset moves a strategy with few cases away from the pooled map"
+shows = "docs/07-siddhi-inference.md#72-map-for-ptarget"
+level = "unit"
+covers = ["topic:calibration:playbook_offset"]
+why_unit = "The kernel fits the offsets at each session open but emits no evidence of them, and no configuration switches them off for a paired comparison; the unit function fits siddhi-models' Calibrator on constructed cases and reads the offsets."
+unit = "playbook_offset"
+
+[[expect]]
+kind = "unit"
+step = "calibrate a"
+p = 0.333333333
+lo = 0.219798218
+hi = 0.470172529
+n = 120
+status = "calibrated"
+note = "strategy a has 120 cases: its own map"
+
+[[expect]]
+kind = "unit"
+step = "offset"
+strategy = "b"
+n = 10
+delta = 0.497560976
+weight = 0.166666667
+note = "strategy b: 10 cases, 9 hits at p_raw 0.4; delta = its rate minus the mean pooled probability of its cases; weight n/(n+50)"
+
+[[expect]]
+kind = "unit"
+step = "calibrate b"
+p = 0.485365854
+lo = 0.064046028
+hi = 1.0
+n = 130
+status = "calibrated"
+note = "b's probability is the pooled one plus weight x delta, its interval widened by (1 - weight) x |delta|"
+
+[[expect]]
+kind = "unit"
+step = "calibrate c"
+p = 0.402439024
+lo = 0.395753345
+hi = 0.562884186
+n = 130
+status = "calibrated"
+note = "strategy c has no case: the pooled map"
+
+[explain]
+setup = "130 resolved cases: 120 of strategy a with a target rate close to their raw probability, 10 of strategy b at p_raw 0.4 of which 9 hit. Default calibration settings."
+text = "p = clip(p_pool(p_raw) + w_s x delta_s, 0.01, 0.99), w_s = n_s / (n_s + 50). No run exposes the offset as evidence, so the unit function fits the calibrator on constructed cases."

@@ -1,0 +1,32 @@
+id = "playbook.power_hour_cond_rvol_tod"
+title = "power_hour_long: the setup nearly forms but relative volume for the time of day fails"
+shows = "docs/08-strategies-and-plans.md#46-power_hour_long--late-continuation-powerhour"
+level = "run"
+covers = ["condition:power_hour_long:intraday.rvol_tod"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "power_hour_long"
+symbol = 10
+day_offset = 0
+minute = 330
+code = "no_setup"
+failed = ["intraday.rvol_tod"]
+"evidence.intraday.rvol_tod.missing" = false
+"evidence.intraday.rvol_tod.norm" = { absent = true }
+"evidence.intraday.rvol_tod.note" = ">= 1: fail"
+"evidence.intraday.rvol_tod.value" = 0.982393858
+"evidence.intraday.rvol_tod.weight" = 0.0
+note = "Every other forming and setup condition of power_hour_long passes; intraday.rvol_tod fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 3, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows power_hour_long on symbol 10 at 15:00."
+text = "Every other forming and setup condition of power_hour_long passes; intraday.rvol_tod fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

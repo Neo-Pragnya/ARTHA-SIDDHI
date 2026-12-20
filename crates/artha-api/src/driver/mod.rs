@@ -140,7 +140,21 @@ impl ActiveRun {
 
 /// Builds the paper session (blocking: warms the models up) and starts its driver thread.
 pub fn start(config: RunConfig, store: StoreHandle, hub: HubSender) -> Result<Arc<ActiveRun>, ApiError> {
-    let session = PaperSession::new(&config)?;
+    start_with(config, store, hub, Vec::new())
+}
+
+/// [`start`] with input events scheduled into the sessions as they load (a case's commands at
+/// fixed times; `POST /cases/{id}/run` with `paused`).
+pub fn start_with(
+    config: RunConfig,
+    store: StoreHandle,
+    hub: HubSender,
+    scheduled: Vec<artha_core::events::InputEvent>,
+) -> Result<Arc<ActiveRun>, ApiError> {
+    let mut session = PaperSession::new(&config)?;
+    if !scheduled.is_empty() {
+        session.schedule(scheduled);
+    }
     let config = Arc::new(config);
     let universe = Arc::new(session.view().universe().clone());
     let extras = SnapshotExtras {

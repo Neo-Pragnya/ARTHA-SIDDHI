@@ -1,0 +1,45 @@
+id = "playbook.range_break_stop"
+title = "range_break_long enters and stops out"
+shows = "docs/08-strategies-and-plans.md#45-range_break_long--afternoon-range-break-afternoon"
+level = "run"
+covers = ["playbook:range_break_long:stop"]
+
+[run]
+seed = 17
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "range_break_long"
+symbol = 5
+day_offset = 0
+status = "closed"
+id = 1
+minute = 275
+entry = { limit = 46.94, trigger = 46.93, type = "stop_limit" }
+stop_px = 46.71
+target_px = 47.37
+r_per_share = 0.22
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the range_break_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "range_break_long"
+symbol = 5
+day_offset = 0
+exit = "stop"
+entry_minute = 279
+minute = 285
+entry_px = 46.94
+exit_px = 46.71
+qty = 213
+r = -1.052111545
+note = "the trade exits by stop"
+
+[explain]
+setup = "A natural session: seed 17, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 5."
+text = "The break fails and the price falls through the 0.2 ATR stop below the range."

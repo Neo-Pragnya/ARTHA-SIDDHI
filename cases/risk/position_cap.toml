@@ -1,0 +1,45 @@
+id = "risk.position_cap"
+title = "An entry whose notional exceeds the position cap is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:position_cap"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_symbol_frac" = 1.0 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 250, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+set = { "policy.max_position_frac" = 0.2 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["position_cap"]
+"check.position_cap.value" = 12502.5
+"check.position_cap.limit" = 10000.0
+minute = 30
+note = "PositionCap compares the notional qty x E with max_position_frac x equity at the open."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.position_cap.value" = 12502.5
+"check.position_cap.limit" = 20000.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual market buy of 250 shares with a stop at $49.00 is sent at 10:00. max_symbol_frac is raised to 1 so that only the position cap binds."
+text = "PositionCap compares the notional qty x E with max_position_frac x equity at the open. 250 x 50.01 = $12,502.50 against 0.1 x $100,000 = $10,000."

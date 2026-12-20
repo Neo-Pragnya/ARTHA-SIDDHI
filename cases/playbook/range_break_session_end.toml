@@ -1,0 +1,47 @@
+id = "playbook.range_break_session_end"
+title = "range_break_long has no time stop of its own: its position is closed at flat_by"
+shows = "docs/08-strategies-and-plans.md#45-range_break_long--afternoon-range-break-afternoon"
+level = "run"
+covers = ["playbook:range_break_long:time_stop"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 50.56], [270, 50.75], [280, 51.07], [390, 51.34]], noise = 0.51 },
+] }
+
+[[expect]]
+kind = "plan"
+strategy = "range_break_long"
+symbol = 3
+day_offset = 0
+status = "closed"
+id = 1
+minute = 320
+entry = { limit = 51.07, trigger = 51.06, type = "stop_limit" }
+stop_px = 50.92
+target_px = 51.34
+r_per_share = 0.14
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the range_break_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "range_break_long"
+symbol = 3
+day_offset = 0
+exit = "session_end"
+entry_minute = 322
+minute = 381
+entry_px = 51.06
+exit_px = 51.22
+qty = 195
+r = 1.131500586
+note = "the trade exits by session_end"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.51 (found by a search over dev-seed paths): a morning rise, an afternoon range and a break that drifts sideways."
+text = "range_break_long sets no time_stop_min, so its time stop is flat_by and the exit reason is session_end. This case stands for the playbook's time stop (see contract-changes.md)."

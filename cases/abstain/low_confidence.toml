@@ -1,0 +1,51 @@
+id = "abstain.low_confidence"
+title = "LowConfidence: beyond max_plans_per_scan the rest of a scan's setups abstain"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["abstain:low_confidence", "topic:rules:cap_per_scan"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true, "strategies.max_plans_per_scan" = 1 }
+market = { universe_size = 20 }
+
+[control]
+set = { "strategies.max_plans_per_scan" = 6 }
+
+[[expect]]
+kind = "abstention"
+minute = 305
+code = "low_confidence"
+strategy = "range_break_long"
+symbol = 17
+failed = []
+"evidence.outcome.exp_r_net_lo.missing" = false
+"evidence.outcome.exp_r_net_lo.norm" = { absent = true }
+"evidence.outcome.exp_r_net_lo.note" = "below the per-scan cap"
+"evidence.outcome.exp_r_net_lo.value" = -0.875880756
+"evidence.outcome.exp_r_net_lo.weight" = 0.0
+note = "the second range_break_long setup of the 14:35 scan, the one with the lower exp_r_net_lo, is capped"
+
+[[expect]]
+kind = "plan"
+minute = 305
+shadow = false
+strategy = "range_break_long"
+symbol = 12
+count = 1
+note = "one real plan is made at that scan"
+
+[[expect]]
+kind = "plan"
+run = "control"
+minute = 305
+shadow = false
+count = 2
+note = "with the default cap of 6 both are made"
+
+[explain]
+setup = "A natural run: seed 3, a 20-symbol universe, 1 session(s), the exercise preset with range_revert_long enabled (dev seed). max_plans_per_scan is 1. At 14:35 two range_break_long setups pass every rule (symbols 12 and 17). The control run restores the default cap of 6."
+text = "Row 8: at most max_plans_per_scan new plans per scan, best exp_r_net_lo first; the rest abstain with LowConfidence (and become shadow plans when shadow plans are on)."

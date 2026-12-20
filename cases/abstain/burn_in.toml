@@ -1,0 +1,45 @@
+id = "abstain.burn_in"
+title = "BurnIn: during the burn-in sessions every well-formed setup becomes a shadow plan"
+shows = "docs/08-strategies-and-plans.md#31-shadow-plans-and-burn-in"
+level = "run"
+covers = ["abstain:burn_in", "topic:shadow:burn_in_summary", "topic:shadow:first_session_n"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 1
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "burn_in"
+sessions = 1
+plans = 2
+entered = 2
+resolved = 2
+by_strategy = [
+  { entered = 1, stop = 0, strategy = { id = "range_break_long", version = 1 }, target = 1, timeout = 0 },
+  { entered = 1, stop = 1, strategy = { id = "vwap_pullback_long", version = 1 }, target = 0, timeout = 0 },
+]
+note = "the burn-in summary: the shadow plans made, entered and resolved during the burn-in session"
+
+[[expect]]
+kind = "calibration"
+day_offset = 0
+strategy = "orb_long"
+status = "uncalibrated"
+n = 2
+p = 0.398348722
+lo = 0.248348722
+hi = 0.548348722
+note = "the first reported session opens with n > 0 resolved cases"
+
+[[expect]]
+kind = "abstention"
+code = "burn_in"
+count = 0
+note = "burn-in abstentions are not reported: they belong to the burn-in session, before the first reported one"
+
+[explain]
+setup = "A natural run: seed 3, a 20-symbol universe, 1 session(s), the exercise preset and the default playbooks (dev seed). One burn-in session before the reported session."
+text = "During burn-in every well-formed setup becomes a shadow plan with shadow_reason BurnIn and an Abstain(BurnIn); there are no real plans. The burn-in session is not reported; its summary (BurnInDone) is, and the calibration of the first reported session already has the burn-in cases."

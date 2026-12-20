@@ -1,0 +1,45 @@
+id = "playbook.power_hour_target"
+title = "power_hour_long enters in the last hour and reaches its target"
+shows = "docs/08-strategies-and-plans.md#46-power_hour_long--late-continuation-powerhour"
+level = "run"
+covers = ["playbook:power_hour_long:target"]
+
+[run]
+seed = 22
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "power_hour_long"
+symbol = 18
+day_offset = 0
+status = "closed"
+id = 4
+minute = 330
+entry = { px = 404.96, type = "limit" }
+stop_px = 403.38
+target_px = 407.33
+r_per_share = 1.58
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the power_hour_long plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "power_hour_long"
+symbol = 18
+day_offset = 0
+exit = "target"
+entry_minute = 331
+minute = 343
+entry_px = 404.96
+exit_px = 407.33
+qty = 22
+r = 1.492727963
+note = "the trade exits by target"
+
+[explain]
+setup = "A natural session: seed 22, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset and the default playbooks (dev seed, found by a search over seeds 1-40). The case follows symbol 18."
+text = "A strong trend day: after 15:00 the price holds the top of its range on high relative volume; the plan enters and the 1.5R target fills."

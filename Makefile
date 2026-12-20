@@ -6,7 +6,7 @@ SHELL := /bin/bash
 ENV := export PATH="$$HOME/.cargo/bin:$$PATH"; unset CONDA_PREFIX;
 PYTHON ?= python3
 
-.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market
+.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market cases
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -63,6 +63,10 @@ market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10, and the 
 null-market: ## The null-market check of docs/13 §5 (A13): 10 seeds x 60 x 200 on the null market, twice; slow (WP-44)
 	@$(ENV) cargo test --release -p artha-engine --test null_market -- --ignored --nocapture --test-threads 1
 
+cases: ## The case library (docs/11 §10, A14): every case passes its expectations and stored output hash, the catalogue is complete, the example pages are current (WP-46)
+	@$(ENV) cargo run --release -q -p artha -- case check
+	@if [ -d docs/examples ]; then $(ENV) cargo run --release -q -p artha -- case doc --check; fi
+
 codemap: ## Regenerate CODEMAP.md from the public items of every crate
 	@$(PYTHON) tools/codemap.py
 
@@ -73,7 +77,7 @@ run: ## Build the console and start the server on 127.0.0.1:8787 (WP-31)
 
 gate: ## Every check that exists today (all of the above except bench); unavailable ones are listed
 	@set -u; failed=0; skipped=""; \
-	for t in check web-check contracts determinism e2e docs-site; do \
+	for t in check cases web-check contracts determinism e2e docs-site; do \
 	  out=$$($(MAKE) --no-print-directory $$t 2>&1); rc=$$?; \
 	  if [ $$rc -eq 2 ] && grep -q "not available until" <<<"$$out"; then skipped="$$skipped $$t"; \
 	  elif [ $$rc -ne 0 ]; then echo "$$out" | tail -40; echo "gate: $$t FAILED"; failed=1; \

@@ -1,0 +1,48 @@
+id = "risk.halted"
+title = "An entry on a halted symbol is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:halted"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_data_age_s" = 3600 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+  { type = "halt", symbol = 3, day_offset = 0, minute = 25, minutes = 15 },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+market = { scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["halted"]
+"check.halted.value" = 1.0
+"check.halted.limit" = 0.0
+minute = 30
+note = "Halted fails for an entry while the symbol is halted (value 1, limit 0)."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.halted.value" = 0.0
+"check.halted.limit" = 0.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00 and halted from 09:55 to 10:10 (a halt script). A manual buy is sent at 10:00, during the halt."
+text = "Halted fails for an entry while the symbol is halted (value 1, limit 0). max_data_age_s is raised to 3600 so that the quote's age during the halt (240 s) does not also fail StaleData."

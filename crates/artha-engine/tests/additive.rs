@@ -56,13 +56,47 @@ fn strip(v: &mut Value) {
     }
 }
 
+/// WP-46a: an abstention of row 1 of docs/08 §3 (`not_warm`, `stale_data`, `halted`), emitted since
+/// WP-46a for candidates the screener rejected for a data reason. Earlier code never emitted one, so
+/// these events are skipped before hashing, the `seq` of every later event is moved back by the
+/// number skipped, and their codes are dropped from the session summaries' abstention counts. With that, the WP-46a code gives the pins below exactly: seeds 7 and 23 have no such
+/// event, seed 11 has one (`halted`), and nothing else in any stream
+/// changed (measured by diffing the stripped streams of the code before and after the fix).
+fn is_row_one_abstention(v: &Value) -> bool {
+    let body = v.get("body").unwrap_or(v);
+    body.get("type").and_then(Value::as_str) == Some("abstained")
+        && matches!(
+            body.get("code").and_then(Value::as_str),
+            Some("not_warm" | "stale_data" | "halted")
+        )
+}
+
 /// The digest of a run's output stream with the additive `null` fields dropped.
 fn pinned_hash(cfg: &RunConfig) -> (String, u64) {
     let mut sha = Sha256::new();
     let mut n = 0u64;
+    let mut skipped = 0u64;
     run_backtest_with(cfg, |evs| {
         for e in evs {
             let mut v = serde_json::to_value(e).expect("json");
+            if is_row_one_abstention(&v) {
+                skipped += 1;
+                continue;
+            }
+            if let Some(seq) = v.get("seq").and_then(Value::as_u64) {
+                v["seq"] = serde_json::json!(seq - skipped);
+            }
+            if let Some(a) = v
+                .pointer_mut("/body/summary/abstentions")
+                .and_then(Value::as_array_mut)
+            {
+                a.retain(|x| {
+                    !matches!(
+                        x.get("code").and_then(Value::as_str),
+                        Some("not_warm" | "stale_data" | "halted")
+                    )
+                });
+            }
             strip(&mut v);
             sha.update(serde_json::to_vec(&v).expect("bytes"));
             sha.update(b"\n");

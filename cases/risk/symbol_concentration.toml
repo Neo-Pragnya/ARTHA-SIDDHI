@@ -1,0 +1,45 @@
+id = "risk.symbol_concentration"
+title = "An entry that would concentrate too much of equity in one symbol is rejected"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
+level = "run"
+covers = ["risk:symbol_concentration"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+set = { "policy.max_position_frac" = 1.0 }
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 250, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[control]
+set = { "policy.max_symbol_frac" = 0.2 }
+
+[[expect]]
+kind = "decision"
+subject_kind = "manual"
+approved = false
+failed = ["symbol_concentration"]
+"check.symbol_concentration.value" = 12502.5
+"check.symbol_concentration.limit" = 10000.0
+minute = 30
+note = "SymbolConcentration compares the symbol's exposure plus this notional with max_symbol_frac x equity."
+
+[[expect]]
+kind = "decision"
+run = "control"
+subject_kind = "manual"
+approved = true
+minute = 30
+"check.symbol_concentration.value" = 12502.5
+"check.symbol_concentration.limit" = 20000.0
+note = "the same order passes when the limit is not breached"
+
+[explain]
+setup = "Symbol 3 is flat at $50.00. A manual buy of 250 shares is sent at 10:00. max_position_frac is raised to 1 so that only the symbol cap binds."
+text = "SymbolConcentration compares the symbol's exposure plus this notional with max_symbol_frac x equity."

@@ -1,0 +1,39 @@
+id = "ledger.t1_settlement"
+title = "Sale proceeds settle at the next session open"
+shows = "docs/09-portfolio-and-risk.md#2-ledger"
+level = "run"
+covers = ["topic:ledger:t1_settlement", "ledger:settle"]
+
+[run]
+seed = 7
+sessions = 2
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "sell"
+day_offset = 0
+d_unsettled = 5299.83606
+settles_on = "2025-01-03"
+note = "the sell on the first session is unsettled, due on the next trading day"
+
+[[expect]]
+kind = "ledger"
+ledger_kind = "settle"
+day_offset = 1
+minute = -150
+d_settled = 5299.83606
+d_unsettled = -5299.83606
+after = { reserved = 0.0, settled = 100296.83606, unsettled = 0.0 }
+note = "at the second session's open the amount moves from unsettled to settled"
+
+[explain]
+setup = "As fill.market, over two sessions: the position bought at 10:00 is sold at flat_by on the first session."
+text = "T+1: a sell is credited to unsettled cash with the next trading day as its settlement date; the Settle entry at that session's open moves it to settled cash."

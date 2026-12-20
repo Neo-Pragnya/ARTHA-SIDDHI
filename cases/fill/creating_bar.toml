@@ -1,0 +1,34 @@
+id = "fill.creating_bar"
+title = "An order does not fill on the bar in which it was created"
+shows = "docs/10-paper-execution.md#3-fill-rules"
+level = "run"
+covers = ["topic:fill:creating_bar"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [30, 50.0], [90, 53.0], [390, 53.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "limit", px = 53.0 }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "fill"
+symbol = 3
+role = "entry"
+minute = 31
+px = 50.03
+qty = 100
+ref_px = 50.0
+slippage_bps = 6.0
+order_created_minute = 30
+after_order_min = 1.0
+note = "the first fill is on the bar after the order's creating bar"
+
+[explain]
+setup = "Symbol 3 rises from $50.00 at 10:00. A limit buy at $53.00, marketable at once, is sent at 10:00."
+text = "The order is created at the 10:00 step; the fill rules skip an order created at this step, so its first fill is on the 10:01 bar."

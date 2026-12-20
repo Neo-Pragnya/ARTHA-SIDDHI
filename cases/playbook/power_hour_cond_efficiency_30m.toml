@@ -1,0 +1,32 @@
+id = "playbook.power_hour_cond_efficiency_30m"
+title = "power_hour_long: the setup nearly forms but the 30-minute efficiency ratio fails"
+shows = "docs/08-strategies-and-plans.md#46-power_hour_long--late-continuation-powerhour"
+level = "run"
+covers = ["condition:power_hour_long:intraday.efficiency_30m"]
+
+[run]
+seed = 1
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "power_hour_long"
+symbol = 14
+day_offset = 0
+minute = 330
+code = "no_setup"
+failed = ["intraday.efficiency_30m"]
+"evidence.intraday.efficiency_30m.missing" = false
+"evidence.intraday.efficiency_30m.norm" = { absent = true }
+"evidence.intraday.efficiency_30m.note" = ">= 0.4: fail"
+"evidence.intraday.efficiency_30m.value" = 0.133333333
+"evidence.intraday.efficiency_30m.weight" = 0.0
+note = "Every other forming and setup condition of power_hour_long passes; intraday.efficiency_30m fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows power_hour_long on symbol 14 at 15:00."
+text = "Every other forming and setup condition of power_hour_long passes; intraday.efficiency_30m fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

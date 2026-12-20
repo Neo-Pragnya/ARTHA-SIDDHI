@@ -9,6 +9,7 @@
 pub mod aggregate;
 pub mod bootstrap;
 pub mod calibration;
+pub mod compare;
 pub mod input;
 pub mod metrics;
 pub mod record;
@@ -19,6 +20,7 @@ pub mod truth;
 pub use aggregate::{BacktestMeta, SeedRun, aggregate, equity_band};
 pub use bootstrap::{BOOTSTRAP_REPS, MEAN_BLOCK, MIN_SESSIONS, stationary_bootstrap_ci};
 pub use calibration::{RELIABILITY_BINS, calibration};
+pub use compare::{COMPARE_RESAMPLES, compare};
 pub use input::{GroupBy, RunCounts, ShadowTally};
 pub use metrics::{MIN_TRADES, daily_returns, groups, max_drawdown, session_of, summarize};
 pub use record::{

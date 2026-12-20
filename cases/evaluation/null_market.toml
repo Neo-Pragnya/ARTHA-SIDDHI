@@ -1,0 +1,46 @@
+id = "evaluation.null_market"
+title = "The null market keeps the volatility, regimes and day types of the standard market and removes the direction"
+shows = "docs/05-mock-market.md#41-drift-scale-and-the-null-market-wp-44-adr-017"
+level = "run"
+covers = ["topic:evaluation:null_market"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+market_preset = "null"
+market = { universe_size = 12 }
+
+[control]
+market_preset = "standard"
+
+[[expect]]
+kind = "truth"
+symbol = 2
+day_offset = 0
+day_type = "range"
+regime = "chop"
+sigma_day = 0.01908448
+note = "the truth draws of the null market"
+
+[[expect]]
+kind = "truth"
+run = "control"
+symbol = 2
+day_offset = 0
+day_type = "range"
+regime = "chop"
+sigma_day = 0.01908448
+note = "are those of the standard market with the same seed"
+
+[[expect]]
+kind = "summary"
+day_offset = 0
+net_return = 0.002611736
+"overall.trades" = 4
+note = "one session of the exercise preset on the null market"
+
+[explain]
+setup = "A natural run: seed 7, a 12-symbol universe, 1 session(s), the exercise preset and the default playbooks (dev seed). market_preset null (drift_scale 0); the control run uses the standard market."
+text = "drift_scale = 0 removes every directional term and nothing else: the same regimes, day types and volatility, so no rule can have an edge. A single session proves nothing about edge; the null-market check of docs/13 runs many seeds (make null-market)."
