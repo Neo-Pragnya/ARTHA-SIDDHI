@@ -6,6 +6,7 @@
 import {
   compact,
   int,
+  MINUS,
   MISSING,
   multiple,
   num,
@@ -58,7 +59,8 @@ export type FeatureKind =
   | 'compact'
   | 'atr'
   | 'frac'
-  | 'sign';
+  | 'sign'
+  | 'small';
 
 export interface FeatureDef {
   key: string;
@@ -203,9 +205,9 @@ export const FEATURE_GROUPS: readonly FeatureGroupDef[] = [
       f('hv20_cc', 'HV20 close-to-close', 'pct'),
       f('hv20_yz', 'HV20 Yang–Zhang', 'pct'),
       f('ewma_vol', 'EWMA volatility', 'pct'),
-      f('rv_d1', 'Realised variance yesterday', 'num'),
-      f('rv_w', 'Realised variance 5d mean', 'num'),
-      f('rv_m', 'Realised variance 22d mean', 'num'),
+      f('rv_d1', 'Realised variance yesterday', 'small'),
+      f('rv_w', 'Realised variance 5d mean', 'small'),
+      f('rv_m', 'Realised variance 22d mean', 'small'),
     ],
   },
   {
@@ -297,6 +299,8 @@ export function formatFeature(kind: FeatureKind, v: number | boolean | null | un
       return num(v, 2);
     case 'sign':
       return v > 0 ? 'above' : v < 0 ? 'below' : 'inside';
+    case 'small':
+      return v !== 0 && Math.abs(v) < 0.01 ? v.toExponential(2).replace('-', MINUS) : num(v, 4);
   }
 }
 
@@ -419,7 +423,7 @@ export const patternLabel = (k: PatternKind | null | undefined): string => (k ? 
 export interface Checkpoint {
   /** `10:00 ET`. */
   at: string;
-  /** The snapshot used (latest at or before the checkpoint), or null when none existed yet. */
+  /** The snapshot used (latest at or before the checkpoint), or null before the first or after the last snapshot. */
   snapshotAt: Ts | null;
   top: PatternKind | null;
   topProb: Prob | null;
@@ -461,7 +465,9 @@ export function truthView(history: readonly InferenceResult[], truth: TruthSymbo
   const snaps = snapshotsOfDay(history, truth.day);
   const checkpoints: Checkpoint[] = TRUTH_CHECKPOINTS.map(([h, m]) => {
     const at = etInstant(truth.day, h, m);
-    const s = [...snaps].reverse().find((x) => (parseTs(x.as_of) ?? 0) <= at) ?? null;
+    const lastAt = parseTs(snaps[snaps.length - 1]?.as_of) ?? Number.NEGATIVE_INFINITY;
+    // A checkpoint later than every stored snapshot has not been reached (the session is still running).
+    const s = at > lastAt ? null : ([...snaps].reverse().find((x) => (parseTs(x.as_of) ?? 0) <= at) ?? null);
     const top = s ? byP(s.intraday) : undefined;
     const tp = s?.intraday.find((x) => x.kind === truth.day_type)?.prob ?? null;
     return {

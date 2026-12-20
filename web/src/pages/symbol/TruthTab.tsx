@@ -171,7 +171,13 @@ function TruthCompare({
                       {c.at}
                       {c.snapshotAt && <span className="ml-1 text-meta text-muted">({formatTime(c.snapshotAt)})</span>}
                     </th>
-                    <td>{c.top ? patternLabel(c.top) : <Missing why="No snapshot before this time" />}</td>
+                    <td>
+                      {c.top ? (
+                        patternLabel(c.top)
+                      ) : (
+                        <Missing why="No snapshot covers this time (not reached, or before the first)" />
+                      )}
+                    </td>
                     <td className="max-w-none">
                       <ProbCell prob={c.topProb} label={`P(${patternLabel(c.top)}) at ${c.at}`} />
                     </td>

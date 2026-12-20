@@ -81,7 +81,7 @@ export function FeaturesView({
           <span className="tabular text-text">{formatTime(q.last_bar)}</span>
         </span>
       </div>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <GroupTable groups={groups.filter((g) => g.scope === 'intraday')} caption="Intraday features" />
         <GroupTable
           groups={groups.filter((g) => g.scope === 'daily')}

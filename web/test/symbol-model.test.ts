@@ -62,6 +62,8 @@ describe('features', () => {
     expect(formatFeature('min', 12)).toBe('12 min');
     expect(formatFeature('num', null)).toBe('—');
     expect(formatFeature('num', Number.NaN)).toBe('—');
+    expect(formatFeature('small', 0.000412)).toBe('4.12e−4');
+    expect(formatFeature('small', 0)).toBe('0.0000');
   });
   it('explains why a value is missing', () => {
     const early = { ...fs, intraday: { ...fs.intraday, minute_of_session: 5 } };
@@ -141,9 +143,10 @@ describe('truth', () => {
     snap('2025-01-14T16:00:00.000Z', 'range'), // 11:00
     snap('2025-01-14T17:00:00.000Z', 'trend_up'), // 12:00
     snap('2025-01-14T19:00:00.000Z', 'trend_up'), // 14:00
+    snap('2025-01-14T20:55:00.000Z', 'trend_up'), // 15:55
   ];
   it('keeps only the day’s snapshots', () => {
-    expect(snapshotsOfDay(history, '2025-01-14')).toHaveLength(5);
+    expect(snapshotsOfDay(history, '2025-01-14')).toHaveLength(6);
   });
   it('reads each checkpoint from the latest snapshot at or before it', () => {
     const v = truthView(history, truth);
@@ -151,6 +154,10 @@ describe('truth', () => {
     expect(v.checkpoints.map((c) => c.top)).toEqual(['range', 'range', 'trend_up', 'trend_up']);
     expect(v.checkpoints.map((c) => c.hit)).toEqual([false, false, true, true]);
     expect(v.checkpoints[0]!.trueProb?.p).toBeCloseTo(0.1);
+  });
+  it('leaves checkpoints after the last snapshot unreached', () => {
+    const v = truthView(history.slice(0, 3), truth); // last snapshot 10:30
+    expect(v.checkpoints.map((c) => c.top)).toEqual(['range', null, null, null]);
   });
   it('measures lead time from the start of the final unbroken run on the true type', () => {
     const v = truthView(history, truth);

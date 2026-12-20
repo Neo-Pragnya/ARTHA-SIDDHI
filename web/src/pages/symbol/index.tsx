@@ -127,7 +127,7 @@ export default function SymbolPage() {
           />
         ) : null}
         <section aria-label="Chart and panes" className="rounded-2 border border-border bg-surface p-3">
-          <SymbolChart ticker={ticker} timeframes={TFS} height={380} levels={levels} showEvents />
+          <SymbolChart ticker={ticker} timeframes={TFS} height={320} levels={levels} showEvents />
           <div className="mt-2 flex flex-col">
             <p className="m-0 py-1 text-meta text-muted">
               Volume is drawn along the bottom of the price chart.

@@ -323,9 +323,14 @@ export function Screener({
           )}
         </fieldset>
       </div>
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto [&_td]:px-1 [&_th]:px-1" data-testid="screener-table">
+      <div
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto [&_td]:px-1 [&_th]:px-1 [&_tr[aria-selected=true]_.text-down]:text-text"
+        data-testid="screener-table"
+      >
         <DataTable
           caption={`Screener ${tab}`}
+          // Own prefix: the screener's `q` filter (ticker, tags, codes) is applied above, not by the table.
+          param="s"
           rows={rows}
           columns={COLUMNS[tab]}
           rowKey={(r) => r.ticker}

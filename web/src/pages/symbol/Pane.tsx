@@ -9,7 +9,7 @@ import { linear } from '../../ui/charts/geometry.ts';
 import { type PanePoint, paneSummary } from './chart-model.ts';
 
 const W = 1000;
-const H = 48;
+const H = 40;
 
 export function Pane({
   title,
