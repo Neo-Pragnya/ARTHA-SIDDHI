@@ -77,7 +77,8 @@ pub struct SymbolInfo {
     pub id: SymbolId,
     pub ticker: String,              // synthetic tickers are 4 letters starting with "Z" in mock mode, plus the benchmark "ZMKT"
     pub name: String,
-    pub sector: Sector,              // 11 sectors
+    pub sector: Sector,              // 11 sectors: Technology, HealthCare, Financials, ConsumerDiscretionary, ConsumerStaples,
+                                     // Industrials, Energy, Materials, Utilities, RealEstate, CommunicationServices (snake_case on the wire)
     pub archetype: Archetype,        // NanoCap, MicroCap, SmallCap, MidCap, LargeCap, IndexEtf
     pub float_shares: f64,
     pub shares_out: f64,
@@ -106,7 +107,7 @@ pub struct CatalystItem {
 }
 ```
 
-Invariants for a valid bar: `l ≤ min(o, c) ≤ max(o, c) ≤ h`, `v ≥ 0`, all finite, prices `> 0`, `l ≤ vwap ≤ h`. The provider checks them; the kernel re-checks and emits `DataFault` on failure.
+Invariants for a valid bar: `l ≤ min(o, c) ≤ max(o, c) ≤ h`, `v ≥ 0`, all finite, prices `> 0`, `l ≤ vwap ≤ h`. The provider checks them; the kernel re-checks and emits `DataFault` on failure. `Bar::validate` returns the first failing rule as a `BarFault`, checked in this order: `NonFinite` (`bar_non_finite`), `NonPositivePrice` (`bar_non_positive_price`), `RangeInverted` (`bar_range_inverted`), `NegativeVolume` (`bar_negative_volume`), `VwapOutsideRange` (`bar_vwap_outside_range`), `EmptyBarNotFlat` (`bar_empty_not_flat`: a bar with `n = 0` must be flat with zero volume); the code in brackets is the `DataFault.code`. A duplicated bar is refused as `duplicate_bar`; a reordered batch is not a fault (the kernel sorts each minute's bars by symbol).
 
 ## 4. Features
 
@@ -510,15 +511,17 @@ Writes are batched per kernel step in one transaction. The batch also sets `runs
 
 | Module in `artha-core` | Types | Specified in |
 |---|---|---|
-| `config::market` | `MarketConfig`, `Script`, `FutureSplice` | [05 §12, §9](05-mock-market.md) |
+| `config::market` | `MarketConfig`, `Script`, `FutureSplice`, `MarketPreset` (`Standard`, `Hard`, `Null`; wire `standard`/`hard`/`null`; `drift_scale` 1, 0.35, 0) | [05 §12, §9, §4.1](05-mock-market.md), [11 §8](11-evaluation-and-backtest.md) |
+| `config::app` | `ArthaConfig`, `ServerConfig`, `LogConfig` (the server process: `config/artha.toml`) | [02 §9](02-architecture.md), [Configuration](guides/configuration.md) |
 | `truth` | `TruthSymbolDay`, `TruthSession` | [05 §10](05-mock-market.md) |
 | `config::siddhi` | `SiddhiConfig` | [07 §9](07-siddhi-inference.md) |
 | `config::screener` | `ScreenerConfig`, `ScoreWeights` | [06 §6](06-features-and-screener.md) |
 | `config::strategies` | `StrategiesConfig`, `StrategyConfig` | [08 §6](08-strategies-and-plans.md) |
 | `config::policy` | `Policy`, `BucketWindow` | [09 §6](09-portfolio-and-risk.md) |
 | `cost` | `ExecConfig`, `estimate_round_trip`, `impact` | [10 §4, §5, §7](10-paper-execution.md) |
-| `eval` | `GroupStats`, `EvalSummary`, `CalibrationReport`, `TruthReport`, `BacktestReport` and their parts | [11 §6](11-evaluation-and-backtest.md) |
-| `calendar` | `SessionBounds { pre_open, open, close, post_close, early_close: bool }` | §2 |
+| `eval` | `GroupStats`, `EvalSummary`, `CalibrationReport`, `TruthReport`, `BacktestReport` and their parts (`Interval`, `AbstainCount`, `RiskCodeCount`, `ReliabilityBin`, `StrategyBrier`, `StatusCount`, `Confusion`, `TimedScore`, `PlansByDayType`, `FirstConfident`, `FirstConfidentAt`, `SeedResult`, `Spread`, `EquityBandPoint`, `GroupSet`) | [11 §6](11-evaluation-and-backtest.md) |
+| `calendar` | `SessionBounds { pre_open, open, close, post_close, early_close: bool }`; `FixedClock` (a clock that always returns one instant, for tests and replays) | §2 |
+| `market` | `Sector`, `BarFault` | §3 |
 
 The case library's types are not in core: `CaseFile`, `RunSpec`, `ScheduledCommand`, `Expect`, `ExpectResult`, `CaseResult` and the catalogue (`members`, `Excuse`, `Completeness`) live in `artha_api::cases` and are specified in [11 §10](11-evaluation-and-backtest.md); the backtest methods' `Set`, `SweepSummary` and `SweepPoint` live in `artha_api::methods` and `artha_api::backtest`, and the comparison (`Comparison`, `ComparedMetric`, `SeedValue` in `artha_core::eval`, computed by `artha_eval::compare`) is specified in [11 §8.1](11-evaluation-and-backtest.md) (WP-46a).
 

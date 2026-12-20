@@ -54,11 +54,13 @@ ARTHA-SIDDHI/
     artha-store/             SQLite persistence
     artha-api/               axum REST, WebSocket, OpenAPI document, embedded console
   bins/
-    artha/                   command-line entry: serve, backtest, gen, report
+    artha/                   command-line entry: serve, backtest, compare, reproduce, gen, report, case, openapi
   web/                       the console (doc 12)
   website/                   the documentation site
   docs/                      this specification
-  config/                    default policy, strategies and market configuration (TOML)
+  config/                    default configuration (TOML): artha, market, policy, strategies, siddhi, screener
+  cases/                     the case library: one TOML file and one stored-hash file per case (11 §10)
+  tools/                     codemap.py (CODEMAP.md)
 ```
 
 ### Dependency rule

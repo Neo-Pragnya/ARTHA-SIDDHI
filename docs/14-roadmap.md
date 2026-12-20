@@ -6,6 +6,8 @@ Each phase ends with something usable and an exit criterion that can be checked.
 
 Scope in [01 §1](01-vision-and-scope.md); packages in [plan/work-packages.md](plan/work-packages.md); exit = the acceptance list in [13 §6](13-testing-and-gates.md).
 
+**Status (2026-12-20, closing pass [wp-45](plan/reports/wp-45.md)).** Built and merged. A1–A12 and A14 pass; A13 fails on one criterion (null-market check 1, C2: mean R after costs +0.214 on 33 trades, interval containing 0), open for the architect. The open defects and the owner's pending decisions are on the [status board](plan/progress.md).
+
 ## Phase 2 — real data and a vendor paper account
 
 | Build | Exit criterion |
