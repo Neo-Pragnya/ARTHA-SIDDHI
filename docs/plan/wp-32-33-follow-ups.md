@@ -74,7 +74,34 @@ Burn-in is not look-ahead: its sessions are strictly earlier than the reported o
 
 Calibration may honestly conclude that a playbook has no edge on a given synthetic market; then it will not trade, which is the correct result but leaves orders, fills, the ledger and settlement unexercised.
 
-Add a named preset `exercise`: `artha serve --preset exercise`, `artha backtest --preset exercise`, and `"preset": "exercise"` in `POST /runs`. It sets `strategies.min_edge_r = -1.0` and nothing else. The run label is prefixed `exercise: `. It is for testing the machinery; its results say nothing about a strategy, and every report of such a run must say so (reuse the mechanism of `SYNTHETIC_NOTICE`: a second notice `EXERCISE_NOTICE` in core, shown wherever the first is). The console marks such a run from `config.strategies.min_edge_r < 0`.
+Add a named preset `exercise`: `artha serve --preset exercise`, `artha backtest --preset exercise`, and `"preset": "exercise"` in `POST /runs`. It sets `strategies.min_edge_r = -1.0` and the two sizing settings of Part 4, and nothing else. The run label is prefixed `exercise: `. It is for testing the machinery; its results say nothing about a strategy, and every report of such a run must say so (reuse the mechanism of `SYNTHETIC_NOTICE`: a second notice `EXERCISE_NOTICE` in core, shown wherever the first is). The console marks such a run from `config.strategies.min_edge_r < 0`.
+
+#### Part 4 — Size from the same distribution the edge rule uses (ADR 016)
+
+Found by the wave 2 smoke run: plans with `exp_r_net_lo > 0` were sized to zero. The edge rule uses the simulated distribution of R (target, stop and timeout outcomes); the Kelly term of [09 §4.1](../09-portfolio-and-risk.md) used a two-outcome formula on `p_target.lo`, which ignores timeouts. The two must not disagree.
+
+- `OutcomeEstimate` gains `r2_net_lo: f64`: the second moment `E[R_net²]` under the same conservative reweighting that gives `exp_r_net_lo` (the probability mass `p − lo` moved from the target outcome to the stop outcome, costs subtracted from every outcome). For the closed-form method it is computed from the three outcome probabilities and their R values.
+- The risk fraction becomes the growth-optimal fraction to second order, `f* = exp_r_net_lo / r2_net_lo` (Kelly 1956; Thorp 2006: maximising `E[ln(1 + f·R)]` gives `f* ≈ μ/E[R²]` for small `f`). `f* ≤ 0` gives zero quantity; `f = min(risk_per_trade, kelly_fraction × f*)` as before. For a two-outcome bet this is slightly below the exact Kelly value, which is the safe side.
+- Property test: `f* > 0` exactly when `exp_r_net_lo > 0`; `f*` is non-decreasing in `p_target.lo` with everything else fixed.
+- `Policy` gains `kelly_enabled: bool` (default true). When false, `f = risk_per_trade` whatever the edge: fixed-fraction sizing. It exists for the `exercise` preset and for comparing sizing rules in the Lab.
+- The `exercise` preset therefore sets three things: `strategies.min_edge_r = -1.0`, `policy.kelly_enabled = false`, `policy.risk_per_trade = 0.0025`.
+- **`binding` when the quantity is zero** names the bound that reached zero, in the order Kelly (when `f* ≤ 0`), Risk, Cash, PositionCap, Liquidity, Bucket, Slots. `SizingBound::Zero` is kept only for `loss ≤ 0`; add `SizingBound::MinNotional` for the minimum-notional rule. The `zero_quantity` risk check carries the binding bound in its evidence, so a rejection reads "zero quantity: bucket envelope used up", not just "zero quantity".
+
+#### Part 5 — Fills are on the tick
+
+Found by the smoke run: a fill at 46.9863 while the ledger charged 46.99.
+
+- The paper broker rounds every fill price to the tick **against the account** after spread and impact: a buy up, a sell down. A limit order still never fills worse than its limit (the limit is already on the tick). The shadow tracker uses the same rounding.
+- The ledger, positions and trades use the fill price exactly as the fill states it. `Money::notional` must not round the price a second time; add a property test that `Σ ledger cash movements for a fill = qty × fill.px ± fees` to the micro-dollar.
+- Update docs/10 §3 and §9.
+
+#### Part 6 — Open items from the first integration
+
+| Item | Decision |
+|---|---|
+| Average pairwise correlation in the Bull regime is 0.107; the target of docs/05 is 0.15–0.40 | Fix the generator, not the target: raise the market-factor share of variance in Bull until `make market-stats` passes for all regimes (aim near 0.20). Bump `MARKET_MODEL_VERSION`, regenerate the golden digest, and record the new table in docs/05 |
+| `rv_m` (the 22-session term of the volatility forecast) needs 22 sessions of minute history; the market keeps 10 | Set `intraday_history_days` to 22 by default. Check that start-up of `artha serve` with 200 symbols stays under 2 s and say what it is |
+| A full-session outcome simulation takes 7.9 ms against a 4 ms target | Accept. docs/07 §6 states the target as 4 ms for horizons up to 120 minutes and 8 ms for a full session; the scan budget of docs/02 is what binds, and it is met |
 
 ### Contract changes (record each in `docs/plan/contract-changes.md`)
 
@@ -83,6 +110,7 @@ Add a named preset `exercise`: `artha serve --preset exercise`, `artha backtest 
 - `AbstainCode` gains `BurnIn`.
 - `Abstention` gains `plan: Option<PlanId>` (the shadow plan made from it, if any).
 - `StrategiesConfig` gains `shadow_enabled`, `shadow_cooldown_min`, `max_shadow_per_scan`, `max_live_shadow`.
+- `OutcomeEstimate` gains `r2_net_lo`; `Policy` gains `kelly_enabled`; `SizingBound` gains `MinNotional`.
 - `RunConfig` gains `burn_in_sessions`.
 - `OutputBody` gains `BurnInDone(BurnInSummary)`; core gains `BurnInSummary`, `StrategyCases`, `EXERCISE_NOTICE`.
 - API: `GET /plans` gains `shadow=only|exclude|include` (default `exclude`); plan items carry `shadow_reason`; `GET /runs/{id}` carries the burn-in summary; `POST /runs` and the CLI accept `burn_in_sessions` and `preset`.
