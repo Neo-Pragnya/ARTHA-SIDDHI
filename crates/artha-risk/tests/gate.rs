@@ -296,3 +296,54 @@ fn power_hour_has_no_entries_after_its_cutoff() {
         "no entries after 15:40"
     );
 }
+
+#[test]
+fn allocator_and_gate_agree_at_the_bucket_and_cash_boundaries() {
+    use artha_portfolio::{Liquidity, entry_kind, reservation_amount, size_plan};
+    for market in [false, true] {
+        for cash_bound in [false, true] {
+            let mut s = Scene::base();
+            s.plan.outcome.p_target.lo = 0.6;
+            if market {
+                s.plan.entry = EntrySpec::Market;
+            }
+            if cash_bound {
+                s.cash.reserved = s.cash.settled - usd(3_333.0);
+            } else {
+                let b = open_bucket(&mut s);
+                b.used = b.envelope - usd(3_333.0);
+            }
+            let liq = Liquidity {
+                symbol: SymbolId(1),
+                adv20: 1_000_000.0,
+                avg_minute_volume: 10_000.0,
+                ask: s.quote.map(|q| q.ask),
+            };
+            let alloc = size_plan(&s.plan, &s.pf(), &liq, &s.policy);
+            let bound = if cash_bound {
+                SizingBound::Cash
+            } else {
+                SizingBound::Bucket
+            };
+            assert_eq!(alloc.binding, bound, "market {market}");
+            let reserve =
+                reservation_amount(&entry_kind(&s.plan.entry), alloc.qty, liq.ask, &s.policy).unwrap();
+            assert!(reserve <= usd(3_333.0), "the reservation fits the room");
+            s.alloc = alloc;
+            let d = s.eval_plan();
+            assert!(d.approved, "market {market}: {:?}", d.failed());
+            s.alloc.qty += 1;
+            s.key.push('+');
+            let code = if cash_bound {
+                RiskCode::InsufficientCash
+            } else {
+                RiskCode::BucketEnvelope
+            };
+            assert_eq!(
+                s.eval_plan().failed(),
+                vec![code],
+                "market {market}: one more share does not fit"
+            );
+        }
+    }
+}
