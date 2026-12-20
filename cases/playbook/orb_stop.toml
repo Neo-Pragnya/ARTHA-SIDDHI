@@ -1,6 +1,6 @@
 id = "playbook.orb_stop"
 title = "orb_long enters and stops out"
-shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+shows = "docs/08-strategies-and-plans.md#41-orb_long--opening-range-breakout-open"
 level = "run"
 covers = ["playbook:orb_long:stop", "exit:stop"]
 

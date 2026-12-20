@@ -1,6 +1,6 @@
 id = "risk.event_restricted"
 title = "An entry after a restricted catalyst on the symbol the same day is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:event_restricted"]
 

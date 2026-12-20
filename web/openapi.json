@@ -14105,6 +14105,16 @@
             },
             "description": "Commands applied at fixed times."
           },
+          "enable_only": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Enable only these playbooks (as `artha backtest --strategies`); `[]` disables every playbook."
+          },
           "market": {
             "type": [
               "object",
@@ -14159,6 +14169,10 @@
             "format": "int32",
             "description": "Reported sessions.",
             "minimum": 0
+          },
+          "set": {
+            "type": "object",
+            "description": "Overrides by dotted key, applied after the presets and the section overrides, as\n`artha backtest --set` (`{ \"policy.max_open_positions\" = 1, \"strategies.orb_long.enabled\" = false }`)."
           },
           "siddhi": {
             "type": [
@@ -14234,8 +14248,7 @@
           "minute": {
             "type": "integer",
             "format": "int32",
-            "description": "Regular minute (0 = 09:30): the command applies after the bar that closes at this minute.",
-            "minimum": 0
+            "description": "Minute from the regular open (0 = 09:30; negative = pre-market, -150 = 07:00): the command\napplies after the bar that closes at this minute."
           }
         },
         "additionalProperties": false

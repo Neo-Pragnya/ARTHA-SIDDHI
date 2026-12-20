@@ -1,6 +1,6 @@
 id = "order.kill"
 title = "Engaging the kill switch flattens open positions with exit reason kill"
-shows = "docs/09-portfolio-and-risk.md#7-kill-switch"
+shows = "docs/09-portfolio-and-risk.md#kill-switch-and-loss-limits"
 level = "run"
 covers = ["exit:kill"]
 

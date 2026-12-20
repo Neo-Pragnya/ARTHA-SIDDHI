@@ -1,6 +1,6 @@
 id = "playbook.power_hour_target"
 title = "power_hour_long enters in the last hour and reaches its target"
-shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+shows = "docs/08-strategies-and-plans.md#46-power_hour_long--late-continuation-powerhour"
 level = "run"
 covers = ["playbook:power_hour_long:target"]
 

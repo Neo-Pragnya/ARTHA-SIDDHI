@@ -1,0 +1,60 @@
+id = "evaluation.deflated_sharpe_sweep"
+title = "The deflated Sharpe ratio falls as more configurations are tried"
+shows = "docs/11-evaluation-and-backtest.md"
+level = "unit"
+covers = ["topic:evaluation:deflated_sharpe_sweep"]
+why_unit = "A sweep is many runs, and a case is one run; the deflated Sharpe ratio is computed by artha-eval over a report's seeds. The unit function evaluates it on a fixed series against more and more trials."
+unit = "deflated_sharpe"
+
+[[expect]]
+kind = "unit"
+step = "series"
+sharpe = 18.631118837
+psr_0 = 0.999998604
+note = "the series' own Sharpe ratio and PSR(0)"
+
+[[expect]]
+kind = "unit"
+step = "1 trials"
+expected_max_sharpe = 0.0
+deflated_sharpe = 0.999998604
+note = "against 1 trial(s)"
+
+[[expect]]
+kind = "unit"
+step = "2 trials"
+expected_max_sharpe = 3.423677952
+deflated_sharpe = 0.0
+note = "against 2 trial(s)"
+
+[[expect]]
+kind = "unit"
+step = "4 trials"
+expected_max_sharpe = 6.326591034
+deflated_sharpe = 0.0
+note = "against 4 trial(s)"
+
+[[expect]]
+kind = "unit"
+step = "8 trials"
+expected_max_sharpe = 8.323079758
+deflated_sharpe = 0.0
+note = "against 8 trial(s)"
+
+[[expect]]
+kind = "unit"
+step = "16 trials"
+expected_max_sharpe = 9.981478371
+deflated_sharpe = 0.0
+note = "against 16 trial(s)"
+
+[[expect]]
+kind = "unit"
+step = "32 trials"
+expected_max_sharpe = 11.468914917
+deflated_sharpe = 0.0
+note = "against 32 trial(s)"
+
+[explain]
+setup = "One series of 20 daily returns; trial Sharpe ratios spread between 0.5 and 1.5 times its own, for 1 to 32 trials."
+text = "DSR = PSR(SR0), SR0 the expected maximum Sharpe of N trials under the null: more trials raise SR0 and lower the probability that the result is real. A sweep counts every grid point as a trial (artha backtest --sweep), so the report's DSR falls as the grid grows."

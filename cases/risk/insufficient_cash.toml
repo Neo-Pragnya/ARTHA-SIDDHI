@@ -1,6 +1,6 @@
 id = "risk.insufficient_cash"
 title = "An entry that needs more cash than is available is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:insufficient_cash"]
 

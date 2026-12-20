@@ -1,0 +1,58 @@
+id = "abstain.halted"
+title = "Halted: a halted candidate is an abstention of every playbook of the bucket"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["abstain:halted", "topic:market:halt_reopen"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+  { type = "halt", symbol = 3, day_offset = 0, minute = 270, minutes = 30 },
+] }
+
+[[expect]]
+kind = "abstention"
+symbol = 3
+strategy = "range_break_long"
+code = "halted"
+minute = 275
+failed = []
+"evidence.candidate.eligible.missing" = false
+"evidence.candidate.eligible.norm" = { absent = true }
+"evidence.candidate.eligible.note" = "rejected: Halted"
+"evidence.candidate.eligible.value" = 0.0
+"evidence.candidate.eligible.weight" = 0.0
+note = "while symbol 3 is halted the screener rejects it (Halted) and range_break_long abstains with Halted"
+
+[[expect]]
+kind = "abstention"
+symbol = 3
+code = "halted"
+count = 6
+note = "one abstention at each scan of the halt, 14:05 to 14:30"
+
+[[expect]]
+kind = "bar"
+symbol = 3
+minute = 285
+n = 0
+v = 0.0
+o = 51.16
+c = 51.16
+note = "a bar inside the halt has no trades (n = 0, volume 0, o = c = the previous close)"
+
+[[expect]]
+kind = "bar"
+symbol = 3
+minute = 301
+n = 32
+o = 51.28
+note = "trading resumes at 14:31"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.39 (found by a search over dev-seed paths): a morning rise, a tight afternoon range and a break upward (the path of playbook.range_break_target). Symbol 3 is halted from 14:00 to 14:30 (a halt script)."
+text = "Row 1 of the common rules: a candidate rejected by the screener for a data reason (NotWarm, StaleData, Halted) is recorded as an abstention of every playbook eligible in the bucket, with the evidence candidate.eligible. The halt itself: the bars of a halted symbol have no trades, and trading resumes at the reopening."

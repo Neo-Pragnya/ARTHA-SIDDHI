@@ -1,6 +1,6 @@
 id = "risk.symbol_concentration"
 title = "An entry that would concentrate too much of equity in one symbol is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:symbol_concentration"]
 

@@ -1,0 +1,32 @@
+id = "rules.reward_to_risk"
+title = "Reward to risk below min_rr"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["topic:rules:reward_to_risk"]
+
+[run]
+seed = 4
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "range_revert_long"
+symbol = 18
+day_offset = 1
+minute = 185
+code = "no_setup"
+failed = ["plan.reward_risk"]
+"evidence.plan.reward_risk.missing" = false
+"evidence.plan.reward_risk.norm" = { absent = true }
+"evidence.plan.reward_risk.note" = ">= 1.2: fail"
+"evidence.plan.reward_risk.value" = 1.037037037
+"evidence.plan.reward_risk.weight" = 0.0
+note = "(target - entry) / r_per_share must be at least min_rr = 1.2; plan.reward_risk fails."
+
+[explain]
+setup = "A natural session: seed 4, a 20-symbol universe, 2 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows range_revert_long on symbol 18 at 12:35 on session 2."
+text = "(target - entry) / r_per_share must be at least min_rr = 1.2; plan.reward_risk fails."

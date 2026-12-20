@@ -159,6 +159,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "siddhi-features",
+ "siddhi-models",
  "tempfile",
  "thiserror",
  "tokio",

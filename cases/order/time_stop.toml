@@ -1,6 +1,6 @@
 id = "order.time_stop"
 title = "The time stop sends a market exit order"
-shows = "docs/08-strategies-and-plans.md#5-managing-an-open-position"
+shows = "docs/08-strategies-and-plans.md#5-position-management"
 level = "run"
 covers = ["topic:order:time_stop"]
 

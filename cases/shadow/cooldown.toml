@@ -1,0 +1,34 @@
+id = "shadow.cooldown"
+title = "After a shadow plan resolves, no new shadow plan for that strategy and symbol for shadow_cooldown_min"
+shows = "docs/08-strategies-and-plans.md#31-shadow-plans-and-burn-in"
+level = "run"
+covers = ["topic:shadow:cooldown"]
+
+[run]
+seed = 3
+sessions = 1
+burn_in_sessions = 2
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 30 }
+
+[control]
+set = { "strategies.range_revert_long.enabled" = true, "strategies.shadow_cooldown_min" = 0 }
+
+[[expect]]
+kind = "burn_in"
+plans = 10
+entered = 7
+resolved = 10
+note = "the burn-in's shadow plans with the default 30-minute cool-down"
+
+[[expect]]
+kind = "burn_in"
+run = "control"
+plans = 14
+entered = 10
+resolved = 14
+note = "with shadow_cooldown_min = 0 more are made: a resolved case is followed at once by the next one on the same symbol"
+
+[explain]
+setup = "Seed 3, a 30-symbol universe, the default configuration (no preset) with range_revert_long enabled, two burn-in sessions and one reported session (dev seed). The control run sets shadow_cooldown_min to 0."
+text = "The cool-down and the one-case rule keep near-duplicate cases from inflating the calibration's n."

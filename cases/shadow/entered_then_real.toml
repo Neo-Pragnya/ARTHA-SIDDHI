@@ -1,0 +1,48 @@
+id = "shadow.entered_then_real"
+title = "A shadow plan that has entered does not block a real plan, and runs on to its resolution"
+shows = "docs/08-strategies-and-plans.md#31-shadow-plans-and-burn-in"
+level = "run"
+covers = ["topic:shadow:entered_then_real"]
+
+[run]
+seed = 2
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+id = 2
+strategy = "range_revert_long"
+symbol = 1
+shadow = true
+shadow_reason = "costs_exceed_edge"
+day_offset = 1
+minute = 140
+statuses = ["shadow"]
+note = "the shadow plan made at 11:50 on session 2"
+
+[[expect]]
+kind = "resolution"
+plan = 2
+entered = "2025-01-03T16:51:00.000Z"
+outcome = "target"
+minute = 160
+r = 2.05
+note = "it entered and is resolved at 12:10, not superseded"
+
+[[expect]]
+kind = "plan"
+id = 3
+strategy = "range_revert_long"
+symbol = 1
+shadow = false
+minute = 145
+statuses = ["proposed", "sized", "approved", "working", "expired"]
+note = "a real plan from the same strategy on the same symbol is made at 11:55, while the shadow plan is live"
+
+[explain]
+setup = "A natural run: seed 2, a 20-symbol universe, 2 session(s), the exercise preset with range_revert_long enabled (dev seed). The case follows range_revert_long on symbol 1 on session 2."
+text = "A real plan supersedes a live shadow plan from the same strategy and symbol only if the shadow plan has not entered; one that has entered runs on to its resolution and does not block the real plan."

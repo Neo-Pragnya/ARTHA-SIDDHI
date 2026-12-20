@@ -1,6 +1,6 @@
 id = "order.flat_by"
 title = "A position still open at flat_by is closed at market and unfilled entries are cancelled"
-shows = "docs/08-strategies-and-plans.md#5-managing-an-open-position"
+shows = "docs/08-strategies-and-plans.md#5-position-management"
 level = "run"
 covers = ["topic:order:flat_by"]
 

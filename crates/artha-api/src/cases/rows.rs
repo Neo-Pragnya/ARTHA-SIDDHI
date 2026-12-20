@@ -22,9 +22,10 @@ use std::collections::BTreeMap;
 pub type Row = Map<String, Value>;
 
 /// Every row kind an expectation may name.
-pub const KINDS: [&str; 23] = [
+pub const KINDS: [&str; 24] = [
     "run",
     "bar",
+    "truth_report",
     "plan",
     "abstention",
     "allocation",
@@ -69,6 +70,8 @@ pub struct RunRecord {
     pub summary: Option<EvalSummary>,
     /// Minute bars of the symbols the case names in its scripts and commands (`bar` rows).
     pub bars: Vec<(u32, artha_core::market::Bar)>,
+    /// The truth report of the run (`GET /runs/{id}/truth/report`), one `truth_report` row.
+    pub truth_report: Option<Value>,
 }
 
 impl RunRecord {
@@ -366,11 +369,19 @@ impl RunRecord {
                 }
                 Some((v, e.ts))
             }),
+            "truth_report" => {
+                if let Some(Value::Object(m)) = &self.truth_report {
+                    rows.push(m.clone());
+                }
+            }
             "bar" => {
                 for (sym, b) in &self.bars {
                     let mut r = self.row_of(b, b.ts);
                     r.insert("symbol".into(), json!(sym));
-                    if r.get("day_offset").and_then(Value::as_i64).is_some_and(|d| d >= 0) {
+                    if r.get("day_offset")
+                        .and_then(Value::as_i64)
+                        .is_some_and(|d| d >= 0)
+                    {
                         rows.push(r);
                     }
                 }

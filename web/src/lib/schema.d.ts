@@ -5935,6 +5935,8 @@ export interface components {
             burn_in_sessions?: number;
             /** @description Commands applied at fixed times. */
             commands?: components["schemas"]["ScheduledCommand"][];
+            /** @description Enable only these playbooks (as `artha backtest --strategies`); `[]` disables every playbook. */
+            enable_only?: string[] | null;
             /** @description Market overrides (partial `MarketConfig`, scripts included). */
             market?: Record<string, never> | null;
             market_preset?: components["schemas"]["MarketPreset"] | null;
@@ -5953,6 +5955,11 @@ export interface components {
              * @description Reported sessions.
              */
             sessions: number;
+            /**
+             * @description Overrides by dotted key, applied after the presets and the section overrides, as
+             *     `artha backtest --set` (`{ "policy.max_open_positions" = 1, "strategies.orb_long.enabled" = false }`).
+             */
+            set?: Record<string, never>;
             /** @description Inference overrides. */
             siddhi?: Record<string, never> | null;
             start_day?: components["schemas"]["TradingDay"] | null;
@@ -5976,7 +5983,8 @@ export interface components {
             day_offset: number;
             /**
              * Format: int32
-             * @description Regular minute (0 = 09:30): the command applies after the bar that closes at this minute.
+             * @description Minute from the regular open (0 = 09:30; negative = pre-market, -150 = 07:00): the command
+             *     applies after the bar that closes at this minute.
              */
             minute: number;
         };

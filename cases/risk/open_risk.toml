@@ -1,6 +1,6 @@
 id = "risk.open_risk"
 title = "An entry whose planned loss would push open risk past its cap is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:open_risk"]
 

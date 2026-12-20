@@ -1,0 +1,33 @@
+id = "allocation.max_open_positions"
+title = "With no position slot left, the plans of a scan get zero quantity with binding Slots"
+shows = "docs/09-portfolio-and-risk.md#42-allocation-across-plans"
+level = "run"
+covers = ["topic:allocation:max_open_positions"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true, "policy.max_open_positions" = 1 }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "allocation"
+minute = 305
+symbol = 12
+binding = "slots"
+qty = 0
+note = "positions plus working entries already fill max_open_positions = 1: no slot"
+
+[[expect]]
+kind = "allocation"
+minute = 305
+symbol = 17
+binding = "slots"
+qty = 0
+note = "the second plan too"
+
+[explain]
+setup = "A natural session: seed 3, a 20-symbol universe, one session, burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). At 14:35 one scan proposes two range_break_long plans, on symbols 12 and 17. max_open_positions is 1; a position from an earlier plan of the day holds the slot at 14:35."
+text = "Funding stops when max_open_positions (positions plus working entries) would be exceeded; later plans get qty 0 with the bound that stopped them."

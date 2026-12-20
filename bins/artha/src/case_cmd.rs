@@ -54,7 +54,7 @@ pub enum CaseCmd {
         /// Worker threads (default: cores − 1).
         #[arg(long)]
         workers: Option<usize>,
-        /// Also check that every catalogue member has a case (on by default for the whole library).
+        /// Skip the catalogue completeness check (it runs by default when no --group is given).
         #[arg(long)]
         no_catalogue: bool,
     },
@@ -379,22 +379,30 @@ fn check(
         t0.elapsed().as_secs_f64()
     );
     if with_catalogue {
-        let c = catalogue::check(es.iter().map(|e| &e.case));
+        let excuses = catalogue::load_excuses(cases).map_err(|e| anyhow!(e))?;
+        let c = catalogue::check_with(es.iter().map(|e| &e.case), &excuses);
         let members = catalogue::members().len();
-        if c.ok() {
-            println!("catalogue {members} members, every one covered");
-        } else {
-            for t in &c.uncovered {
-                println!("catalogue UNCOVERED {t}");
-            }
-            for (id, t) in &c.unknown {
-                println!("catalogue UNKNOWN tag {t} in {id}");
-            }
-            println!(
-                "catalogue {} of {members} members covered, {} unknown tags",
-                members - c.uncovered.len(),
-                c.unknown.len()
-            );
+        for e in &c.excused {
+            println!("catalogue EXCUSED {}: {}", e.member, e.reason);
+        }
+        for t in &c.uncovered {
+            println!("catalogue UNCOVERED {t}");
+        }
+        for (id, t) in &c.unknown {
+            println!("catalogue UNKNOWN tag {t} in {id}");
+        }
+        for (t, why) in &c.bad_excuses {
+            println!("catalogue BAD EXCUSE {t}: {why}");
+        }
+        println!(
+            "catalogue {} of {members} members covered, {} excused with a reason (uncovered.toml), {} uncovered, {} unknown tags, {} bad excuses",
+            members - c.uncovered.len() - c.excused.len(),
+            c.excused.len(),
+            c.uncovered.len(),
+            c.unknown.len(),
+            c.bad_excuses.len()
+        );
+        if !c.ok() {
             code = ExitCode::FAILURE;
         }
     }
@@ -417,7 +425,8 @@ fn doc_cmd(defaults: &artha_api::RunDefaults, cases: &Path, root: &Path, check: 
             pages.insert(p, t);
         }
     }
-    let files = doc::files(&es, &executed, &pages);
+    let excuses = catalogue::load_excuses(cases).map_err(|e| anyhow!(e))?;
+    let files = doc::files(&es, &executed, &pages, &excuses);
     let mut stale = 0;
     for f in &files {
         let path = root.join(&f.path);

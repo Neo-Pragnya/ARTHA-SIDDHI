@@ -1,0 +1,39 @@
+id = "calibration.interval_narrowing"
+title = "The Shrunk interval narrows as resolved cases accumulate"
+shows = "docs/07-siddhi-inference.md#72-map-for-ptarget"
+level = "run"
+covers = ["topic:calibration:interval_narrowing"]
+
+[run]
+seed = 3
+sessions = 4
+preset = "exercise"
+burn_in_sessions = 5
+set = { "siddhi.cal_min_cases" = 5, "siddhi.cal_full_cases" = 60 }
+market = { universe_size = 30 }
+
+[[expect]]
+kind = "calibration"
+day_offset = 0
+strategy = "power_hour_long"
+status = "shrunk"
+n = 27
+p = 0.613632485
+lo = 0.37164625
+hi = 0.85561872
+note = "the first power_hour_long plan of session 1"
+
+[[expect]]
+kind = "calibration"
+day_offset = 1
+strategy = "power_hour_long"
+status = "shrunk"
+n = 33
+p = 0.640883207
+lo = 0.451749111
+hi = 0.830017304
+note = "the first power_hour_long plan of session 2"
+
+[explain]
+setup = "Seed 3, a 30-symbol universe, the exercise preset with the default playbooks, five burn-in sessions and four reported sessions (dev seed). cal_min_cases is lowered from 20 to 5 and cal_full_cases (n_cal) from 100 to 60, so that the pooled map is Shrunk from the first reported session and stays Shrunk."
+text = "A Shrunk interval is the Wilson interval widened by sqrt(n_cal / n): with n_cal = 60 the factor is 1.49 at 27 cases and 1.35 at 33, and the interval narrows as n grows."

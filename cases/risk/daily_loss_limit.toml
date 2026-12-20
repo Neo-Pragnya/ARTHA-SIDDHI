@@ -1,6 +1,6 @@
 id = "risk.daily_loss_limit"
 title = "After the day's loss passes max_daily_loss, a new entry is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:daily_loss_limit"]
 

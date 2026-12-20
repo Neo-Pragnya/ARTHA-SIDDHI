@@ -1,0 +1,32 @@
+id = "playbook.vwap_pullback_cond_ret_5m"
+title = "vwap_pullback_long: the setup nearly forms but the 5-minute return fails"
+shows = "docs/08-strategies-and-plans.md#42-vwap_pullback_long--pullback-to-vwap-in-an-up-trend-latemorning-afternoon"
+level = "run"
+covers = ["condition:vwap_pullback_long:intraday.ret_5m"]
+
+[run]
+seed = 15
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "vwap_pullback_long"
+symbol = 8
+day_offset = 0
+minute = 300
+code = "no_setup"
+failed = ["intraday.ret_5m"]
+"evidence.intraday.ret_5m.missing" = false
+"evidence.intraday.ret_5m.norm" = { absent = true }
+"evidence.intraday.ret_5m.note" = "> 0: fail"
+"evidence.intraday.ret_5m.value" = -0.002883924
+"evidence.intraday.ret_5m.weight" = 0.0
+note = "Every other forming and setup condition of vwap_pullback_long passes; intraday.ret_5m fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 15, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows vwap_pullback_long on symbol 8 at 14:30."
+text = "Every other forming and setup condition of vwap_pullback_long passes; intraday.ret_5m fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

@@ -1,0 +1,52 @@
+id = "allocation.cash_consumed"
+title = "The first plan funded in a pass consumes cash that the second plan then lacks"
+shows = "docs/09-portfolio-and-risk.md#42-allocation-across-plans"
+level = "run"
+covers = ["topic:allocation:cash_consumed"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true, "policy.max_position_frac" = 1.0, "policy.buckets.afternoon.weight_num" = 1000, "policy.max_symbol_frac" = 1.0, "policy.max_sector_frac" = 1.0 }
+market = { universe_size = 20, scripts = [
+  { type = "path", symbol = 1, day_offset = 0, waypoints = [[0, 50.0], [390, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 1, side = "buy", qty = 400, kind = { type = "market" }, stop_px = 49.5 } },
+]
+
+[[expect]]
+kind = "allocation"
+minute = 305
+symbol = 12
+rank = 1
+utility = -0.319986073
+binding = "risk"
+qty = 130
+qty_by_risk = 130
+qty_by_cash = 215
+qty_by_bucket = 2447
+risk = 249.38108
+notional = 48055.8
+note = "the first plan is funded (risk binds); its notional is taken from the cash available to the rest of the pass"
+
+[[expect]]
+kind = "allocation"
+minute = 305
+symbol = 17
+rank = 2
+utility = -0.875880756
+binding = "cash"
+qty = 1017
+qty_by_risk = 1408
+qty_by_cash = 1017
+qty_by_bucket = 27629
+risk = 180.515466
+notional = 31527.0
+note = "the second plan's cash bound is what the first plan left: cash binds"
+
+[explain]
+setup = "A natural session: seed 3, a 20-symbol universe, one session, burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). At 14:35 one scan proposes two range_break_long plans, on symbols 12 and 17. A manual position of 400 shares of symbol 1 (scripted flat at $50.00, bought at 10:00) uses $20,000 of cash; the position, symbol, sector and afternoon-bucket limits are widened so that cash and risk are what bind."
+text = "qty_by_cash of the second plan = (available - the first plan's reservation) / (E x 1.005)."

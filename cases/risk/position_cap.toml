@@ -1,6 +1,6 @@
 id = "risk.position_cap"
 title = "An entry whose notional exceeds the position cap is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:position_cap"]
 

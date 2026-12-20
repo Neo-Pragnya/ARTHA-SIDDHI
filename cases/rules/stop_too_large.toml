@@ -1,0 +1,32 @@
+id = "rules.stop_too_large"
+title = "Stop distance outside 0.4-3 ATR"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["topic:rules:stop_too_large"]
+
+[run]
+seed = 28
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "plunge_reclaim_long"
+symbol = 10
+day_offset = 0
+minute = 90
+code = "no_setup"
+failed = ["plan.r_atr"]
+"evidence.plan.r_atr.missing" = false
+"evidence.plan.r_atr.norm" = { absent = true }
+"evidence.plan.r_atr.note" = "in [0.4, 3]: fail"
+"evidence.plan.r_atr.value" = 4.523454464
+"evidence.plan.r_atr.weight" = 0.0
+note = "The stop-distance rule requires 0.4 x atr_5m <= r_per_share <= 3 x atr_5m; plan.r_atr fails."
+
+[explain]
+setup = "A natural session: seed 28, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows plunge_reclaim_long on symbol 10 at 11:00."
+text = "The stop-distance rule requires 0.4 x atr_5m <= r_per_share <= 3 x atr_5m; plan.r_atr fails."

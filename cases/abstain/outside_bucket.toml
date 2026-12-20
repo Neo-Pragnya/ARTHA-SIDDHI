@@ -1,0 +1,38 @@
+id = "abstain.outside_bucket"
+title = "No playbook records anything outside its bucket: AbstainCode::OutsideBucket is unused"
+shows = "docs/08-strategies-and-plans.md#2-time-buckets"
+level = "run"
+covers = ["abstain:outside_bucket", "topic:time:outside_bucket"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+] }
+
+[[expect]]
+kind = "abstention"
+code = "outside_bucket"
+count = 0
+note = "no abstention with code outside_bucket"
+
+[[expect]]
+kind = "abstention"
+strategy = "range_break_long"
+symbol = 3
+minute = 270
+note = "range_break_long's first record on symbol 3 is in the afternoon bucket (from 14:00)"
+
+[[expect]]
+kind = "abstention"
+strategy = "range_break_long"
+minute = { max = 269 }
+count = 0
+note = "before 14:00 range_break_long records nothing on any symbol"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.39 (found by a search over dev-seed paths): a morning rise, a tight afternoon range and a break upward (the path of playbook.range_break_target)."
+text = "A playbook outside its bucket skips (the registry only asks the playbooks of the current bucket, and each playbook checks its own windows), so nothing is recorded. OutsideBucket exists in the frozen AbstainCode enum but no Phase 1 rule produces it; see findings.md."

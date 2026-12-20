@@ -1,0 +1,47 @@
+id = "allocation.two_plans_one_bucket"
+title = "Two plans in one scan share the afternoon bucket: the better plan is funded first and the second gets what is left"
+shows = "docs/09-portfolio-and-risk.md#42-allocation-across-plans"
+level = "run"
+covers = ["topic:allocation:two_plans_one_bucket"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "allocation"
+minute = 305
+symbol = 12
+rank = 1
+utility = -0.319986073
+binding = "bucket"
+qty = 9
+qty_by_risk = 130
+qty_by_cash = 242
+qty_by_bucket = 9
+risk = 17.264844
+notional = 3326.94
+note = "the plan with the higher lower-bound expected R ranks first; the bucket's remaining envelope binds it"
+
+[[expect]]
+kind = "allocation"
+minute = 305
+symbol = 17
+rank = 2
+utility = -0.875880756
+binding = "min_notional"
+qty = 0
+qty_by_risk = 1408
+qty_by_cash = 2781
+qty_by_bucket = 9
+risk = 0.0
+notional = 0.0
+note = "the second plan is sized after the first: the bucket has too little left, and below min_notional its quantity is zero"
+
+[explain]
+setup = "A natural session: seed 3, a 20-symbol universe, one session, burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). At 14:35 one scan proposes two range_break_long plans, on symbols 12 and 17. Default limits."
+text = "The allocator orders the scan's proposed plans by utility = exp_r_net_lo and sizes each against the portfolio as it would be after the plans already funded in this pass."

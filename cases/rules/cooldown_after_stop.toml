@@ -1,0 +1,50 @@
+id = "rules.cooldown_after_stop"
+title = "After a stop-out, no new plan from that strategy on the symbol for cooldown_after_stop_min"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["topic:rules:cooldown_after_stop"]
+
+[run]
+seed = 15
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[control]
+set = { "strategies.range_revert_long.enabled" = true, "strategies.cooldown_after_stop_min" = 0 }
+
+[[expect]]
+kind = "trade"
+strategy = "orb_long"
+symbol = 13
+exit = "stop"
+minute = 33
+r = -1.217659682
+entry_minute = 30
+note = "orb_long's trade on symbol 13 stops out at 10:03"
+
+[[expect]]
+kind = "plan"
+strategy = "orb_long"
+symbol = 13
+shadow = false
+minute = { min = 33, max = 62 }
+count = 0
+note = "no new orb_long plan on symbol 13 for 30 minutes (the cool-down is a Skip, so it leaves no row)"
+
+[[expect]]
+kind = "plan"
+run = "control"
+strategy = "orb_long"
+symbol = 13
+shadow = false
+minute = 40
+id = 3
+entry_kind = "stop_limit"
+note = "with cooldown_after_stop_min = 0 a new plan is made at 10:10, seven minutes after the stop"
+
+[explain]
+setup = "A natural run: seed 15, a 20-symbol universe, 1 session(s), the exercise preset with range_revert_long enabled (dev seed). The control run sets cooldown_after_stop_min to 0."
+text = "Row 2 of the common rules skips a setup on a symbol where the same strategy was stopped out less than cooldown_after_stop_min (30) minutes ago."

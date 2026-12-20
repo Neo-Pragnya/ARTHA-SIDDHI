@@ -1,6 +1,6 @@
 id = "risk.spread_wide"
 title = "An entry while the spread is wider than max_spread_bps is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:spread_wide"]
 

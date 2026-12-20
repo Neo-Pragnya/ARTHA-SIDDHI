@@ -1,0 +1,32 @@
+id = "playbook.range_revert_expired"
+title = "range_revert_long proposes a plan that expires unentered"
+shows = "docs/08-strategies-and-plans.md#44-range_revert_long--range-reversion-midday--disabled-by-default"
+level = "run"
+covers = ["playbook:range_revert_long:expired"]
+
+[run]
+seed = 2
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "range_revert_long"
+symbol = 1
+day_offset = 1
+status = "expired"
+id = 3
+minute = 145
+entry = { px = 93.35, type = "limit" }
+stop_px = 93.1
+target_px = 93.7
+statuses = ["proposed", "sized", "approved", "working", "expired"]
+reason = "plan expiry"
+note = "the plan expires unentered"
+
+[explain]
+setup = "A natural session: seed 2, a 20-symbol universe, 2 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows symbol 1 on session 2."
+text = "range_revert_long ships disabled; its cases enable it. The limit entry is not reached within expiry_min = 10 minutes."

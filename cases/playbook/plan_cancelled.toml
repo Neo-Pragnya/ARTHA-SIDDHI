@@ -1,0 +1,38 @@
+id = "playbook.plan_cancelled"
+title = "A working plan whose entry is cancelled by command is cancelled"
+shows = "docs/08-strategies-and-plans.md#1-contract"
+level = "run"
+covers = ["plan_status:cancelled"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.34], [290, 51.36], [300, 51.85], [390, 51.11]], noise = 0.46 },
+] }
+commands = [
+  { day_offset = 0, minute = 295, command = { type = "cancel_order", order = 1 } },
+]
+
+[[expect]]
+kind = "plan"
+symbol = 3
+strategy = "range_break_long"
+statuses = ["proposed", "sized", "approved", "working", "cancelled"]
+status = "cancelled"
+reason = "cancelled by command"
+note = "the plan goes working -> cancelled when its unfilled entry is cancelled"
+
+[[expect]]
+kind = "order"
+symbol = 3
+role = "entry"
+statuses = ["new", "cancelled"]
+reason = "cancelled by command"
+note = "the entry order is cancelled by the command"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.46 (found by a search over dev-seed paths): the path of playbook.range_break_expired. A cancel_order command for order 1 (the plan's entry) is sent at 14:25."
+text = "A plan whose entry ends unfilled is Expired when the entry expired and Cancelled otherwise."

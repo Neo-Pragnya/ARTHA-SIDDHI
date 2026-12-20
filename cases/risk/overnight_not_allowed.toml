@@ -1,6 +1,6 @@
 id = "risk.overnight_not_allowed"
 title = "An entry that could still be open at flat_by is rejected while overnight holding is off"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:overnight_not_allowed"]
 

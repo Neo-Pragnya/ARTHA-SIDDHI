@@ -1,0 +1,25 @@
+id = "evaluation.n_too_small"
+title = "Below 30 trades no expectancy is stated"
+shows = "docs/11-evaluation-and-backtest.md"
+level = "run"
+covers = ["topic:evaluation:n_too_small"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "summary"
+day_offset = 0
+"overall.trades" = 3
+"overall.expectancy_r" = { absent = true }
+"overall.expectancy_ci" = { absent = true }
+note = "fewer than 30 trades: expectancy_r and its interval are null"
+
+[explain]
+setup = "A natural run: seed 3, a 20-symbol universe, 1 session(s), the exercise preset with range_revert_long enabled (dev seed). "
+text = "With fewer than 30 trades the sample is too small to state an expectancy; the report says so rather than show a number."

@@ -1,6 +1,6 @@
 id = "playbook.orb_target"
 title = "orb_long forms, enters and reaches its target"
-shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+shows = "docs/08-strategies-and-plans.md#41-orb_long--opening-range-breakout-open"
 level = "run"
 covers = ["playbook:orb_long:target", "exit:target", "plan_status:open", "plan_status:closed", "plan_status:working", "plan_status:approved", "plan_status:sized", "plan_status:proposed"]
 

@@ -1,0 +1,32 @@
+id = "playbook.orb_cond_p_spike_fade"
+title = "orb_long: the setup nearly forms but the spike-and-fade ceiling fails"
+shows = "docs/08-strategies-and-plans.md#41-orb_long--opening-range-breakout-open"
+level = "run"
+covers = ["condition:orb_long:day_type.p_spike_fade"]
+
+[run]
+seed = 13
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "orb_long"
+symbol = 16
+day_offset = 0
+minute = 25
+code = "no_setup"
+failed = ["day_type.p_spike_fade"]
+"evidence.day_type.p_spike_fade.missing" = false
+"evidence.day_type.p_spike_fade.norm" = { absent = true }
+"evidence.day_type.p_spike_fade.note" = "<= 0.35: fail"
+"evidence.day_type.p_spike_fade.value" = 0.423042474
+"evidence.day_type.p_spike_fade.weight" = 0.0
+note = "Every other forming and setup condition of orb_long passes; day_type.p_spike_fade fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 13, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows orb_long on symbol 16 at 09:55."
+text = "Every other forming and setup condition of orb_long passes; day_type.p_spike_fade fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

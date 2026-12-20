@@ -1,6 +1,6 @@
 id = "risk.invalid_stop"
 title = "An entry whose stop is above the entry price is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:invalid_stop"]
 

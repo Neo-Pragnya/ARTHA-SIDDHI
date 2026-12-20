@@ -1,6 +1,6 @@
 id = "risk.drawdown_limit"
 title = "After the drawdown from peak equity passes max_drawdown, a new entry is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:drawdown_limit"]
 

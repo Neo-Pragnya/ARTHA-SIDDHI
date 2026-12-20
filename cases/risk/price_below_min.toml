@@ -1,6 +1,6 @@
 id = "risk.price_below_min"
 title = "An entry below min_price is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:price_below_min"]
 

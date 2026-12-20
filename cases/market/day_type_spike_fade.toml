@@ -1,0 +1,53 @@
+id = "market.day_type_spike_fade"
+title = "A spike-fade day: the day-type posterior through the session against the truth label"
+shows = "docs/07-siddhi-inference.md#43-posterior"
+level = "run"
+covers = ["day_type:spike_fade"]
+
+[run]
+seed = 7
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+market = { universe_size = 12 }
+
+[[expect]]
+kind = "truth"
+symbol = 5
+day_offset = 1
+day_type = "spike_fade"
+episode = "neutral"
+lod_min = 317
+hod_min = 49
+note = "the hidden label of symbol 5 that day is spike_fade"
+
+[[expect]]
+kind = "day_type"
+symbol = 5
+day_offset = 1
+minute = 30
+"p.spike_fade" = 0.945266599
+truth = "spike_fade"
+note = "the posterior of spike_fade at 10:00 against the truth label"
+
+[[expect]]
+kind = "day_type"
+symbol = 5
+day_offset = 1
+minute = 120
+"p.spike_fade" = 0.96679029
+truth = "spike_fade"
+note = "the posterior of spike_fade at 11:30 against the truth label"
+
+[[expect]]
+kind = "day_type"
+symbol = 5
+day_offset = 1
+minute = 330
+"p.spike_fade" = 0.992594196
+truth = "spike_fade"
+note = "the posterior of spike_fade at 15:00 against the truth label"
+
+[explain]
+setup = "A natural run: seed 7, a 12-symbol universe, 2 session(s), the exercise preset and the default playbooks (dev seed). The case follows symbol 5 on session 2."
+text = "The intraday day-type posterior is updated at each scan from the symbol's own path; the truth label is hidden from the kernel and only joined here for the comparison. The posterior need not agree with the label: the truth report scores how often it does."

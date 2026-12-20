@@ -1,6 +1,6 @@
 id = "limits.stress_gap"
 title = "A stress_gap day: the market opens about 4 sigma down and the regime is forced to Stress"
-shows = "docs/05-mock-market.md#8-scripts"
+shows = "docs/05-mock-market.md#9-determinism-addressing-and-the-provider"
 level = "run"
 covers = ["topic:limits:stress_gap", "regime:stress"]
 

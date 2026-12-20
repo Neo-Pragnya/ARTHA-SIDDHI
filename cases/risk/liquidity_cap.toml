@@ -1,6 +1,6 @@
 id = "risk.liquidity_cap"
 title = "An entry larger than the liquidity cap is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:liquidity_cap"]
 

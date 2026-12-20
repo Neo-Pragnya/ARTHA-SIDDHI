@@ -1,0 +1,45 @@
+id = "playbook.range_revert_stop"
+title = "range_revert_long enters and stops out"
+shows = "docs/08-strategies-and-plans.md#44-range_revert_long--range-reversion-midday--disabled-by-default"
+level = "run"
+covers = ["playbook:range_revert_long:stop"]
+
+[run]
+seed = 1
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "range_revert_long"
+symbol = 13
+day_offset = 1
+id = 4
+minute = 165
+entry = { px = 352.25, type = "limit" }
+stop_px = 351.22
+target_px = 353.59
+r_per_share = 1.03
+statuses = ["proposed", "sized", "approved", "working", "open", "closed"]
+note = "the plan is entered and closed"
+
+[[expect]]
+kind = "trade"
+strategy = "range_revert_long"
+symbol = 13
+day_offset = 1
+exit = "stop"
+entry_minute = 166
+minute = 213
+entry_px = 352.21
+exit_px = 351.2
+qty = 25
+r = -0.99022268
+note = "the trade exits by stop"
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 2 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows symbol 13 on session 2."
+text = "range_revert_long ships disabled; its cases enable it. The range breaks down through the stop 0.6 ATR below the day's low."

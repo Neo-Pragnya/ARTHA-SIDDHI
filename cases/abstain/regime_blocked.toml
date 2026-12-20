@@ -1,0 +1,32 @@
+id = "abstain.regime_blocked"
+title = "RegimeBlocked: P(Stress) is at or above stress_block while the regime is warm"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["abstain:regime_blocked"]
+
+[run]
+seed = 26
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "orb_long"
+symbol = 7
+day_offset = 0
+minute = 15
+code = "regime_blocked"
+failed = ["regime.p_stress"]
+"evidence.regime.p_stress.missing" = false
+"evidence.regime.p_stress.norm" = { absent = true }
+"evidence.regime.p_stress.note" = "< 0.5: fail"
+"evidence.regime.p_stress.value" = 0.714511582
+"evidence.regime.p_stress.weight" = 0.0
+note = "The market regime model gives P(Stress) >= 0.5 and is warm, so no playbook proposes."
+
+[explain]
+setup = "A natural session: seed 26, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows orb_long on symbol 7 at 09:45."
+text = "The market regime model gives P(Stress) >= 0.5 and is warm, so no playbook proposes."

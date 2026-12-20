@@ -1,0 +1,32 @@
+id = "playbook.range_break_cond_ret_open_sigma"
+title = "range_break_long: the setup nearly forms but the return since the open in sigmas fails"
+shows = "docs/08-strategies-and-plans.md#45-range_break_long--afternoon-range-break-afternoon"
+level = "run"
+covers = ["condition:range_break_long:intraday.ret_open_sigma"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "range_break_long"
+symbol = 15
+day_offset = 0
+minute = 305
+code = "no_setup"
+failed = ["intraday.ret_open_sigma"]
+"evidence.intraday.ret_open_sigma.missing" = false
+"evidence.intraday.ret_open_sigma.norm" = { absent = true }
+"evidence.intraday.ret_open_sigma.note" = ">= 0.5: fail"
+"evidence.intraday.ret_open_sigma.value" = 0.40892014
+"evidence.intraday.ret_open_sigma.weight" = 0.0
+note = "Every other forming and setup condition of range_break_long passes; intraday.ret_open_sigma fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 3, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows range_break_long on symbol 15 at 14:35."
+text = "Every other forming and setup condition of range_break_long passes; intraday.ret_open_sigma fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

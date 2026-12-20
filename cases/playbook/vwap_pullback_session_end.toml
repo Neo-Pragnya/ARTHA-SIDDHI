@@ -1,6 +1,6 @@
 id = "playbook.vwap_pullback_session_end"
 title = "vwap_pullback_long enters late and is closed at flat_by"
-shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+shows = "docs/08-strategies-and-plans.md#42-vwap_pullback_long--pullback-to-vwap-in-an-up-trend-latemorning-afternoon"
 level = "run"
 covers = ["exit:session_end"]
 

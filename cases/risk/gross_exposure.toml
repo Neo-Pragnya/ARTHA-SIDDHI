@@ -1,6 +1,6 @@
 id = "risk.gross_exposure"
 title = "An entry that would push gross exposure past its cap is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:gross_exposure"]
 

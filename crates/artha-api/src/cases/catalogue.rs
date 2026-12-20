@@ -437,24 +437,82 @@ pub fn members() -> Vec<Member> {
     out
 }
 
+/// The member prefixes that come from frozen enums: these must always have a case and cannot be
+/// excused in `uncovered.toml`.
+pub const ENUM_PREFIXES: [&str; 11] = [
+    "abstain:",
+    "risk:",
+    "sizing:",
+    "exit:",
+    "ledger:",
+    "order_role:",
+    "order_status:",
+    "plan_status:",
+    "order_kind:",
+    "day_type:",
+    "regime:",
+];
+
+/// True when `tag` is a member drawn from a frozen enum.
+pub fn is_enum_member(tag: &str) -> bool {
+    ENUM_PREFIXES.iter().any(|p| tag.starts_with(p))
+}
+
+/// A non-enum member that no case covers, with the reason (`<library>/uncovered.toml`).
+#[derive(Debug, Clone, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Excuse {
+    /// The member tag (`playbook:vwap_pullback_long:target`).
+    pub member: String,
+    /// Why no case could be constructed.
+    pub reason: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExcuseFile {
+    #[serde(default)]
+    uncovered: Vec<Excuse>,
+}
+
+/// Reads `<dir>/uncovered.toml` (`[[uncovered]] member = …, reason = …`); none when the file is absent.
+pub fn load_excuses(dir: &std::path::Path) -> Result<Vec<Excuse>, String> {
+    let path = dir.join("uncovered.toml");
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+    let f: ExcuseFile = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(f.uncovered)
+}
+
 /// What the completeness check found.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Completeness {
-    /// Required members no case covers.
+    /// Required members no case covers and no excuse names.
     pub uncovered: Vec<String>,
     /// `covers` tags that are not members (typos), with the case naming them.
     pub unknown: Vec<(String, String)>,
+    /// Non-enum members no case covers, with the recorded reason.
+    pub excused: Vec<Excuse>,
+    /// Excuses that are not allowed: an enum member, a member a case covers, or not a member.
+    pub bad_excuses: Vec<(String, &'static str)>,
 }
 
 impl Completeness {
-    /// True when nothing is missing or unknown.
+    /// True when nothing is missing, unknown or wrongly excused (excused members are allowed).
     pub fn ok(&self) -> bool {
-        self.uncovered.is_empty() && self.unknown.is_empty()
+        self.uncovered.is_empty() && self.unknown.is_empty() && self.bad_excuses.is_empty()
     }
 }
 
 /// Checks that every member is covered by at least one case and every tag is a member.
 pub fn check<'a>(cases: impl IntoIterator<Item = &'a CaseFile>) -> Completeness {
+    check_with(cases, &[])
+}
+
+/// [`check`], with non-enum members that no case covers excused by a recorded reason.
+pub fn check_with<'a>(cases: impl IntoIterator<Item = &'a CaseFile>, excuses: &[Excuse]) -> Completeness {
     let all: BTreeSet<String> = members().into_iter().map(|m| m.tag).collect();
     let mut covered = BTreeSet::new();
     let mut unknown = Vec::new();
@@ -467,8 +525,104 @@ pub fn check<'a>(cases: impl IntoIterator<Item = &'a CaseFile>) -> Completeness 
             }
         }
     }
+    let mut excused = Vec::new();
+    let mut bad_excuses = Vec::new();
+    let mut excused_tags = BTreeSet::new();
+    for e in excuses {
+        let why = if !all.contains(&e.member) {
+            Some("not a catalogue member")
+        } else if is_enum_member(&e.member) {
+            Some("an enum member needs a case")
+        } else if covered.contains(&e.member) {
+            Some("a case covers it")
+        } else if e.reason.trim().is_empty() {
+            Some("no reason given")
+        } else {
+            None
+        };
+        if let Some(w) = why {
+            bad_excuses.push((e.member.clone(), w));
+        } else {
+            excused_tags.insert(e.member.clone());
+            excused.push(e.clone());
+        }
+    }
     Completeness {
-        uncovered: all.difference(&covered).cloned().collect(),
+        uncovered: all
+            .difference(&covered)
+            .filter(|t| !excused_tags.contains(*t))
+            .cloned()
+            .collect(),
         unknown,
+        excused,
+        bad_excuses,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn case(covers: &[&str]) -> CaseFile {
+        let mut c: CaseFile = toml::from_str(
+            "id = \"g.x\"\ntitle = \"t\"\nshows = \"docs/x.md\"\nlevel = \"unit\"\nwhy_unit = \"w\"\nunit = \"u\"\n",
+        )
+        .unwrap();
+        c.covers = covers.iter().map(ToString::to_string).collect();
+        c
+    }
+
+    fn excuse(m: &str, r: &str) -> Excuse {
+        Excuse {
+            member: m.into(),
+            reason: r.into(),
+        }
+    }
+
+    #[test]
+    fn excuses_cover_only_non_enum_members_with_a_reason() {
+        let all: Vec<String> = members().into_iter().map(|m| m.tag).collect();
+        let covered: Vec<&str> = all
+            .iter()
+            .map(String::as_str)
+            .filter(|t| *t != "playbook:vwap_pullback_long:target" && *t != "abstain:halted")
+            .collect();
+        let c = case(&covered);
+        let plain = check([&c]);
+        assert_eq!(
+            plain.uncovered,
+            vec!["abstain:halted", "playbook:vwap_pullback_long:target"]
+        );
+        let ex = [
+            excuse("playbook:vwap_pullback_long:target", "not reached"),
+            excuse("abstain:halted", "enum"),
+            excuse("topic:fill:market", "covered"),
+            excuse("topic:nope:x", "typo"),
+        ];
+        let r = check_with([&c], &ex);
+        assert_eq!(
+            r.uncovered,
+            vec!["abstain:halted"],
+            "an enum member is never excused"
+        );
+        assert_eq!(r.excused.len(), 1);
+        assert_eq!(
+            r.bad_excuses,
+            vec![
+                ("abstain:halted".to_string(), "an enum member needs a case"),
+                ("topic:fill:market".to_string(), "a case covers it"),
+                ("topic:nope:x".to_string(), "not a catalogue member"),
+            ]
+        );
+        assert!(!r.ok());
+        let r = check_with([&c], &[excuse("playbook:vwap_pullback_long:target", " ")]);
+        assert_eq!(
+            r.bad_excuses,
+            vec![(
+                "playbook:vwap_pullback_long:target".to_string(),
+                "no reason given"
+            )]
+        );
+        assert!(is_enum_member("order_kind:market") && !is_enum_member("topic:fill:market"));
     }
 }

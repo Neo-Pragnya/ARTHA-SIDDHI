@@ -1,0 +1,54 @@
+id = "shadow.made_and_resolved"
+title = "A setup that fails only the edge rule is kept as a shadow plan and resolved like any other"
+shows = "docs/08-strategies-and-plans.md#31-shadow-plans-and-burn-in"
+level = "run"
+covers = ["topic:shadow:made_and_resolved", "plan_status:shadow"]
+
+[run]
+seed = 3
+sessions = 1
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "plan"
+strategy = "orb_long"
+symbol = 8
+id = 1
+minute = 45
+status = "shadow"
+shadow_reason = "negative_edge"
+entry = { limit = 314.19, trigger = 314.1, type = "stop_limit" }
+stop_px = 313.28
+target_px = 315.74
+note = "the plan is emitted with status shadow and shadow_reason negative_edge"
+
+[[expect]]
+kind = "abstention"
+strategy = "orb_long"
+symbol = 8
+minute = 45
+code = "negative_edge"
+plan = 1
+note = "the NegativeEdge abstention names the shadow plan"
+
+[[expect]]
+kind = "resolution"
+plan = 1
+outcome = "not_entered"
+r = 0.0
+entered = { absent = true }
+resolved = "2025-01-02T15:35:00.000Z"
+shadow_reason = "negative_edge"
+note = "the shadow tracker resolves it: entered or not, and its outcome in R"
+
+[[expect]]
+kind = "order"
+plan = 1
+count = 0
+note = "no order is ever created for a shadow plan"
+
+[explain]
+setup = "A natural session: seed 3, a 20-symbol universe, 1 session(s), burn-in 0, the default configuration (no preset) with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows orb_long on symbol 8."
+text = "A well-formed setup that fails row 7 (edge) or row 8 (cap per scan) is kept as a shadow plan: never sized, sent to the gate or turned into an order, but followed by the shadow tracker and resolved, so that calibration sees the whole range of p_raw."

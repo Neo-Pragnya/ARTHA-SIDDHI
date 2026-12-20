@@ -1,0 +1,32 @@
+id = "playbook.range_revert_cond_adx_5m"
+title = "range_revert_long: the setup nearly forms but the 5-minute ADX ceiling fails"
+shows = "docs/08-strategies-and-plans.md#44-range_revert_long--range-reversion-midday--disabled-by-default"
+level = "run"
+covers = ["condition:range_revert_long:intraday.adx_5m"]
+
+[run]
+seed = 1
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "range_revert_long"
+symbol = 4
+day_offset = 1
+minute = 120
+code = "no_setup"
+failed = ["intraday.adx_5m"]
+"evidence.intraday.adx_5m.missing" = false
+"evidence.intraday.adx_5m.norm" = { absent = true }
+"evidence.intraday.adx_5m.note" = "< 18: fail"
+"evidence.intraday.adx_5m.value" = 42.641251867
+"evidence.intraday.adx_5m.weight" = 0.0
+note = "Every other forming and setup condition of range_revert_long passes; intraday.adx_5m fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 2 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows range_revert_long on symbol 4 at 11:30 on session 2."
+text = "Every other forming and setup condition of range_revert_long passes; intraday.adx_5m fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

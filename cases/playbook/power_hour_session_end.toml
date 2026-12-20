@@ -1,6 +1,6 @@
 id = "playbook.power_hour_session_end"
 title = "power_hour_long has no time stop of its own: its position is closed at flat_by (session end)"
-shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+shows = "docs/08-strategies-and-plans.md#46-power_hour_long--late-continuation-powerhour"
 level = "run"
 covers = ["playbook:power_hour_long:time_stop", "exit:session_end"]
 

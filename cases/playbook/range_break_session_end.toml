@@ -1,6 +1,6 @@
 id = "playbook.range_break_session_end"
 title = "range_break_long has no time stop of its own: its position is closed at flat_by"
-shows = "docs/08-strategies-and-plans.md#4-the-playbooks"
+shows = "docs/08-strategies-and-plans.md#45-range_break_long--afternoon-range-break-afternoon"
 level = "run"
 covers = ["playbook:range_break_long:time_stop"]
 

@@ -397,7 +397,12 @@ mod tests {
         let mut out = Vec::new();
         let v = json!({"buckets": [{"id": "open", "weight_num": 5}, {"id": "midday", "weight_num": 2}], "xs": [1, 2]});
         leaves(&v, "policy", &mut out, &[]);
-        for k in ["policy.buckets", "policy.buckets.open.weight_num", "policy.buckets.midday.weight_num", "policy.xs"] {
+        for k in [
+            "policy.buckets",
+            "policy.buckets.open.weight_num",
+            "policy.buckets.midday.weight_num",
+            "policy.xs",
+        ] {
             assert!(out.iter().any(|x| x == k), "{k} missing from {out:?}");
         }
         assert!(!out.iter().any(|x| x == "policy.buckets.open.id"));

@@ -66,21 +66,30 @@ pub struct ExpectResult {
     pub observed: Value,
 }
 
-/// Looks up a dotted path (`a.b.0.c`).
+/// Looks up a dotted path (`a.b.0.c`). A key may itself contain dots (evidence keys such as
+/// `evidence.intraday.rvol_tod`): at each level the shortest key that exists is taken first.
 pub fn lookup<'a>(row: &'a Row, path: &str) -> Option<&'a Value> {
     if let Some(v) = row.get(path) {
         return Some(v);
     }
-    let mut parts = path.split('.');
-    let mut cur = row.get(parts.next()?)?;
-    for p in parts {
-        cur = match cur {
-            Value::Object(m) => m.get(p)?,
-            Value::Array(a) => a.get(p.parse::<usize>().ok()?)?,
-            _ => return None,
-        };
+    let parts: Vec<&str> = path.split('.').collect();
+    (1..=parts.len()).find_map(|i| {
+        let v = row.get(&parts[..i].join("."))?;
+        descend(v, &parts[i..])
+    })
+}
+
+fn descend<'a>(v: &'a Value, parts: &[&str]) -> Option<&'a Value> {
+    if parts.is_empty() {
+        return Some(v);
     }
-    Some(cur)
+    match v {
+        Value::Object(m) => {
+            (1..=parts.len()).find_map(|i| descend(m.get(&parts[..i].join("."))?, &parts[i..]))
+        }
+        Value::Array(a) => descend(a.get(parts[0].parse::<usize>().ok()?)?, &parts[1..]),
+        _ => None,
+    }
 }
 
 fn num(v: &Value) -> Option<f64> {
@@ -295,5 +304,23 @@ mod tests {
         assert_eq!(lookup(&row, "a.b.1.c"), Some(&json!(2)));
         assert_eq!(lookup(&row, "x.y"), Some(&json!(3)));
         assert_eq!(lookup(&row, "a.z"), None);
+    }
+
+    #[test]
+    fn keys_with_dots_inside_objects() {
+        let row: Row = serde_json::from_value(json!({
+            "evidence": {"intraday.rvol_tod": {"value": 1.5, "norm": null}}
+        }))
+        .unwrap();
+        assert_eq!(
+            lookup(&row, "evidence.intraday.rvol_tod.value"),
+            Some(&json!(1.5))
+        );
+        assert_eq!(
+            lookup(&row, "evidence.intraday.rvol_tod.norm"),
+            Some(&Value::Null)
+        );
+        assert!(lookup(&row, "evidence.intraday.rvol_tod").is_some_and(Value::is_object));
+        assert_eq!(lookup(&row, "evidence.intraday.missing"), None);
     }
 }

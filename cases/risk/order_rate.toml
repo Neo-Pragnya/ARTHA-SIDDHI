@@ -1,6 +1,6 @@
 id = "risk.order_rate"
 title = "An entry beyond max_orders_per_min in the same minute is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:order_rate"]
 

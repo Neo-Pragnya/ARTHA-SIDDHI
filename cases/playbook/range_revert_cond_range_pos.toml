@@ -1,0 +1,32 @@
+id = "playbook.range_revert_cond_range_pos"
+title = "range_revert_long: the setup nearly forms but the position in the day's range fails"
+shows = "docs/08-strategies-and-plans.md#44-range_revert_long--range-reversion-midday--disabled-by-default"
+level = "run"
+covers = ["condition:range_revert_long:intraday.range_pos"]
+
+[run]
+seed = 1
+sessions = 2
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "range_revert_long"
+symbol = 13
+day_offset = 1
+minute = 160
+code = "no_setup"
+failed = ["intraday.range_pos"]
+"evidence.intraday.range_pos.missing" = false
+"evidence.intraday.range_pos.norm" = { absent = true }
+"evidence.intraday.range_pos.note" = "<= 0.2: fail"
+"evidence.intraday.range_pos.value" = 0.250626566
+"evidence.intraday.range_pos.weight" = 0.0
+note = "Every other forming and setup condition of range_revert_long passes; intraday.range_pos fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 2 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows range_revert_long on symbol 13 at 12:10 on session 2."
+text = "Every other forming and setup condition of range_revert_long passes; intraday.range_pos fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

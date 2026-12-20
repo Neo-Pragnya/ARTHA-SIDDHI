@@ -1,0 +1,32 @@
+id = "playbook.power_hour_cond_range_pos"
+title = "power_hour_long: the setup nearly forms but the position in the day's range fails"
+shows = "docs/08-strategies-and-plans.md#46-power_hour_long--late-continuation-powerhour"
+level = "run"
+covers = ["condition:power_hour_long:intraday.range_pos"]
+
+[run]
+seed = 1
+sessions = 1
+preset = "exercise"
+burn_in_sessions = 0
+set = { "strategies.range_revert_long.enabled" = true }
+market = { universe_size = 20 }
+
+[[expect]]
+kind = "abstention"
+strategy = "power_hour_long"
+symbol = 14
+day_offset = 0
+minute = 345
+code = "no_setup"
+failed = ["intraday.range_pos"]
+"evidence.intraday.range_pos.missing" = false
+"evidence.intraday.range_pos.norm" = { absent = true }
+"evidence.intraday.range_pos.note" = ">= 0.75: fail"
+"evidence.intraday.range_pos.value" = 0.706666667
+"evidence.intraday.range_pos.weight" = 0.0
+note = "Every other forming and setup condition of power_hour_long passes; intraday.range_pos fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."
+
+[explain]
+setup = "A natural session: seed 1, a 20-symbol universe, 1 session(s), burn-in 0, the exercise preset with range_revert_long enabled (dev seed, found by a scan over seeds 1-40). The case follows power_hour_long on symbol 14 at 15:15."
+text = "Every other forming and setup condition of power_hour_long passes; intraday.range_pos fails its threshold, so the playbook abstains with NoSetup and the evidence names the failing condition."

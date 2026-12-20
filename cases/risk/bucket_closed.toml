@@ -1,6 +1,6 @@
 id = "risk.bucket_closed"
 title = "An entry in a bucket that takes no entries is rejected"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:bucket_closed"]
 

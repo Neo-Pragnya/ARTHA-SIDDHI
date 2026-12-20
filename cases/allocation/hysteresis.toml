@@ -1,0 +1,36 @@
+id = "allocation.hysteresis"
+title = "A later pass leaves an approved, working plan alone"
+shows = "docs/09-portfolio-and-risk.md#42-allocation-across-plans"
+level = "run"
+covers = ["topic:allocation:hysteresis", "plan_status:working"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.34], [290, 51.36], [300, 51.85], [390, 51.11]], noise = 0.46 },
+] }
+
+[[expect]]
+kind = "allocation"
+symbol = 3
+minute = 290
+qty = 195
+binding = "position_cap"
+count = 1
+note = "the plan is sized once, at the scan that proposed it (14:20)"
+
+[[expect]]
+kind = "plan"
+symbol = 3
+strategy = "range_break_long"
+minute = 290
+statuses = ["proposed", "sized", "approved", "working", "expired"]
+expiry = "2025-01-02T19:40:00.000Z"
+note = "it is approved and works through the scans of 14:25, 14:30 and 14:35 without being resized, until it expires"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.46 (found by a search over dev-seed paths): the path of playbook.range_break_expired."
+text = "Plans already Approved or Working are not resized or cancelled by a later pass; they end by fill, expiry or cancellation."

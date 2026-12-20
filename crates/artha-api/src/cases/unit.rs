@@ -26,6 +26,8 @@ pub const REGISTRY: &[(&str, UnitFn)] = &[
     ("duplicate_intent", duplicate_intent),
     ("same_bar", same_bar),
     ("sizing_zero", sizing_zero),
+    ("playbook_offset", playbook_offset),
+    ("deflated_sharpe", deflated_sharpe),
 ];
 
 /// The function registered under `name`.
@@ -128,9 +130,15 @@ fn environment_refused() -> Vec<Row> {
         })));
     }
     let mut st = GateState::new();
-    out.push(decision_row("gate paper", &gate(Environment::Paper, "case:m:entry:1", &mut st)));
+    out.push(decision_row(
+        "gate paper",
+        &gate(Environment::Paper, "case:m:entry:1", &mut st),
+    ));
     let mut st = GateState::new();
-    out.push(decision_row("gate live", &gate(Environment::Live, "case:m:entry:1", &mut st)));
+    out.push(decision_row(
+        "gate live",
+        &gate(Environment::Live, "case:m:entry:1", &mut st),
+    ));
     out
 }
 
@@ -162,7 +170,13 @@ fn same_bar() -> Vec<Row> {
     let day = TradingDay::from_ymd(2025, 1, 2).unwrap_or_else(crate::state::default_start_day);
     let open = UsEquityCalendar.session_bounds(day).open;
     let t = |n: i64| open.plus_ms((30 + n) * MINUTE_MS);
-    let quote = |mid: f64| Quote { ts: open, bid: mid - 0.01, ask: mid + 0.01, bid_sz: 100.0, ask_sz: 100.0 };
+    let quote = |mid: f64| Quote {
+        ts: open,
+        bid: mid - 0.01,
+        ask: mid + 0.01,
+        bid_sz: 100.0,
+        ask_sz: 100.0,
+    };
     let bar = |n: i64, o: f64, h: f64, l: f64, c: f64| Bar {
         ts: t(n - 1),
         o,
@@ -195,12 +209,25 @@ fn same_bar() -> Vec<Row> {
     br.on_minute(t(0), &[], &[(sym, quote(10.0))], &NoImpact, &mut Vec::new());
     let ids = [
         intent(1, OrderSide::Buy, OrderKind::Market, OrderRole::Entry),
-        intent(2, OrderSide::Sell, OrderKind::Stop { px: 9.80 }, OrderRole::StopLoss),
-        intent(3, OrderSide::Sell, OrderKind::Limit { px: 10.50 }, OrderRole::TakeProfit),
+        intent(
+            2,
+            OrderSide::Sell,
+            OrderKind::Stop { px: 9.80 },
+            OrderRole::StopLoss,
+        ),
+        intent(
+            3,
+            OrderSide::Sell,
+            OrderKind::Limit { px: 10.50 },
+            OrderRole::TakeProfit,
+        ),
     ]
     .map(|i| br.submit(i, t(0)).id);
     let mut out = Vec::new();
-    for (n, b) in [(1, bar(1, 10.0, 10.10, 9.90, 10.05)), (2, bar(2, 10.0, 10.60, 9.70, 10.0))] {
+    for (n, b) in [
+        (1, bar(1, 10.0, 10.10, 9.90, 10.05)),
+        (2, bar(2, 10.0, 10.60, 9.70, 10.0)),
+    ] {
         let mut ev = Vec::new();
         br.on_minute(t(n), &[(sym, b)], &[(sym, quote(b.c))], &NoImpact, &mut ev);
         for e in &ev {
@@ -221,7 +248,9 @@ fn same_bar() -> Vec<Row> {
             })));
         }
     }
-    out.push(row(json!({ "step": "final", "event": "position", "qty": br.position(sym) })));
+    out.push(row(
+        json!({ "step": "final", "event": "position", "qty": br.position(sym) }),
+    ));
     out
 }
 
@@ -233,26 +262,105 @@ fn sizing_zero() -> Vec<Row> {
     let policy = Policy::default();
     let base = artha_core::samples::plan();
     let pf = Portfolio::open(Money::from_dollars(100_000.0), base.created, &policy);
-    let liq = |ask: Option<f64>| Liquidity { symbol: base.symbol, adv20: 1_000_000.0, avg_minute_volume: 2_000.0, ask };
+    let liq = |ask: Option<f64>| Liquidity {
+        symbol: base.symbol,
+        adv20: 1_000_000.0,
+        avg_minute_volume: 2_000.0,
+        ask,
+    };
     let mut no_loss = base.clone();
     no_loss.r_per_share = 0.0;
     no_loss.est_cost_per_share = 0.0;
     let mut no_price = base.clone();
     no_price.entry = EntrySpec::Market;
-    [("normal", &base, Some(10.61)), ("no loss", &no_loss, Some(10.61)), ("no price", &no_price, None)]
-        .into_iter()
-        .map(|(step, plan, ask)| {
-            let d = size_plan(plan, &pf.view(plan.created), &liq(ask), &policy);
-            row(json!({
-                "step": step,
-                "binding": super::rows::wire(&d.binding),
-                "qty": d.qty,
-                "qty_by_risk": d.qty_by_risk,
-                "qty_by_cash": d.qty_by_cash,
-                "qty_by_position_cap": d.qty_by_position_cap,
-                "qty_by_liquidity": d.qty_by_liquidity,
-                "qty_by_bucket": d.qty_by_bucket,
-            }))
+    [
+        ("normal", &base, Some(10.61)),
+        ("no loss", &no_loss, Some(10.61)),
+        ("no price", &no_price, None),
+    ]
+    .into_iter()
+    .map(|(step, plan, ask)| {
+        let d = size_plan(plan, &pf.view(plan.created), &liq(ask), &policy);
+        row(json!({
+            "step": step,
+            "binding": super::rows::wire(&d.binding),
+            "qty": d.qty,
+            "qty_by_risk": d.qty_by_risk,
+            "qty_by_cash": d.qty_by_cash,
+            "qty_by_position_cap": d.qty_by_position_cap,
+            "qty_by_liquidity": d.qty_by_liquidity,
+            "qty_by_bucket": d.qty_by_bucket,
+        }))
+    })
+    .collect()
+}
+
+/// Playbook offsets (docs/07 §7.2, WP-44): a strategy with a few cases of its own is moved off the
+/// pooled map by an empirical-Bayes offset. 120 cases of strategy `a` (target rate close to `p_raw`)
+/// and 10 of strategy `b` at `p_raw = 0.4` of which 9 hit; `c` has no case.
+fn playbook_offset() -> Vec<Row> {
+    use siddhi_models::calibration::{CalCase, Calibrator};
+    let cfg = artha_core::config::SiddhiConfig::default();
+    let mut cases = Vec::new();
+    for i in 0..120u32 {
+        let p_raw = 0.2 + 0.05 * f64::from(i % 10);
+        let hit = f64::from((i * 7) % 10) < (p_raw * 10.0).round();
+        cases.push(CalCase {
+            strategy: "a".into(),
+            p_raw,
+            hit,
+        });
+    }
+    for i in 0..10u32 {
+        cases.push(CalCase {
+            strategy: "b".into(),
+            p_raw: 0.4,
+            hit: i < 9,
+        });
+    }
+    let cal = Calibrator::fit(&cfg, &cases);
+    let mut out: Vec<Row> = ["a", "b", "c"]
+        .iter()
+        .map(|s| {
+            let p = cal.calibrate(s, 0.4);
+            row(json!({ "step": format!("calibrate {s}"), "strategy": s, "p": p.p, "lo": p.lo, "hi": p.hi, "n": p.n, "status": super::rows::wire(&p.status) }))
         })
-        .collect()
+        .collect();
+    for (s, o) in cal.offsets() {
+        out.push(row(
+            json!({ "step": "offset", "strategy": s, "n": o.n, "delta": o.delta, "weight": o.weight }),
+        ));
+    }
+    out
+}
+
+/// The deflated Sharpe ratio falling as trials are added (docs/11 §5): one fixed series of 20 daily
+/// returns, judged against 1, 2, 4, 8, 16 and 32 trials whose Sharpe ratios spread around it.
+fn deflated_sharpe() -> Vec<Row> {
+    let returns: Vec<f64> = (0..20u32)
+        .map(|i| 0.004 + 0.01 * (f64::from((i * 7) % 11) / 10.0 - 0.5))
+        .collect();
+    let own = artha_eval::sharpe(&returns).unwrap_or(0.0);
+    let mut out = vec![row(
+        json!({ "step": "series", "n_returns": returns.len(), "sharpe": own,
+        "psr_0": artha_eval::psr(&returns, 0.0) }),
+    )];
+    for n in [1usize, 2, 4, 8, 16, 32] {
+        let trials: Vec<f64> = (0..n).map(|k| own * (0.5 + k as f64 / n.max(2) as f64)).collect();
+        out.push(row(json!({
+            "step": format!("{n} trials"),
+            "trials": n,
+            "expected_max_sharpe": artha_eval::expected_max_sharpe(n, sample_var(&trials)),
+            "deflated_sharpe": artha_eval::deflated_sharpe(&returns, &trials),
+        })));
+    }
+    out
+}
+
+fn sample_var(x: &[f64]) -> f64 {
+    if x.len() < 2 {
+        return 0.0;
+    }
+    let m = x.iter().sum::<f64>() / x.len() as f64;
+    x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (x.len() - 1) as f64
 }

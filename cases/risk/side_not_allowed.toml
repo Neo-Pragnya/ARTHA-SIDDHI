@@ -1,6 +1,6 @@
 id = "risk.side_not_allowed"
 title = "A short sale is rejected while allow_short is false"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "run"
 covers = ["risk:side_not_allowed"]
 

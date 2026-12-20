@@ -1,0 +1,43 @@
+id = "market.early_close"
+title = "An early-close session: the session ends at 13:00, flat_by and the buckets move with it"
+shows = "docs/08-strategies-and-plans.md#2-time-buckets"
+level = "run"
+covers = ["topic:market:early_close", "topic:time:early_close_bucket"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+start_day = "2025-11-28"
+enable_only = []
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [210, 50.0]] },
+] }
+commands = [
+  { day_offset = 0, minute = 30, command = { type = "manual_order", symbol = 3, side = "buy", qty = 100, kind = { type = "market" }, stop_px = 49.0 } },
+]
+
+[[expect]]
+kind = "bucket"
+to = "power_hour"
+minute = 150
+from = "midday"
+note = "the power hour bucket is the last hour, from 12:00"
+
+[[expect]]
+kind = "trade"
+symbol = 3
+exit = "session_end"
+minute = 201
+note = "the position is closed at flat_by, 12:50, ten minutes before the 13:00 close"
+
+[[expect]]
+kind = "bucket"
+minute = 210
+from = "power_hour"
+to = "overnight"
+note = "the last bucket change of the day"
+
+[explain]
+setup = "Friday 2025-11-28, a 13:00 early close in the built-in calendar. Symbol 3 is flat at $50.00; 100 shares are bought at 10:00 and held."
+text = "On an early close the regular session is 210 minutes; buckets ending after the close are cut at 10 minutes before it, PowerHour becomes the last hour and flat_by moves with the close (docs/08 §2 rule 6)."

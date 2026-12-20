@@ -179,8 +179,10 @@ pub fn run_config(
     };
     let invariant_failures = v.invariant_failures().to_vec();
     let summary = v.summary().cloned();
+    let record = v.inference_record().clone();
     let output_hash = session.output_hash();
     let truth = session.take_truth();
+    let truth_report = serde_json::to_value(artha_eval::truth_report(&truth, &record)).ok();
     Ok(RunRecord {
         days: reported_days(cfg),
         config: cfg.clone(),
@@ -191,13 +193,19 @@ pub fn run_config(
         invariant_failures,
         summary,
         bars,
+        truth_report,
     })
 }
 
 /// The symbols a case names in its scripts and commands: their minute bars become `bar` rows.
 fn watched_symbols(spec: &RunSpec) -> Vec<u32> {
     let mut out = std::collections::BTreeSet::new();
-    if let Some(scripts) = spec.market.as_ref().and_then(|m| m.get("scripts")).and_then(Value::as_array) {
+    if let Some(scripts) = spec
+        .market
+        .as_ref()
+        .and_then(|m| m.get("scripts"))
+        .and_then(Value::as_array)
+    {
         for s in scripts {
             if let Some(n) = s.get("symbol").and_then(Value::as_u64) {
                 out.insert(n as u32);

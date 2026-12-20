@@ -1,6 +1,6 @@
 id = "risk.environment_refused"
 title = "A live environment is refused before any order reaches the gate"
-shows = "docs/09-portfolio-and-risk.md#5-the-risk-gate"
+shows = "docs/09-portfolio-and-risk.md#5-risk-gate"
 level = "unit"
 covers = ["risk:environment_refused"]
 why_unit = "Phase 1 has no live environment: a configuration with env = live is refused when the kernel is built (docs/02 §7), so no run can bring an order to the gate's EnvironmentRefused check. The unit function builds both kernels and calls the gate with a paper and a live order."

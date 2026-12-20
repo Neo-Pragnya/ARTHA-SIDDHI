@@ -1,0 +1,38 @@
+id = "abstain.not_warm"
+title = "NotWarm: with too little minute history the features are not warm"
+shows = "docs/08-strategies-and-plans.md#3-common-rules-applied-by-the-kernel-to-every-proposal"
+level = "run"
+covers = ["abstain:not_warm"]
+
+[run]
+seed = 7
+sessions = 1
+preset = "exercise"
+enable_only = ["range_break_long"]
+market = { universe_size = 12, scripts = [
+  { type = "path", symbol = 3, day_offset = 0, waypoints = [[0, 50.0], [60, 51.17], [300, 51.33], [310, 51.69], [390, 50.0]], noise = 0.39 },
+], intraday_history_days = 5 }
+
+[[expect]]
+kind = "abstention"
+symbol = 3
+strategy = "range_break_long"
+code = "not_warm"
+minute = 270
+failed = []
+"evidence.candidate.eligible.missing" = false
+"evidence.candidate.eligible.norm" = { absent = true }
+"evidence.candidate.eligible.note" = "rejected: NotWarm"
+"evidence.candidate.eligible.value" = 0.0
+"evidence.candidate.eligible.weight" = 0.0
+note = "the features need 10 sessions of minute history and 60 of daily; with 5 minute sessions they are not warm"
+
+[[expect]]
+kind = "plan"
+symbol = 3
+count = 0
+note = "no plan is made"
+
+[explain]
+setup = "Seed 7, a 12-symbol universe, one session, the exercise preset, only range_break_long enabled. Symbol 3 follows a scripted path through 5 waypoints with noise 0.39 (found by a search over dev-seed paths): a morning rise, a tight afternoon range and a break upward (the path of playbook.range_break_target). market.intraday_history_days is lowered from 22 to 5."
+text = "quality.warm needs WARM_MINUTE_SESSIONS = 10 sessions of minute bars and WARM_DAILY_SESSIONS = 60 daily bars; the screener rejects a symbol that is not warm, and row 1 records NotWarm."
