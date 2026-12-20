@@ -239,7 +239,7 @@ Walk-forward is inherent: within a run every model and calibration map used on s
 
 ## 10. The case library (WP-46a)
 
-A **case** is a small scripted run with stated expectations: a worked example of one rule, and a test that fails when the run stops matching. The files are `cases/<group>/<id>.toml`; their stored output hashes are `cases/<group>/<id>.hash`. The mechanism is `artha_api::cases` (`file`, `rows`, `matcher`, `runner`, `unit`, `catalogue`, `doc`); the commands are `artha case list|run|check|doc|bless`; the routes are in [04 §8a](04-api.md). Every result is on a synthetic market and is a statement about the code, not about any market.
+A **case** is a small scripted run with stated expectations: a worked example of one rule, and a test that fails when the run stops matching. The files are `cases/<group>/<id>.toml`; their stored output hashes are `cases/<group>/<id>.hash`. The mechanism is `artha_api::cases` (`file`, `rows`, `matcher`, `runner`, `unit`, `catalogue`, `doc`, `steps`); the commands are `artha case list|run|check|doc|bless`; the routes are in [04 §8a](04-api.md). Every result is on a synthetic market and is a statement about the code, not about any market.
 
 ### 10.1 The case file
 
@@ -263,7 +263,7 @@ Every expectation is matched against the rows of its `kind`, JSON objects built 
 | Kind | One row per | Joined or derived fields |
 |---|---|---|
 | `run` | run | `status`, `events`, `sessions`, `invariant_failures`, `output_hash`, `config_hash` |
-| `bar` | minute bar of a symbol the case names, reported sessions only | `symbol` and the `Bar` fields |
+| `bar` | minute bar of a symbol the case names, reported sessions only | `symbol` and the `Bar` fields. A bar's `ts`, `minute` and `time` are its **start**: the bar `minute = 30` (`time` 10:00) covers 10:00–10:01. Fills are evaluated at each minute's close, so a fill stamped `minute = m` was made against the bar with `minute = m − 1` |
 | `plan` | plan (as proposed, with its last state) | `strategy`, `status`, `statuses` (every status in order), `reason`, `target_px`, `p_target`, `calibration`, `shadow`, `entry_kind` |
 | `abstention` | `Abstained` | `strategy`, `failed` (keys whose evidence note ends in `fail`), `evidence.<key>` |
 | `allocation` | `AllocationDecided` | `strategy`, `plan`, `symbol` |
@@ -307,10 +307,20 @@ The key `at = { day_offset, minute }` is reserved: of the rows that match the ot
 - `artha case list [--group G] [--json]` — id, level and title.
 - `artha case run <id|path> [--json] [--keep] [--dump KIND [--symbol N] [--control]]` — runs one case and prints each expectation with pass or fail and the observed values; `--dump` prints the rows of a kind (`unit` for a unit case) as JSON lines; `--keep` stores the runs in the data directory.
 - `artha case check [--group G] [--workers N] [--no-catalogue]` — every case (or a group), one line per case, the totals per group and overall, then the catalogue check (whole library only); non-zero exit on any failure.
-- `artha case doc [--root R] [--check]` — writes the generated example pages (`docs/examples/catalogue.md`, the generated blocks of `docs/examples/<group>.md`, the path charts in `docs/assets/cases/`); `--check` fails when one is stale.
+- `artha case doc [--root R] [--check]` — runs every case (in parallel, one worker per core less one) and writes the generated example pages of §10.7; `--check` writes nothing and fails when a page or chart differs from what it would write, when a page or chart under `docs/examples/` or `docs/assets/cases/` belongs to no case (an orphan; without `--check` it is deleted), or when `docs/examples/README.md` is missing.
 - `artha case bless <ids…> | --all` — rewrites stored hashes.
 
-`make cases` runs `artha case check` and, once `docs/examples/` exists, `artha case doc --check`; it is part of `make gate` and acceptance item A14 of [13 §6](13-testing-and-gates.md).
+`make cases` runs `artha case check` and then `make case-docs-check` (`artha case doc --check`); it is part of `make gate` and acceptance item A14 of [13 §6](13-testing-and-gates.md). `make case-docs` regenerates the pages. `crates/artha-api/tests/example_pages.rs` (in `make check`) runs no case and checks the structure only: one block per case on its group's page, no block or chart for a case that does not exist, every case in the catalogue, the README present.
+
+### 10.7 The example pages (WP-46b)
+
+`artha case doc` writes 93 files from real runs of the cases, so every number on them is the run's own ([docs/examples](examples/README.md)):
+
+- `docs/examples/catalogue.md`, generated whole: one table per group (id linked to its block, title, the rule's page linked, level, pass or fail when generated) and the members excused in `cases/uncovered.toml`.
+- `docs/examples/<group>.md` (15 pages). Each case is a block between `<!-- case:<id> begin -->` and `<!-- case:<id> end -->`; only blocks are rewritten, and a case without a block gets one appended, so the hand-written introduction before the first block (the group's rules in words, links to the specification and edits that were run and checked) is kept. A block has: the id as its heading (so its anchor is the id without the dot, `#fillstop_gap`) and the title; the `shows` link, level and case file; the setup; the path chart; the commands (`artha case run <id>`, the `--dump` of the first expectation's kind and symbol, `--keep`); **What happens**, the main run's steps on the symbols the expectations and scripts name, in time order and pipeline order within a minute (plan, sizing with every bound, abstention grouped by code, playbook, symbol and failing conditions, risk decision with its failing checks, order with its status path, fill with the bar it filled on, ledger entry with the balances after, trade), at most 40 steps and a count of the rest; tables of all 27 checks of the first rejected and the first approved decision; a unit case's worked numbers; the expectation table (expected, observed from the first matching row, pass or fail, the note; a count other than "at least one" appears as `rows:` in both columns); the `[explain]` text; and for a case with `[control]`, the control's changes as dotted keys (`set.` dropped).
+- `docs/assets/cases/<id>.svg` (77) for every case with a `path` script: the waypoints as a line from 09:30 to 16:00 (extended flat to minute 390), and the fills of the case's symbols on the path's day as dots at their stamped minute.
+
+Numbers print with at most four decimals, without a trailing point or a negative zero; nested values print member by member. The pages use plain Markdown only, because the documentation site drops raw HTML.
 
 ## References
 
