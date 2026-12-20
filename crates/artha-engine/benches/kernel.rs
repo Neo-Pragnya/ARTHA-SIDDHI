@@ -84,10 +84,10 @@ fn bench(c: &mut Criterion) {
     let mut g = c.benchmark_group("kernel");
     g.sample_size(30).measurement_time(Duration::from_secs(10));
     g.bench_function("minute_close_features_200", |b| {
-        b.iter_custom(|iters| (0..iters).map(|_| feed.timed(false)).sum())
+        b.iter_custom(|iters| (0..iters).map(|_| feed.timed(false)).sum());
     });
     g.bench_function("minute_close_scan_200", |b| {
-        b.iter_custom(|iters| (0..iters).map(|_| feed.timed(true)).sum())
+        b.iter_custom(|iters| (0..iters).map(|_| feed.timed(true)).sum());
     });
     g.finish();
 }
