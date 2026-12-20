@@ -238,6 +238,7 @@ impl Sim {
             oco: None,
             env: Environment::Paper,
             created: self.now,
+            client_ref: None,
         }
     }
 

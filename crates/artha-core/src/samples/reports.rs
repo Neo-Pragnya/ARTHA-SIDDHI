@@ -178,6 +178,12 @@ pub fn backtest_report() -> BacktestReport {
         trials: 1,
         dsr: None,
         notice: SYNTHETIC_NOTICE.into(),
+        equity_band: vec![EquityBandPoint {
+            day_index: 0,
+            p05: 0.998,
+            p50: 1.001,
+            p95: 1.004,
+        }],
     }
 }
 

@@ -111,6 +111,9 @@ pub struct OrderIntent {
     pub env: Environment,
     /// Creation time.
     pub created: Ts,
+    /// The manual order's `client_ref` (docs/04 §7); `None` for orders of plans and exits by rule.
+    #[serde(default)]
+    pub client_ref: Option<String>,
 }
 
 /// Order state.

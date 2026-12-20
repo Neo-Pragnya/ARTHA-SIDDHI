@@ -209,6 +209,7 @@ impl EvalSummary {
 mod report;
 
 pub use report::{
-    BacktestReport, CalibrationReport, Confusion, FirstConfident, FirstConfidentAt, GroupSet, PlansByDayType,
-    ReliabilityBin, SeedResult, Spread, StatusCount, StrategyBrier, TimedScore, TruthReport,
+    BacktestReport, CalibrationReport, Confusion, EquityBandPoint, FirstConfident, FirstConfidentAt,
+    GroupSet, PlansByDayType, ReliabilityBin, SeedResult, Spread, StatusCount, StrategyBrier, TimedScore,
+    TruthReport,
 };

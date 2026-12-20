@@ -4,7 +4,7 @@
 use crate::config::{ArthaConfig, FutureSplice, Script};
 use crate::config::{BucketWindow, MarketConfig, Policy, ScreenerConfig, SiddhiConfig, StrategiesConfig};
 use crate::eval::{
-    AbstainCount, BacktestReport, CalibrationReport, Confusion, EvalSummary, FirstConfident,
+    AbstainCount, BacktestReport, CalibrationReport, Confusion, EquityBandPoint, EvalSummary, FirstConfident,
     FirstConfidentAt, GroupSet, GroupStats, Interval, PlansByDayType, ReliabilityBin, RiskCodeCount,
     SYNTHETIC_NOTICE, SeedResult, Spread, StatusCount, StrategyBrier, TimedScore, TruthReport,
 };
@@ -16,7 +16,7 @@ use crate::inference::{
     PatternHypothesis, PatternKind, Prob, RegimeState, TemplateFit, VolForecast, VolMethod,
 };
 use crate::ledger::{
-    BucketState, CashState, KillState, LedgerEntry, LedgerKind, PortfolioSnapshot, Position,
+    BucketState, CashState, KillState, LedgerEntry, LedgerKind, PortfolioSnapshot, Position, SettlementDue,
 };
 use crate::market::{
     Archetype, Bar, CatalystItem, CatalystKind, Halt, HaltCode, Quote, Sector, SymbolInfo, Universe,
@@ -331,6 +331,7 @@ pub fn risk_decision() -> RiskDecision {
             },
         ],
         policy_version: 1,
+        client_ref: None,
     }
 }
 
@@ -354,6 +355,7 @@ pub fn intent() -> OrderIntent {
         oco: Some(3),
         env: Environment::Paper,
         created: ts(),
+        client_ref: None,
     }
 }
 

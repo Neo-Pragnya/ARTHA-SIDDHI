@@ -25,6 +25,7 @@ pub(crate) struct IntentSpec {
     pub role: OrderRole,
     pub parent: Option<IntentId>,
     pub oco: Option<u64>,
+    pub client_ref: Option<String>,
 }
 
 impl Kernel {
@@ -47,6 +48,7 @@ impl Kernel {
             oco: spec.oco,
             env: self.inputs.cfg.env,
             created: ts,
+            client_ref: spec.client_ref,
         }
     }
 
@@ -115,6 +117,7 @@ impl Kernel {
                 role: OrderRole::Entry,
                 parent: None,
                 oco: None,
+                client_ref: None,
             },
         );
         let meta = EntryMeta::from_plan(plan, regime);
@@ -136,6 +139,7 @@ impl Kernel {
             role,
             parent: Some(entry.id),
             oco: Some(plan.id.0),
+            client_ref: None,
         };
         let stop_spec = child(OrderRole::StopLoss, OrderKind::Stop { px: plan.stop_px }, "stop");
         let target_px = plan.targets.first().map_or(plan.ref_px, |t| t.px);
@@ -220,6 +224,7 @@ impl Kernel {
                 role: OrderRole::Exit,
                 parent: None,
                 oco: None,
+                client_ref: None,
             },
         );
         let mut evs = Vec::new();

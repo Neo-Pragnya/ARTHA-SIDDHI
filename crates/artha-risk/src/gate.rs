@@ -197,6 +197,7 @@ pub fn evaluate(
         approved,
         checks: checks.0,
         policy_version: policy.version,
+        client_ref: None,
     }
 }
 
@@ -255,16 +256,19 @@ fn entry_checks(
     c.flag(K::EnvironmentRefused, input.env == Environment::Live);
     c.flag(K::KillSwitch, state.kill().is_engaged());
 
-    let ratio = if pf.equity_at_open.micros() > 0 {
-        pf.day_pnl().dollars() / pf.equity_at_open.dollars()
+    // Both loss checks state a loss as a positive fraction against a positive limit and pass when
+    // `value ≤ limit` (docs/09 §5): the day's loss of start-of-day equity (negative on an up day) and
+    // the drawdown from peak equity. The daily check also fails once the day's entries are blocked.
+    let daily_loss = if pf.equity_at_open.micros() > 0 {
+        (-pf.day_pnl()).dollars() / pf.equity_at_open.dollars()
     } else {
         0.0
     };
     let daily_ok = pf.equity_at_open.micros() > 0
-        && -pf.day_pnl() < pf.frac_of_open_equity(policy.max_daily_loss)
+        && -pf.day_pnl() <= pf.frac_of_open_equity(policy.max_daily_loss)
         && !state.entries_blocked(mkt.day);
-    c.add(K::DailyLossLimit, daily_ok, ratio, -policy.max_daily_loss);
-    let dd_ok = pf.peak_equity - pf.equity < pf.frac_of_peak(policy.max_drawdown);
+    c.add(K::DailyLossLimit, daily_ok, daily_loss, policy.max_daily_loss);
+    let dd_ok = pf.peak_equity - pf.equity <= pf.frac_of_peak(policy.max_drawdown);
     c.add(K::DrawdownLimit, dd_ok, pf.drawdown(), policy.max_drawdown);
 
     let age = |t: Option<Ts>| t.map(|t| now.ms_since(t).max(0) as f64 / 1000.0);

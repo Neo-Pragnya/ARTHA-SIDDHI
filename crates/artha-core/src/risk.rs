@@ -214,6 +214,9 @@ pub struct RiskDecision {
     pub checks: Vec<RiskCheck>,
     /// Policy version.
     pub policy_version: u32,
+    /// The manual order's `client_ref` (docs/04 §7); `None` for plans, exits by rule and closes.
+    #[serde(default)]
+    pub client_ref: Option<String>,
 }
 
 impl RiskDecision {

@@ -59,6 +59,7 @@ pub fn intent(id: u64, side: OrderSide, qty: i64, kind: OrderKind, role: OrderRo
         oco: None,
         env: Environment::Paper,
         created: t(0),
+        client_ref: None,
     }
 }
 

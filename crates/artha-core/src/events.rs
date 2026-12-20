@@ -117,6 +117,10 @@ pub enum Command {
         kind: OrderKind,
         /// Protective stop, if any.
         stop_px: Option<f64>,
+        /// Server-generated reference returned by `POST /orders`; the risk decision and the orders
+        /// that follow carry it (docs/04 §7).
+        #[serde(default)]
+        client_ref: Option<String>,
     },
     /// Cancel an order.
     CancelOrder {

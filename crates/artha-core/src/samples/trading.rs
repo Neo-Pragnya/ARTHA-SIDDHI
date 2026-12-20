@@ -81,6 +81,10 @@ pub fn portfolio() -> PortfolioSnapshot {
             reason: "manual".into(),
             at: ts(),
         },
+        pending_settlements: vec![SettlementDue {
+            settle_day: day().succ(),
+            amount: Money::from_dollars(500.0),
+        }],
     }
 }
 
@@ -176,6 +180,7 @@ pub fn input_events_same_ts() -> Vec<InputEvent> {
                 qty: 10,
                 kind: OrderKind::Limit { px: 10.5 },
                 stop_px: Some(10.0),
+                client_ref: Some("mo-1".into()),
             },
         },
         InputEvent::SessionClose { day: day(), ts: t },
@@ -191,6 +196,7 @@ pub fn commands() -> Vec<Command> {
             qty: 5,
             kind: OrderKind::Market,
             stop_px: None,
+            client_ref: None,
         },
         Command::CancelOrder { order: OrderId(3) },
         Command::ClosePosition { symbol: SymbolId(1) },

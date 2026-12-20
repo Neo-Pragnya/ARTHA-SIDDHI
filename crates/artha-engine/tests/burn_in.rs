@@ -210,6 +210,7 @@ fn manual_orders_are_refused_during_burn_in() {
                 qty: 10,
                 kind: OrderKind::Market,
                 stop_px: None,
+                client_ref: None,
             };
             k.step(&InputEvent::Command { ts: *ts, cmd }, &mut out);
         }

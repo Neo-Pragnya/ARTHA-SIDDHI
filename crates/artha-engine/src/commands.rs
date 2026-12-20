@@ -11,6 +11,16 @@ use artha_exec::{Broker, BrokerEvent};
 use artha_portfolio::{EntryMeta, reservation_amount};
 use artha_risk::{ExitOrder, GateSubject, ManualEntry, engage_kill};
 
+/// The fields of a `Command::ManualOrder`.
+struct ManualOrder {
+    symbol: SymbolId,
+    side: OrderSide,
+    qty: i64,
+    kind: OrderKind,
+    stop_px: Option<f64>,
+    client_ref: Option<String>,
+}
+
 impl Kernel {
     /// Applies one command.
     pub(crate) fn on_command(&mut self, ts: Ts, cmd: &Command, out: &mut Vec<OutputEvent>) {
@@ -23,7 +33,18 @@ impl Kernel {
                 qty,
                 kind,
                 stop_px,
-            } => self.manual_order(ts, *symbol, *side, *qty, *kind, *stop_px, out),
+                client_ref,
+            } => {
+                let order = ManualOrder {
+                    symbol: *symbol,
+                    side: *side,
+                    qty: *qty,
+                    kind: *kind,
+                    stop_px: *stop_px,
+                    client_ref: client_ref.clone(),
+                };
+                self.manual_order(ts, order, out);
+            }
             Command::CancelOrder { order } => self.cancel_order(ts, *order, out),
             Command::ClosePosition { symbol } => {
                 if self.book.portfolio.positions().get(*symbol).is_some() {
@@ -66,17 +87,16 @@ impl Kernel {
         self.apply_broker_events(ts, evs, out);
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn manual_order(
-        &mut self,
-        ts: Ts,
-        symbol: SymbolId,
-        side: OrderSide,
-        qty: i64,
-        kind: OrderKind,
-        stop_px: Option<f64>,
-        out: &mut Vec<OutputEvent>,
-    ) {
+    fn manual_order(&mut self, ts: Ts, order: ManualOrder, out: &mut Vec<OutputEvent>) {
+        let ManualOrder {
+            symbol,
+            side,
+            qty,
+            kind,
+            stop_px,
+            client_ref,
+        } = order;
+        let cref = client_ref.as_deref();
         if self.in_burn_in() {
             self.refuse(
                 ts,
@@ -97,7 +117,13 @@ impl Kernel {
         if side == OrderSide::Sell && held > 0 {
             // A sell that reduces a position is an exit (docs/09 §5).
             let key = format!("{run}:m:exit:{n}");
-            let d = self.gate(ts, &key, GateSubject::Exit(ExitOrder { symbol, side, qty }), out);
+            let d = self.gate_ref(
+                ts,
+                &key,
+                GateSubject::Exit(ExitOrder { symbol, side, qty }),
+                cref,
+                out,
+            );
             if d.approved {
                 let spec = IntentSpec {
                     key,
@@ -110,6 +136,7 @@ impl Kernel {
                     role: OrderRole::Exit,
                     parent: None,
                     oco: None,
+                    client_ref: client_ref.clone(),
                 };
                 let intent = self.intent(ts, spec);
                 let mut evs = Vec::new();
@@ -128,7 +155,7 @@ impl Kernel {
             stop_px,
             bucket: None,
         };
-        let d = self.gate(ts, &key, GateSubject::Manual(entry), out);
+        let d = self.gate_ref(ts, &key, GateSubject::Manual(entry), cref, out);
         if !d.approved {
             return;
         }
@@ -155,6 +182,7 @@ impl Kernel {
             role: OrderRole::Entry,
             parent: None,
             oco: None,
+            client_ref: client_ref.clone(),
         };
         let intent = self.intent(ts, spec);
         let meta = EntryMeta::manual(bucket, stop_px, regime);
@@ -179,6 +207,7 @@ impl Kernel {
                 role: OrderRole::StopLoss,
                 parent: Some(entry_id),
                 oco: None,
+                client_ref: client_ref.clone(),
             };
             let stop = self.intent(ts, spec);
             self.submit(ts, stop, None, &mut evs, out);

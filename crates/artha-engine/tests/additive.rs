@@ -5,6 +5,12 @@
 //! The pinned digests were computed by this file's `pinned_hash` on the code without shadow plans and
 //! burn-in (same market model). Fields added with them that are `null` in such a run (`Abstention.plan`,
 //! `TradePlan.shadow_reason`) are dropped before hashing, so the comparison is byte-exact on everything else.
+//!
+//! WP-33 added fields of the same kind, dropped the same way: `client_ref` (`null` without manual
+//! orders) and `PortfolioSnapshot.pending_settlements` (a view of the ledger entries already in the
+//! stream). It also restated the `DailyLossLimit` check as a positive loss against a positive limit
+//! (docs/09 §5): `value` and `limit` are the exact negatives of the earlier ones, so they are negated back
+//! before hashing (`-x + 0.0`, which also maps `-0.0` to the earlier `0.0`).
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod common;
@@ -14,11 +20,22 @@ use artha_engine::run_backtest_with;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// Removes object keys named `plan` or `shadow_reason` whose value is `null`, at any depth.
+/// Removes object keys named `plan`, `shadow_reason` or `client_ref` whose value is `null` and every
+/// `pending_settlements` key, and restates `daily_loss_limit` checks in the earlier sign, at any depth.
 fn strip(v: &mut Value) {
     match v {
         Value::Object(m) => {
-            m.retain(|k, x| !((k == "plan" || k == "shadow_reason") && x.is_null()));
+            m.retain(|k, x| {
+                !((k == "plan" || k == "shadow_reason" || k == "client_ref") && x.is_null())
+                    && k != "pending_settlements"
+            });
+            if m.get("code").and_then(Value::as_str) == Some("daily_loss_limit") {
+                for key in ["value", "limit"] {
+                    if let Some(x) = m.get(key).and_then(Value::as_f64) {
+                        m.insert(key.to_owned(), serde_json::json!(-x + 0.0));
+                    }
+                }
+            }
             for x in m.values_mut() {
                 strip(x);
             }
