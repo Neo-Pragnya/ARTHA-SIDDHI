@@ -57,6 +57,24 @@ impl BarView {
     }
 }
 
+/// Tolerance when placing a price on the tick, in ticks: a price within it of a tick counts as on it.
+const TICK_EPS: f64 = 1e-6;
+
+/// `px` rounded to the tick against the account (docs/10 §3): a buy up, a sell down. Applied to every fill
+/// after spread and impact; a price already on the tick is unchanged. Non-finite input is returned unchanged.
+pub fn to_tick(side: OrderSide, px: f64) -> f64 {
+    if !px.is_finite() {
+        return px;
+    }
+    let per_dollar = (1.0 / tick_size(px)).round();
+    let ticks = px * per_dollar;
+    let n = match side {
+        OrderSide::Buy => (ticks - TICK_EPS).ceil(),
+        OrderSide::Sell => (ticks + TICK_EPS).floor(),
+    };
+    n / per_dollar
+}
+
 /// Extra slippage of a stop filled inside the bar, dollars: `S × stop_slippage_bps / 1e4`.
 pub fn stop_slip(stop: f64, cfg: &ExecConfig) -> f64 {
     stop * cfg.stop_slippage_bps / 1e4
@@ -169,6 +187,19 @@ mod tests {
         let px = stop_sell(9.8, &b, 0.0, 0.0).unwrap();
         assert!(px <= 9.8);
         assert_eq!(stop_sell(9.8, &view(10.0, 10.1, 9.85, 9.9), 0.0, 0.0), None);
+    }
+
+    #[test]
+    fn fills_go_to_the_tick_against_the_account() {
+        assert_eq!(to_tick(OrderSide::Buy, 46.986_319_789_587_29), 46.99);
+        assert_eq!(to_tick(OrderSide::Sell, 46.986_319_789_587_29), 46.98);
+        assert_eq!(to_tick(OrderSide::Buy, 46.99), 46.99);
+        assert_eq!(to_tick(OrderSide::Sell, 46.99), 46.99);
+        assert_eq!(to_tick(OrderSide::Buy, 0.512_34), 0.5124);
+        assert_eq!(to_tick(OrderSide::Sell, 0.512_34), 0.5123);
+        // Floating-point noise around a tick does not move the price a whole tick.
+        assert_eq!(to_tick(OrderSide::Buy, 46.99 + 1e-12), 46.99);
+        assert_eq!(to_tick(OrderSide::Sell, 46.99 - 1e-12), 46.99);
     }
 
     #[test]

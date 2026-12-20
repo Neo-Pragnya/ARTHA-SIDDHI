@@ -44,7 +44,7 @@ impl Money {
     pub const ZERO: Money;
     pub fn from_dollars(x: f64) -> Money;               // rounds half away from zero
     pub fn dollars(self) -> f64;
-    /// Notional of `qty` shares at `px`; `px` is first rounded to the tick (§3).
+    /// Notional of `qty` shares at `px`, the price as given (to the micro-dollar; fills are already on the tick).
     pub fn notional(px: f64, qty: i64) -> Money;
     // checked add/sub/neg, Ord, Sum
 }
@@ -212,6 +212,7 @@ pub struct OutcomeEstimate {
     pub exp_r_gross: f64,            // expected result in R, before costs
     pub exp_r_net: f64,              // after estimated costs
     pub exp_r_net_lo: f64,           // using p_target.lo — the conservative figure used for ranking
+    pub r2_net_lo: f64,              // E[R_net²] under the same reweighting; sizing uses exp_r_net_lo / r2_net_lo (09 §4.1)
     pub r_quantiles: [f64; 5],       // 5, 25, 50, 75, 95 %
     pub mae_r_q50: f64, pub mae_r_q95: f64,  // adverse excursion in R
     pub method: OutcomeMethod, pub n_paths: u32,
@@ -255,13 +256,13 @@ pub struct TradePlan {
 pub struct Abstention { pub symbol: SymbolId, pub as_of: Ts, pub strategy: StrategyRef, pub code: AbstainCode, pub detail: Vec<Evidence> }
 pub enum AbstainCode { NotWarm, StaleData, LowConfidence, Halted, NoSetup, NegativeEdge, OutsideBucket, RegimeBlocked, CostsExceedEdge }
 
-pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Slots, Zero }
+pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Slots, MinNotional, Zero }
 pub struct AllocationDecision {
     pub plan: PlanId, pub as_of: Ts,
     pub rank: u32, pub utility: f64,
     pub qty: i64,                    // 0 = not funded
     pub notional: Money, pub risk: Money,        // risk = qty × (r_per_share + est_cost_per_share)
-    pub binding: SizingBound,        // the bound that set qty
+    pub binding: SizingBound,        // the bound that set qty; with qty = 0 the bound that reached zero (09 §4.1)
     pub qty_by_risk: i64, pub qty_by_cash: i64, pub qty_by_position_cap: i64,
     pub qty_by_liquidity: i64, pub qty_by_bucket: i64, pub kelly_scale: f64,
 }
@@ -274,7 +275,10 @@ pub enum RiskCode {
     PositionCap, SymbolConcentration, SectorCap, GrossExposure, MaxOpenPositions, OpenRisk,
     LiquidityCap, SpreadWide, OrderRate, DuplicateIntent, OvernightNotAllowed,
 }
-pub struct RiskCheck { pub code: RiskCode, pub passed: bool, pub value: f64, pub limit: f64 }
+pub struct RiskCheck {
+    pub code: RiskCode, pub passed: bool, pub value: f64, pub limit: f64,
+    pub binding: Option<SizingBound>,   // ZeroQuantity on a plan: the bound that reached zero; otherwise None
+}
 pub enum RiskSubject { Plan { plan: PlanId }, Manual { symbol: SymbolId }, Exit { symbol: SymbolId } }
 pub struct RiskDecision {
     pub id: DecisionId, pub subject: RiskSubject, pub as_of: Ts,

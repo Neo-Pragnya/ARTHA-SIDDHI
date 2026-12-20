@@ -146,7 +146,7 @@ pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome
     let mut rs = Vec::with_capacity(2 * pairs);
     let mut maes = Vec::with_capacity(2 * pairs);
     let (mut n_t, mut n_s) = (0usize, 0usize);
-    let (mut sum_timeout_r, mut n_timeout) = (0.0, 0usize);
+    let (mut sum_timeout_r, mut sum_timeout_r2, mut n_timeout) = (0.0, 0.0, 0usize);
     let (mut pair_sum, mut pair_sq) = (0.0, 0.0);
 
     let mut zbuf = [0.0f64; SHOCK_CHUNK];
@@ -214,6 +214,7 @@ pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome
                 End::Timeout => {
                     let r = timeout_r(x[p]);
                     sum_timeout_r += r;
+                    sum_timeout_r2 += r * r;
                     n_timeout += 1;
                     (r, mae_r(xmin[p]))
                 }
@@ -248,6 +249,11 @@ pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome
         mean_r,
         mean_r_timeout: if n_timeout > 0 {
             sum_timeout_r / n_timeout as f64
+        } else {
+            0.0
+        },
+        mean_r2_timeout: if n_timeout > 0 {
+            sum_timeout_r2 / n_timeout as f64
         } else {
             0.0
         },

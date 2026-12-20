@@ -174,7 +174,7 @@ P = (1 − e^{2μb/σ²}) / (e^{−2μa/σ²} − e^{2μb/σ²})          and  P
 
 Returned: `p_target` (raw), `p_stop`, `p_timeout`, mean and quantiles of R, median and 95th percentile of adverse excursion in R, `drift_used = Σμ_s`, `sigma_used = √Σσ²_s`.
 
-`exp_r_net = exp_r_gross − est_cost_per_share/(E − S)`. `exp_r_net_lo` is recomputed with `p_target.lo` in place of `p_target.p`, moving the difference in probability mass to the stop outcome.
+`exp_r_net = exp_r_gross − est_cost_per_share/(E − S)`. `exp_r_net_lo` is recomputed with `p_target.lo` in place of `p_target.p`, moving the difference in probability mass to the stop outcome. `r2_net_lo` is the second moment `E[R_net²]` of the same reweighted distribution, costs subtracted from every outcome: `lo·(R_target − c)² + (p_stop + raw − lo)·(R_stop − c)² + p_timeout·E[(R_timeout − c)²]`, the last term from the timed-out paths (zero for the closed form, which has no timeouts). Sizing uses the ratio of the two ([09 §4.1](09-portfolio-and-risk.md)).
 
 ### 6.3 Tests
 

@@ -115,7 +115,8 @@ fn triggered_stop_cancels_target_and_its_remainder_trades_at_market() {
     assert_ordered(&ev);
     let f = fills(&ev);
     assert_eq!(f[0].qty, 300);
-    assert_px(f[0].px, 9.80 - 0.01 - 0.0049, "inside stop");
+    // 9.7851 on the tick against the account (a sell rounds down).
+    assert_px(f[0].px, 9.78, "inside stop");
     assert_eq!(status(&br, g).0, OrderStatus::Cancelled);
     // The next bar does not reach the stop: the remainder sells at market at that bar's price.
     let f = fills(&step(&mut br, 3, bar(10.20, 10.30, 10.10, 10.25, 10_000.0)));
@@ -166,7 +167,8 @@ fn entry_and_its_stop_in_one_bar() {
     let f = fills(&ev);
     assert_eq!(f.len(), 2);
     assert_eq!(f[1].order, s);
-    assert_px(f[1].px, 9.80 - 0.01 - 0.0049, "rule 2 stop");
+    // 9.7851 rounded down to the tick.
+    assert_px(f[1].px, 9.78, "rule 2 stop");
     assert_eq!(status(&br, g).0, OrderStatus::Cancelled);
     assert_eq!(br.position(SYM), 0);
     // Switched off, the stop waits for the next bar.
@@ -493,8 +495,8 @@ fn impact_and_fee_rounding_against_hand_values() {
     let mut out = Vec::new();
     let b = bar(20.0, 20.20, 19.90, 20.10, 20_000.0);
     br.on_minute(t(1), &[(SYM, b)], &[(SYM, quote(20.1, HALF))], &liq, &mut out);
-    // imp = 0.7 × 0.03 × √(1000 / 400 000) × 20 = 0.021
-    assert_px(fills(&out)[0].px, 20.0 + 0.01 + 0.021, "impact");
+    // imp = 0.7 × 0.03 × √(1000 / 400 000) × 20 = 0.021; 20.031 rounded up to the tick for a buy.
+    assert_px(fills(&out)[0].px, 20.04, "impact");
     // Fee of selling 333 at 10.01: 27.80 × 3333.33 / 1e6 = 0.092666574, TAF 0.055278 → 0.147945 rounded up.
     let mut br = broker(ExecConfig::default());
     br.set_position(SYM, 333);

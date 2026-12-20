@@ -60,6 +60,8 @@ Evaluated at each minute close, for each working order in `OrderId` order, again
 
 **No fill when:** the order was created at this step; the symbol is halted; the bar has `n = 0`; `cap = 0`.
 
+**Fills are on the tick.** Every price below is computed with spread and impact, kept inside the bar, and then rounded to the tick **against the account**: a buy up, a sell down. A limit order still never fills worse than its limit (the limit is already on the tick, so rounding cannot cross it). The ledger, positions and trades use the fill price exactly as the fill states it: `Money::notional` does not round a price a second time, and `Σ` cash movements of a fill `= qty × px ± fees` to the micro-dollar. Slippage is measured from the rounded price.
+
 ### 3.1 Market
 
 | Side | Price |
@@ -145,7 +147,7 @@ pub fn estimate_round_trip(px: f64, spread_bps: f64, sigma_day: f64, adv20: f64,
 
 ## 6. Shadow resolution
 
-Calibration needs the outcome of **every** proposed plan, funded or not ([07 §7](07-siddhi-inference.md)). A shadow tracker follows each plan with the same fill rules for one share with no impact and no participation limit:
+Calibration needs the outcome of **every** proposed plan, funded or not ([07 §7](07-siddhi-inference.md)). A shadow tracker follows each plan with the same fill rules (prices on the tick against the account, §3) for one share with no impact and no participation limit:
 
 | Resolution | Meaning |
 |---|---|
@@ -194,6 +196,7 @@ Readings of this page the implementation makes, where the text above leaves a ch
 - **Previous quote.** `half` uses the last quote received before the bar; for a symbol's very first bar, when none exists, the quote delivered with that bar is used. "Mid at decision time" is the last quote known at `submit`; without one, the reference is the limit (or trigger) price, or the fill bar's open for a market order.
 - **Impact price.** `px` in the impact formula is the bar's open.
 - **Range.** Every buy price is clamped into `[l, h]` (a limit traded through that lies above `h` fills at `h`). A sell limit gapped through keeps its limit even below `l` (§3.2, no improvement credited).
+- **Tick.** After the clamp the price goes to the tick against the account (`rules::to_tick`: buy up, sell down; within 1e-6 of a tick counts as on it). Bars are on the tick, so a buy stays inside `[l, h]` and a sell stays at or above `l`. The shadow tracker applies the same rounding to its entries and stop exits; targets and timeouts are already on the tick.
 - **Phase 1 kinds.** Fill rules exist for market (both sides), limit (both sides), sell stops and buy stop-limits; a buy stop or a sell stop-limit is rejected at submit.
 - **Sell check.** "Sell quantity not above the position plus working sells" is read as: a sell without a parent may not exceed the broker's position less the remaining quantity of working sells, an OCO group counted once. Bracket children are sized from the parent's fills and are not checked. An `Exit` for shares a bracket protects needs the bracket's children cancelled first.
 - **Triggered stop.** When a stop triggers (§3.3), its OCO siblings are cancelled at once (§3.5 rule 1 also stops the target filling in that bar, whatever the order ids). Its unfilled remainder is a market sell at the following bars' prices (§3.6), which can lie above the stop if the price has recovered; the bar that triggers it never fills above the stop.

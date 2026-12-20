@@ -78,7 +78,8 @@ fn stop_and_target_in_one_bar_is_a_stop() {
     let p = plan(EntrySpec::Market, 9.80, 10.50, 5, 30);
     let r = run(&p, &[neutral(), bar(10.0, 10.60, 9.70, 10.0, 10_000.0)]).unwrap();
     assert_eq!(r.outcome, ShadowOutcome::Stop);
-    assert_px(r.r, (9.80 - 0.01 - 0.0049 - 10.01) / RPS, "r");
+    // Stop exit 9.7851 rounded down to the tick for a sell: 9.78.
+    assert_px(r.r, (9.78 - 10.01) / RPS, "r");
 }
 
 #[test]

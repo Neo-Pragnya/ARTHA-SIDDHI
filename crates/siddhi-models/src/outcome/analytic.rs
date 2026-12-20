@@ -66,6 +66,7 @@ pub fn outcome_analytic(req: &OutcomeRequest) -> Result<RawOutcome, ModelError> 
         se_target: 0.0,
         mean_r: p * r_t + p_stop * r_s,
         mean_r_timeout: 0.0,
+        mean_r2_timeout: 0.0,
         r_quantiles: [q(0.05), q(0.25), q(0.5), q(0.75), q(0.95)],
         mae_r_q50: 0.0,
         mae_r_q95: 0.0,

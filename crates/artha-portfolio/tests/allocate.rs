@@ -39,7 +39,11 @@ fn funding_follows_utility_and_consumes_cash() {
     assert_eq!((d[0].qty, d[0].binding), (500, SizingBound::PositionCap));
     // 15000 − 500 × 20.10 = 4950 left → 246 shares.
     assert_eq!((d[1].qty, d[1].binding), (246, SizingBound::Cash));
-    assert_eq!((d[2].qty, d[2].binding), (0, SizingBound::Zero));
+    assert_eq!(
+        (d[2].qty, d[2].binding),
+        (0, SizingBound::Cash),
+        "cash reached zero"
+    );
 }
 
 #[test]

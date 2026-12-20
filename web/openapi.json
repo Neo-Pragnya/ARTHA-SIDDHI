@@ -5913,6 +5913,11 @@
                 "description": "True until the owner approves the bucket weights.",
                 "default": true
               },
+              "kelly_enabled": {
+                "type": "boolean",
+                "description": "Size by the growth-optimal (Kelly) term (true); false gives fixed-fraction sizing at `risk_per_trade`.",
+                "default": true
+              },
               "kelly_fraction": {
                 "type": "number",
                 "format": "double",
@@ -10274,6 +10279,7 @@
           "exp_r_gross",
           "exp_r_net",
           "exp_r_net_lo",
+          "r2_net_lo",
           "r_quantiles",
           "mae_r_q50",
           "mae_r_q95",
@@ -10342,6 +10348,11 @@
             "type": "number",
             "format": "double",
             "description": "Neither within the horizon (`p_target.raw + p_stop + p_timeout = 1` before calibration)."
+          },
+          "r2_net_lo": {
+            "type": "number",
+            "format": "double",
+            "description": "Second moment `E[R_net²]` in R² under the same conservative reweighting as `exp_r_net_lo`\n(mass `p − lo` moved from the target to the stop outcome, costs subtracted from every outcome)."
           },
           "r_quantiles": {
             "type": "array",
@@ -11335,6 +11346,11 @@
             "description": "True until the owner approves the bucket weights.",
             "default": true
           },
+          "kelly_enabled": {
+            "type": "boolean",
+            "description": "Size by the growth-optimal (Kelly) term (true); false gives fixed-fraction sizing at `risk_per_trade`.",
+            "default": true
+          },
           "kelly_fraction": {
             "type": "number",
             "format": "double",
@@ -11834,6 +11850,17 @@
           "limit"
         ],
         "properties": {
+          "binding": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SizingBound",
+                "description": "Evidence of a `ZeroQuantity` check on a plan: the sizing bound that reached zero (its allocation's\n`binding`); `None` on every other check."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "$ref": "#/components/schemas/RiskCode",
             "description": "Check."
@@ -12986,6 +13013,7 @@
           "bucket",
           "kelly",
           "slots",
+          "min_notional",
           "zero"
         ]
       },

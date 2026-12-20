@@ -11,6 +11,7 @@ allow_premarket = false
 min_price = 5.0
 risk_per_trade = 0.005
 kelly_fraction = 0.25
+kelly_enabled = true
 max_position_frac = 0.1
 max_symbol_frac = 0.1
 max_sector_frac = 0.3

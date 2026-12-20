@@ -217,6 +217,8 @@ pub struct RawOutcome {
     pub mean_r: f64,
     /// Mean R of timed-out paths (0 when none).
     pub mean_r_timeout: f64,
+    /// Mean of R² over timed-out paths, R² (0 when none).
+    pub mean_r2_timeout: f64,
     /// R quantiles at 5, 25, 50, 75, 95 %.
     pub r_quantiles: [f64; 5],
     /// Median adverse excursion in R.
@@ -243,6 +245,17 @@ pub fn expected_r(raw: &RawOutcome, p: f64) -> f64 {
     p * raw.r_target + (raw.p_stop + raw.p_target - p) * raw.r_stop + raw.p_timeout * raw.mean_r_timeout
 }
 
+/// Second moment of net R, `E[(R − c)²]` in R², when the target probability is `p` and the difference to the raw
+/// probability is moved to (or from) the stop outcome, with cost `c` in R subtracted from every outcome:
+/// `p·(R_target − c)² + (p_stop + raw − p)·(R_stop − c)² + p_timeout·E[(R_timeout − c)²]`.
+pub fn second_moment_r(raw: &RawOutcome, p: f64, cost_r: f64) -> f64 {
+    let sq = |x: f64| x * x;
+    let timeout = raw.mean_r2_timeout - 2.0 * cost_r * raw.mean_r_timeout + cost_r * cost_r;
+    p * sq(raw.r_target - cost_r)
+        + (raw.p_stop + raw.p_target - p) * sq(raw.r_stop - cost_r)
+        + raw.p_timeout * timeout.max(0.0)
+}
+
 /// The estimate by the configured method: simulation (`MonteCarlo`) or the closed form (`Analytic`).
 pub fn estimate_outcome(
     req: &OutcomeRequest,
@@ -256,7 +269,8 @@ pub fn estimate_outcome(
 }
 
 /// Builds the contract's `OutcomeEstimate` from a raw outcome, the calibrated `p_target` and the estimated cost
-/// per share (dollars). `exp_r_gross` uses `p_target.p`; `exp_r_net_lo` uses `p_target.lo` (docs/07 §6.2).
+/// per share (dollars). `exp_r_gross` uses `p_target.p`; `exp_r_net_lo` and `r2_net_lo` use `p_target.lo`
+/// (docs/07 §6.2, docs/09 §4.1).
 pub fn finish_estimate(
     raw: &RawOutcome,
     p_target: Prob,
@@ -278,6 +292,7 @@ pub fn finish_estimate(
         exp_r_gross: gross,
         exp_r_net: gross - cost_r,
         exp_r_net_lo: gross_lo - cost_r,
+        r2_net_lo: second_moment_r(raw, p_target.lo, cost_r),
         r_quantiles: raw.r_quantiles,
         mae_r_q50: raw.mae_r_q50,
         mae_r_q95: raw.mae_r_q95,

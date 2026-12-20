@@ -581,7 +581,7 @@ Test modules and macro bodies are skipped.
 - fn `Money::from_dollars(x: f64) -> Self` — Converts dollars to micro-dollars, rounding half away from zero.
 - fn `Money::try_from_dollars(x: f64) -> Option<Self>` — Like [`Money::from_dollars`] but `None` for non-finite or out-of-range input.
 - fn `Money::dollars(self) -> f64` — The amount in dollars (exact for amounts below about 9 billion dollars).
-- fn `Money::notional(px: f64, qty: i64) -> Self` — Notional of `qty` shares at `px` dollars; `px` is first rounded to the tick. Saturates at the bounds.
+- fn `Money::notional(px: f64, qty: i64) -> Self` — Notional of `qty` shares at `px` dollars, the price taken as given (rounded only to the micro-dollar,
 - fn `Money::checked_add(self, rhs: Money) -> Option<Money>` — Checked addition.
 - fn `Money::checked_sub(self, rhs: Money) -> Option<Money>` — Checked subtraction.
 - fn `Money::checked_neg(self) -> Option<Money>` — Checked negation.
@@ -979,7 +979,7 @@ Test modules and macro bodies are skipped.
 - fn `truth_report(truth: &[TruthSession], record: &InferenceRecord) -> TruthReport` — Scores the inference record of a finished run against the generator's truth (synthetic runs only).
 - fn `day_type_first_confident(truth: &[TruthSession], record: &InferenceRecord) -> FirstConfident` — The earliest checkpoint at which the true day type's probability exceeded 0.5, as a distribution
 
-## artha-exec (`crates/artha-exec`, 41 items)
+## artha-exec (`crates/artha-exec`, 42 items)
 
 ### `src/broker.rs` — The broker contract (docs/10 §1): the trait, its events and the liquidity inputs of the cost model.
 - enum `BrokerEvent` — What a broker reports: an order changed, or an execution happened.
@@ -1020,6 +1020,7 @@ Test modules and macro bodies are skipped.
 - struct `BarView` — One bar as an order sees it: open, high, low, close and the previous quote's half-spread.
 - fn `BarView::new(bar: &Bar, half: f64) -> Self` — The view of `bar` with half-spread `half` (negative or non-finite becomes 0).
 - fn `BarView::clamp(&self, side: OrderSide, px: f64) -> f64` — `px` kept inside what the bar allows: a buy within `[l, h]`, a sell not above `h`.
+- fn `to_tick(side: OrderSide, px: f64) -> f64` — `px` rounded to the tick against the account (docs/10 §3): a buy up, a sell down. Applied to every fill
 - fn `stop_slip(stop: f64, cfg: &ExecConfig) -> f64` — Extra slippage of a stop filled inside the bar, dollars: `S × stop_slippage_bps / 1e4`.
 - fn `market(side: OrderSide, b: &BarView, imp: f64) -> f64` — §3.1 market: buy `min(h, o + half + imp)`, sell `max(l, o − half − imp)`.
 - fn `limit(side: OrderSide, px: f64, b: &BarView, imp: f64) -> Option<f64>` — §3.2 limit at `px`: marketable at the open, or traded through by a tick; a touch does not fill.
@@ -1266,7 +1267,7 @@ Test modules and macro bodies are skipped.
 - fn `tick_for(price: f64) -> f64` — Tick size for a price: 0.01 at or above $1.00, 0.0001 below.
 - fn `build(seed: u64, n: u32) -> (Universe, Vec<SymbolParams>)` — Builds the universe and the per-symbol generator parameters for `n` symbols (benchmark included).
 
-## artha-portfolio (`crates/artha-portfolio`, 90 items)
+## artha-portfolio (`crates/artha-portfolio`, 91 items)
 
 ### `src/allocate.rs` — Allocation across the proposals of one scan (docs/09 §4.2).
 - fn `allocate(plans: &[&TradePlan], pf: &PortfolioView<'_>, liq: &[Liquidity], policy: &Policy, as_of: T…` — Sizes every `Proposed` plan in utility order against the portfolio as it would be after the
@@ -1355,6 +1356,7 @@ Test modules and macro bodies are skipped.
 - fn `entry_kind(entry: &EntrySpec) -> OrderKind` — The order kind a plan's entry becomes.
 - fn `reservation_amount(kind: &OrderKind, qty: i64, ask: Option<f64>, policy: &Policy) -> Option<Money>` — Reservation of a buy order: `qty × reserve_px + estimated fees` (docs/09 §2), micro-dollars.
 - fn `unit_cost(entry: &EntrySpec, ask: Option<f64>, policy: &Policy) -> Option<i64>` — Cash consumed per share by sizing and the allocator, micro-dollars: the larger of
+- fn `growth_fraction(outcome: &OutcomeEstimate) -> f64` — Growth-optimal fraction of equity at risk to second order, `f* = exp_r_net_lo / r2_net_lo` (docs/09 §4.1;
 - fn `liquidity_bound(l: &Liquidity, policy: &Policy) -> i64` — `floor(min(max_adv_frac × adv20, max_participation × avg_minute_volume × fill_minutes))` shares.
 - fn `size_plan(plan: &TradePlan, pf: &PortfolioView<'_>, liq: &Liquidity, policy: &Policy) -> Allocation…` — Sizes one plan against the portfolio as it is (docs/09 §4.1); `rank` is 1.
 
@@ -1815,7 +1817,7 @@ Test modules and macro bodies are skipped.
 - fn `RealizedVar::value(&self) -> Option<f64>` — Current sum, if at least one return has been seen.
 - fn `RealizedVar::count(&self) -> u32` — Returns counted so far.
 
-## siddhi-models (`crates/siddhi-models`, 127 items)
+## siddhi-models (`crates/siddhi-models`, 128 items)
 
 ### `src/calibration/isotonic.rs` — Isotonic regression by pool-adjacent-violators (Barlow et al. 1972) and the Wilson interval.
 - struct `IsotonicBlock` — One constant block of an isotonic map.
@@ -1882,6 +1884,7 @@ Test modules and macro bodies are skipped.
 - fn `OutcomeRequest::minute_paths(&self) -> (Vec<f64>, Vec<f64>, f64, f64)` — Per-minute `(σ_s, μ_s)` in favourable log coordinates for the simulated steps, and `(Σμ_s, √Σσ²_s)`.
 - struct `RawOutcome` — The raw result of an outcome estimate, before calibration and costs.
 - fn `expected_r(raw: &RawOutcome, p: f64) -> f64` — Expected gross R when the target probability is `p` and the difference to the raw probability is moved
+- fn `second_moment_r(raw: &RawOutcome, p: f64, cost_r: f64) -> f64` — Second moment of net R, `E[(R − c)²]` in R², when the target probability is `p` and the difference to the raw
 - fn `estimate_outcome(req: &OutcomeRequest, method: OutcomeMethod, key: &RngKey) -> Result<RawOutcome, M…` — The estimate by the configured method: simulation (`MonteCarlo`) or the closed form (`Analytic`).
 - fn `finish_estimate(raw: &RawOutcome, p_target: Prob, est_cost_per_share: f64, risk_per_share: f64) ->…` — Builds the contract's `OutcomeEstimate` from a raw outcome, the calibrated `p_target` and the estimated cost
 

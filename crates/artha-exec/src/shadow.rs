@@ -1,6 +1,6 @@
 //! The shadow tracker (docs/10 §6): resolves every proposed plan, funded or not, with the fill
-//! rules of §3 for one share, no impact and no participation limit. It shares no state with the
-//! broker.
+//! rules of §3 for one share, no impact and no participation limit, prices on the tick against the
+//! account as the broker's. It shares no state with the broker.
 
 use crate::halts::HaltBook;
 use crate::paper::half_spread;
@@ -175,7 +175,7 @@ impl ShadowTracker {
                         }
                     }
                 };
-                let px = b.clamp(OrderSide::Buy, px?);
+                let px = rules::to_tick(OrderSide::Buy, b.clamp(OrderSide::Buy, px?));
                 p.state = State::Entered {
                     px,
                     at: ts,
@@ -185,7 +185,10 @@ impl ShadowTracker {
                 };
                 // §3.5 rule 2: the entry bar reached the stop, which is taken to be hit afterwards.
                 (self.cfg.same_bar_stop && rules::stop_triggered(p.stop, b)).then(|| {
-                    let exit = b.clamp(OrderSide::Sell, rules::stop_sell_inside(p.stop, b, 0.0, slip));
+                    let exit = rules::to_tick(
+                        OrderSide::Sell,
+                        b.clamp(OrderSide::Sell, rules::stop_sell_inside(p.stop, b, 0.0, slip)),
+                    );
                     resolve(p, ts, ShadowOutcome::Stop, exit)
                 })
             }
@@ -203,7 +206,7 @@ impl ShadowTracker {
                         p,
                         ts,
                         ShadowOutcome::Stop,
-                        b.clamp(OrderSide::Sell, exit),
+                        rules::to_tick(OrderSide::Sell, b.clamp(OrderSide::Sell, exit)),
                     ))
                 } else {
                     rules::limit(OrderSide::Sell, p.target, b, 0.0)

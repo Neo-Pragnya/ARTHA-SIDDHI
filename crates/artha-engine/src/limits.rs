@@ -133,6 +133,9 @@ impl Kernel {
                             f.id.0, f.px, bar.l, bar.h
                         ));
                     }
+                    if (artha_exec::rules::to_tick(f.side, f.px) - f.px).abs() > PX_EPS {
+                        errors.push(format!("fill {} at {} is not on the tick", f.id.0, f.px));
+                    }
                     match (f.side, intent.kind) {
                         (OrderSide::Buy, OrderKind::Limit { px }) if f.px > px + PX_EPS => {
                             errors.push(format!("limit buy fill {} above its limit", f.id.0));

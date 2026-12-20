@@ -269,6 +269,9 @@ pub struct OutcomeEstimate {
     pub exp_r_net: f64,
     /// Using `p_target.lo` — the conservative figure used for ranking.
     pub exp_r_net_lo: f64,
+    /// Second moment `E[R_net²]` in R² under the same conservative reweighting as `exp_r_net_lo`
+    /// (mass `p − lo` moved from the target to the stop outcome, costs subtracted from every outcome).
+    pub r2_net_lo: f64,
     /// Result quantiles in R at 5, 25, 50, 75, 95 %.
     pub r_quantiles: [f64; 5],
     /// Median adverse excursion in R.

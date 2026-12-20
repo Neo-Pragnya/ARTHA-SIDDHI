@@ -24,7 +24,9 @@ pub enum SizingBound {
     Kelly,
     /// No position slot left (`max_open_positions`).
     Slots,
-    /// Not funded.
+    /// Below the minimum notional (`min_notional`).
+    MinNotional,
+    /// No positive loss per share (or no reference price): nothing can be sized.
     Zero,
 }
 
@@ -168,6 +170,10 @@ pub struct RiskCheck {
     pub value: f64,
     /// Limit compared against.
     pub limit: f64,
+    /// Evidence of a `ZeroQuantity` check on a plan: the sizing bound that reached zero (its allocation's
+    /// `binding`); `None` on every other check.
+    #[serde(default)]
+    pub binding: Option<SizingBound>,
 }
 
 /// What a risk decision is about.

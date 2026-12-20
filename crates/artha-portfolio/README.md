@@ -14,7 +14,8 @@ Ledger, positions, capital buckets, sizing and the allocator ([docs/09 §1–4](
 
 ## Invariants
 
-- All cash arithmetic is integer `Money`; limits and share counts are floors, per-share costs are rounded up. Notional uses `Money::notional` (price rounded to the tick).
+- All cash arithmetic is integer `Money`; limits and share counts are floors, per-share costs are rounded up. Notional uses `Money::notional` at the fill's price exactly as stated (fills are on the tick).
+- Sizing takes `f* = exp_r_net_lo / r2_net_lo` (`growth_fraction`), the same distribution as the edge rule; `kelly_enabled = false` sizes at `risk_per_trade`. With `qty = 0`, `binding` names the bound that reached zero (`Kelly`, then Risk … Bucket, `Slots`, `MinNotional`); `Zero` only when nothing can be sized.
 - A refused operation changes nothing. Every ledger entry stores the resulting `CashState`; the entries replay from the deposit.
 - Bucket `used` grows with each buy fill and never falls within a session; `reserved` and `open_risk` are derived from working entries and positions.
 - Sizing and allocation consume cash and bucket room at `unit_cost` = `max(E × (1 + market_buffer), reservation price) + commission`, never less than the reservation, so a funded plan's reservation always fits.
@@ -31,4 +32,4 @@ export CARGO_TARGET_DIR=../ARTHA-SIDDHI-workbench/cargo-target/<wp>
 cargo test -p artha-portfolio
 ```
 
-Ledger rules and a ledger property test (2,000 random sequences), the trade arithmetic, each sizing bound binding in a constructed case, zero cases, monotonicity (property), and allocator utility order, aggregate budgets and input-order independence (property). The cross-crate invariant property test lives in `artha-risk/tests/invariants.rs`.
+Ledger rules and a ledger property test (2,000 random sequences), the trade arithmetic, each sizing bound binding in a constructed case and named when it reaches zero, zero cases, monotonicity (property), `f*` sign and monotonicity in `p_target.lo` (property), ledger cash = `qty × fill.px ± fees` to the micro-dollar (property), and allocator utility order, aggregate budgets and input-order independence (property). The cross-crate invariant property test lives in `artha-risk/tests/invariants.rs`.

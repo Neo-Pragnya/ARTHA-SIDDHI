@@ -65,13 +65,15 @@ impl Ledger {
 
 Inputs: the plan (`entry reference price E`, `r_per_share`, `est_cost_per_share`, `outcome`), the portfolio, the policy, the symbol's `adv20` and average minute volume today. `E` is the limit price, or the trigger for a stop-limit, or the ask for a market entry. `loss = r_per_share + est_cost_per_share` (must be > 0, else `Zero`).
 
-**Risk fraction.** With `b = (target − E)/loss` the net payoff ratio and `p = outcome.p_target.lo` the conservative probability, the Kelly fraction of equity to put at risk on a two-outcome bet is
+**Risk fraction.** Sizing uses the same distribution of R as the edge rule ([08 §3](08-strategies-and-plans.md) row 7): the simulated target, stop and timeout outcomes, with the probability mass `p − lo` moved from the target to the stop outcome and costs subtracted from every outcome. `exp_r_net_lo` is its mean and `r2_net_lo` its second moment `E[R_net²]` ([07 §6](07-siddhi-inference.md)). The growth-optimal fraction of equity to put at risk, to second order, is
 
 ```
-f* = p − (1 − p)/b
+f* = exp_r_net_lo / r2_net_lo
 ```
 
-The platform uses a small fraction of it and caps it: `f = min(risk_per_trade, kelly_fraction × f*)`, defaults `risk_per_trade = 0.005`, `kelly_fraction = 0.25`. `f* ≤ 0` gives zero quantity. `kelly_scale = f / risk_per_trade` is reported.
+(Kelly 1956; Thorp 2006: maximising `E[ln(1 + f·R)]` gives `f* ≈ μ/E[R²]` for small `f`). It is positive exactly when `exp_r_net_lo > 0`, so the edge rule and sizing never disagree. For a two-outcome bet it lies slightly below the exact Kelly value, which is the safe side. It is non-decreasing in `p_target.lo` for two outcomes, and with timeouts whenever `p_timeout·E[(R_target − R)(R − R_stop)] ≤ R_target·|R_stop|` over the timed-out paths (always true unless timeouts dominate and sit near the middle of the range).
+
+The platform uses a small fraction of it and caps it: `f = min(risk_per_trade, kelly_fraction × f*)`, defaults `risk_per_trade = 0.005`, `kelly_fraction = 0.25`. `f* ≤ 0` gives zero quantity. With `kelly_enabled = false` (default true) the fraction is `f = risk_per_trade` whatever the edge: fixed-fraction sizing, used by the `exercise` preset ([11 §8](11-evaluation-and-backtest.md)) and for comparing sizing rules. `kelly_scale = f / risk_per_trade` is reported.
 
 **Bounds** (each rounded down to whole shares):
 
@@ -83,7 +85,7 @@ The platform uses a small fraction of it and caps it: `f = min(risk_per_trade, k
 | `qty_by_liquidity` | `min(max_adv_frac × adv20, max_participation × avg_minute_volume × fill_minutes)` | 0.5% of ADV; 10% × 10 minutes |
 | `qty_by_bucket` | `(envelope − used − reserved) / E` | — |
 
-`qty = max(0, min(bounds))`. If `qty × E < min_notional` (default $500) then `qty = 0`. `binding` names the smallest bound, ties broken in the order Risk, Cash, PositionCap, Liquidity, Bucket; `Kelly` when `f` was set by the Kelly term and risk binds; `Zero` when the result is 0.
+`qty = max(0, min(bounds))`. If `qty × E < min_notional` (default $500) then `qty = 0`. `binding` names the smallest bound, ties broken in the order Risk, Cash, PositionCap, Liquidity, Bucket; `Kelly` when `f` was set by the Kelly term and risk binds. When the quantity is zero, `binding` names the bound that reached zero, checked in the order `Kelly` (when `f* ≤ 0`), Risk, Cash, PositionCap, Liquidity, Bucket, `Slots` (no position slot left), `MinNotional` (below `min_notional`); `Zero` only when nothing can be sized (`loss ≤ 0` or no reference price). The `ZeroQuantity` check of §5 carries that bound as its evidence (`RiskCheck.binding`), so a rejection reads "zero quantity: bucket envelope used up", not just "zero quantity".
 
 ### 4.2 Allocation across plans
 
@@ -177,6 +179,7 @@ pub struct Policy {
     pub min_price: f64,                       // 5.0
     pub risk_per_trade: f64,                  // 0.005
     pub kelly_fraction: f64,                  // 0.25
+    pub kelly_enabled: bool,                  // true; false = fixed fraction `risk_per_trade`
     pub max_position_frac: f64,               // 0.10
     pub max_symbol_frac: f64,                 // 0.10
     pub max_sector_frac: f64,                 // 0.30
@@ -206,7 +209,7 @@ Every threshold here is a starting value for research, to be approved or changed
 ## 7. Tests
 
 - **Property tests** over random sequences of reserve, fill, cancel, settle and price moves: invariants 1–8 of [13 §2](13-testing-and-gates.md) hold after every operation; the ledger replays to its state.
-- **Sizing:** each bound is the binding one in a constructed case; quantity is monotone in each input; zero stop distance and negative edge give zero.
+- **Sizing:** each bound is the binding one in a constructed case, and the one named when it reaches zero; quantity is monotone in each input; zero stop distance and negative edge give zero; `f* > 0` exactly when `exp_r_net_lo > 0`, and `f*` is non-decreasing in `p_target.lo` with everything else fixed.
 - **Gate:** a table with one case per code that fails only that code, and one case that passes everything; the checks appear in the fixed order.
 - **Allocator:** funding order follows utility; budgets are never exceeded in aggregate; the result is independent of the input order of plans.
 - **Kill switch:** drawdown past the limit cancels entries and flattens; exits still pass the gate.

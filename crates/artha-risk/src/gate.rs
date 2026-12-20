@@ -9,7 +9,7 @@ use artha_core::ids::SymbolId;
 use artha_core::money::{MICROS_PER_DOLLAR, Money, round_to_tick_micros, tick_micros};
 use artha_core::order::{OrderKind, OrderSide};
 use artha_core::plan::{EntrySpec, Side};
-use artha_core::risk::{RiskCheck, RiskCode, RiskDecision};
+use artha_core::risk::{RiskCheck, RiskCode, RiskDecision, SizingBound};
 use artha_core::run::Environment;
 use artha_core::time::{BucketId, MINUTE_MS, Session, Ts};
 use artha_portfolio::PortfolioView;
@@ -33,6 +33,8 @@ struct Entry {
     loss: f64,
     /// Latest time the entry can fill.
     last_entry: Ts,
+    /// The allocation's binding bound (plans only), reported on `ZeroQuantity`.
+    binding: Option<SizingBound>,
 }
 
 fn px_micros(px: f64) -> Option<i64> {
@@ -67,6 +69,10 @@ impl Entry {
     fn new(input: &GateInput<'_>, mkt: &MarketView<'_>, policy: &Policy) -> Option<Self> {
         let ask = mkt.quote.map(|q| q.ask);
         let b = policy.market_buffer;
+        let binding = match input.subject {
+            GateSubject::Plan { alloc, .. } => Some(alloc.binding),
+            _ => None,
+        };
         let (symbol, side, qty, kind, stop, bucket, last_entry, planned) = match input.subject {
             GateSubject::Plan { plan, alloc } => {
                 let kind = match plan.entry {
@@ -133,6 +139,7 @@ impl Entry {
             bucket,
             loss,
             last_entry,
+            binding,
         })
     }
 }
@@ -148,6 +155,7 @@ impl Checks {
             passed,
             value,
             limit,
+            binding: None,
         });
     }
 
@@ -293,6 +301,11 @@ fn entry_checks(
         .count();
     c.add(K::EventRestricted, restricted == 0, restricted as f64, 0.0);
     c.add(K::ZeroQuantity, en.qty > 0, en.qty as f64, 0.0);
+    if en.qty <= 0
+        && let Some(last) = c.0.last_mut()
+    {
+        last.binding = en.binding;
+    }
 
     let (stop_ok, ticks) = match (en.e.and_then(px_micros), en.stop.and_then(px_micros)) {
         (Some(em), Some(sm)) => {
