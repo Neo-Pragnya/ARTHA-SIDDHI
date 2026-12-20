@@ -111,7 +111,10 @@ fn triggered_stop_cancels_target_and_its_remainder_trades_at_market() {
     let mut br = broker(ExecConfig::default());
     let [_, s, g] = submit_bracket(&mut br, 1000, OrderKind::Market);
     step(&mut br, 1, neutral(10_000.0));
+    assert!(br.triggered_stops().is_empty());
     let ev = step(&mut br, 2, bar(10.0, 10.05, 9.75, 9.90, 3_000.0)); // cap 300
+    // The stop has triggered and still works: the kernel's fill check knows its remainder is a market sell.
+    assert_eq!(br.triggered_stops(), vec![s]);
     assert_ordered(&ev);
     let f = fills(&ev);
     assert_eq!(f[0].qty, 300);
@@ -123,6 +126,7 @@ fn triggered_stop_cancels_target_and_its_remainder_trades_at_market() {
     assert_eq!(f[0].qty, 700);
     assert_px(f[0].px, 10.19, "market remainder");
     assert_eq!(status(&br, s).0, OrderStatus::Filled);
+    assert!(br.triggered_stops().is_empty(), "a filled stop is no longer working");
     assert_eq!(br.position(SYM), 0);
 }
 

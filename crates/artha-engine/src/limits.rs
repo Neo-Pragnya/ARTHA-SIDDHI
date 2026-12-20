@@ -102,12 +102,15 @@ impl Kernel {
         }
     }
 
-    /// Invariants 9–11 on the broker events of one minute close.
+    /// Invariants 9–11 on the broker events of one minute close. `triggered` lists the stops that had triggered
+    /// before this bar: their remainder is a market sell (docs/10 §3.6), so only a stop's triggering bar is held to
+    /// "a stop sell never fills above its stop".
     pub(crate) fn check_fill_rules(
         &mut self,
         ts: Ts,
         bars: &[(SymbolId, Bar)],
         evs: &[BrokerEvent],
+        triggered: &[artha_core::ids::OrderId],
         out: &mut Vec<OutputEvent>,
     ) {
         let mut errors = Vec::new();
@@ -140,7 +143,9 @@ impl Kernel {
                         (OrderSide::Buy, OrderKind::Limit { px }) if f.px > px + PX_EPS => {
                             errors.push(format!("limit buy fill {} above its limit", f.id.0));
                         }
-                        (OrderSide::Sell, OrderKind::Stop { px }) if f.px > px + PX_EPS => {
+                        (OrderSide::Sell, OrderKind::Stop { px })
+                            if f.px > px + PX_EPS && triggered.binary_search(&f.order).is_err() =>
+                        {
                             errors.push(format!("stop sell fill {} above its stop", f.id.0));
                         }
                         _ => {}

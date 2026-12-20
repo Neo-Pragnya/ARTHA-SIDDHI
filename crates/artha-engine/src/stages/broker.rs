@@ -29,11 +29,18 @@ impl Kernel {
         out: &mut Vec<OutputEvent>,
     ) {
         let mut evs = Vec::new();
+        // Stops that triggered in an earlier bar sell their remainder at market (docs/10 §3.6); the fill-rule check
+        // holds only a stop's triggering bar to "never above the stop".
+        let triggered = if cfg!(debug_assertions) {
+            self.book.broker.triggered_stops()
+        } else {
+            Vec::new()
+        };
         self.book
             .broker
             .on_minute(ts, bars, quotes, &self.book.liq, &mut evs);
         if cfg!(debug_assertions) {
-            self.check_fill_rules(ts, bars, &evs, out);
+            self.check_fill_rules(ts, bars, &evs, &triggered, out);
         }
         // 2. Ledger and positions for every fill; order updates.
         self.apply_broker_events(ts, evs, out);

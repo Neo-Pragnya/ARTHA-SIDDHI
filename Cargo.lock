@@ -162,6 +162,7 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+ "tracing-subscriber",
  "utoipa",
 ]
 
@@ -201,6 +202,7 @@ dependencies = [
  "siddhi-features",
  "siddhi-models",
  "siddhi-patterns",
+ "tracing",
 ]
 
 [[package]]

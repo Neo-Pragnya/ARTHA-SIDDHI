@@ -53,6 +53,20 @@ pub struct PaperBroker {
 }
 
 impl PaperBroker {
+    /// Working orders whose stop has already triggered (docs/10 §3.3): their remainder now sells at market at
+    /// the following bars' prices, which may lie above the stop (§3.6). Ascending by id.
+    pub fn triggered_stops(&self) -> Vec<OrderId> {
+        let mut v: Vec<OrderId> = self
+            .live
+            .iter()
+            .zip(&self.meta)
+            .filter(|(o, m)| m.triggered && !o.status.is_terminal())
+            .map(|(o, _)| o.id)
+            .collect();
+        v.sort_unstable();
+        v
+    }
+
     /// An empty broker with the given fill and cost parameters.
     pub fn new(cfg: ExecConfig) -> Self {
         Self {

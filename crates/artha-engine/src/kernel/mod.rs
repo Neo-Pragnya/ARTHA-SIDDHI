@@ -82,12 +82,18 @@ impl Kernel {
             self.emit.push(out, ts, OutputBody::BurnInDone(summary));
         }
         match input {
-            InputEvent::SessionOpen { day, ts } => self.on_session_open(*day, *ts, out),
+            InputEvent::SessionOpen { day, ts } => {
+                let _s = crate::stage!("session_open");
+                self.on_session_open(*day, *ts, out);
+            }
             InputEvent::HaltChange { halt } => self.on_halt(halt, out),
             InputEvent::Catalyst { item } => self.market.add_catalyst(item.clone()),
             InputEvent::MinuteClose { ts, bars, quotes } => self.on_minute_close(*ts, bars, quotes, out),
             InputEvent::Command { ts, cmd } => self.on_command(*ts, cmd, out),
-            InputEvent::SessionClose { day, ts } => self.on_session_close(*day, *ts, out),
+            InputEvent::SessionClose { day, ts } => {
+                let _s = crate::stage!("session_close");
+                self.on_session_close(*day, *ts, out);
+            }
         }
         self.end_of_step(ts, out);
     }
@@ -114,31 +120,56 @@ impl Kernel {
         self.market.on_quotes(quotes);
         let bucket_started = self.on_bucket_tick(ts, out);
         // 1. Broker simulation, 2. ledger and positions (and 11. trades closed by fills).
-        self.stage_broker(ts, &bars, quotes, out);
-        // 3. Position management.
-        self.stage_manage(ts, out);
-        // 4. Features.
-        self.stage_features(ts, &bars, quotes);
-        let interval = self.clock.scan_due(ts);
-        if interval {
-            self.stage_sample(ts);
+        {
+            let _s = crate::stage!("broker");
+            self.stage_broker(ts, &bars, quotes, out);
         }
+        // 3. Position management.
+        {
+            let _s = crate::stage!("manage");
+            self.stage_manage(ts, out);
+        }
+        // 4. Features.
+        let interval = {
+            let _s = crate::stage!("features");
+            self.stage_features(ts, &bars, quotes);
+            let interval = self.clock.scan_due(ts);
+            if interval {
+                self.stage_sample(ts);
+            }
+            interval
+        };
         if interval || (bucket_started && self.clock.minute(ts).is_some()) {
             // 5. Screener, 6. inference, 7. strategies, 8. allocation, 9. risk gate, 10. order manager.
-            self.stage_screen(ts, out);
-            self.stage_infer(ts, out);
-            let plans = self.stage_propose(ts, out);
+            {
+                let _s = crate::stage!("screen");
+                self.stage_screen(ts, out);
+            }
+            {
+                let _s = crate::stage!("infer");
+                self.stage_infer(ts, out);
+            }
+            let plans = {
+                let _s = crate::stage!("propose");
+                self.stage_propose(ts, out)
+            };
             if !self.in_burn_in() {
-                let decisions = self.stage_allocate(ts, &plans, out);
+                let decisions = {
+                    let _s = crate::stage!("allocate");
+                    self.stage_allocate(ts, &plans, out)
+                };
+                let _s = crate::stage!("gate");
                 self.stage_gate_and_order(ts, &plans, &decisions, out);
             }
         }
+        let _s = crate::stage!("checkpoints");
         self.stage_checkpoints(ts);
     }
 
     /// Common work after every step: loss limits, invariants (debug builds), the portfolio snapshot.
     fn end_of_step(&mut self, ts: Ts, out: &mut Vec<OutputEvent>) {
         if self.clock.in_session {
+            let _s = crate::stage!("limits");
             self.apply_limits(ts, out);
         }
         if cfg!(debug_assertions) {

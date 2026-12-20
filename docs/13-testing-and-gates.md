@@ -31,7 +31,7 @@ Ledger and portfolio (checked after every kernel step in debug builds and in pro
 
 Execution:
 
-9. A buy never fills below the bar's low or above its high; a limit buy never fills above its limit; a stop sell never fills above its stop.
+9. A buy never fills below the bar's low or above its high; a limit buy never fills above its limit; a stop sell never fills above its stop in the bar that triggers it (the unfilled remainder of a triggered stop is a market sell at the following bars' prices, which may lie above the stop: [10 §3.6](10-paper-execution.md#36-quantity-and-partial-fills)).
 10. An order created at step *t* does not fill at step *t*.
 11. Filled quantity never exceeds order quantity or the participation cap of the bar.
 

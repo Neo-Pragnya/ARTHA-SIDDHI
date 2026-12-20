@@ -10,6 +10,7 @@ Phase 1 runs on the synthetic market only; results are statements about the code
 - `run_backtest(&cfg) -> RunOutcome`, `run_backtest_with(&cfg, sink)`, `run_market(&cfg, market, sink)`, `market_for(&cfg)`. `RunOutcome` carries the output hash, the truth kept beside the kernel, and `into_seed_run()` for `artha-eval`.
 - `PaperSession::new(&cfg)`, `advance(StepUnit::{Event, Minute, Scan, Bucket, Session}, &mut out)`, `run_to_end`, `queue_command` (applied at the next step boundary), `view`, `output_hash`, `take_truth`.
 - `OutputHasher`, `hash_events`: SHA-256 over the JSON of each output event followed by `\n`.
+- `STAGE_TARGET` (`artha_engine::stage`) and `EVENT_TARGET` (`artha_engine::event`): every stage of a step runs in a debug span named after it (`session_open`, `broker`, `manage`, `features`, `screen`, `infer`, `propose`, `allocate`, `gate`, `checkpoints`, `limits`, `session_close`), and the emitter logs decision-chain output events at debug, the others at trace. `artha_api::stage_times` times the spans. Logging never changes output.
 - `SCAN_INTERVAL_MIN` (5). See [CODEMAP.md](../../CODEMAP.md) for the generated list.
 
 Stages live one per module in `src/stages/` (table in `stages/mod.rs`). Within a minute close: broker →
@@ -18,13 +19,13 @@ risk gate → order manager; evaluation runs on fills and at session close.
 
 ## Dependencies
 
-`artha-core`, `siddhi-features`, `siddhi-models`, `siddhi-patterns`, `artha-market`, `artha-screener`, `artha-strategy`, `artha-portfolio`, `artha-risk`, `artha-exec`, `artha-eval` (dependency rule: `docs/02-architecture.md` §2); `serde_json`, `sha2`, `hex` for the output hasher. No `artha-store`, no async.
+`artha-core`, `siddhi-features`, `siddhi-models`, `siddhi-patterns`, `artha-market`, `artha-screener`, `artha-strategy`, `artha-portfolio`, `artha-risk`, `artha-exec`, `artha-eval` (dependency rule: `docs/02-architecture.md` §2); `serde_json`, `sha2`, `hex` for the output hasher; `tracing` for the stage spans and event lines. No `artha-store`, no async.
 
 ## Invariants
 
 - Deterministic: no wall clock, no unseeded randomness, no `HashMap` iteration reaching an output, no I/O.
 - The kernel takes `InputEvent`s only; truth stays in the drivers (a test checks no kernel module names it).
-- Ledger and execution invariants (new-intent and fill rules) are checked after every step in debug builds; a failure halts the run and engages the kill switch.
+- Ledger and execution invariants (new-intent and fill rules) are checked after every step in debug builds; a failure halts the run and engages the kill switch. A stop may fill past its stop only in the bar that triggered it (docs/10 §3.6); the broker reports those stops (`PaperBroker::triggered_stops`) before the minute.
 - An order created in a step can fill no earlier than the next bar (stage 1 runs before stage 7).
 - Cross-crate types live in `artha-core`; this crate does not re-export other crates' types.
 - Every public item has a one-line doc comment.
@@ -54,6 +55,8 @@ risk gate → order manager; evaluation runs on fills and at session close.
 ```bash
 cargo test -p artha-engine            # debug: invariants checked after every step (about 3 min)
 cargo test -p artha-engine --release  # the same tests, fast
+CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo test --release -p artha-engine --test invariants -- --ignored --nocapture
+                                      # A6: debug checks over 20 seeds x 20 sessions x 100 symbols, exercise preset
 cargo bench -p artha-engine --bench kernel
 cargo run --release -p artha-engine --example backtest_budget   # 200 x 60 and burn-in 5 x 200; wrap in /usr/bin/time -l
 ```

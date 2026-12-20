@@ -26,3 +26,19 @@ pub use hasher::{OutputHasher, hash_events};
 pub use kernel::Kernel;
 pub use schedule::SCAN_INTERVAL_MIN;
 pub use view::KernelView;
+
+/// `tracing` target of the per-stage spans (`broker`, `manage`, `features`, `screen`, `infer`, `propose`,
+/// `allocate`, `gate`, `checkpoints`, `session_open`, `session_close`, `limits`). The shell times them for
+/// `/metrics` and `artha backtest --timing`; the kernel itself reads no clock (docs/02 §12).
+pub const STAGE_TARGET: &str = "artha_engine::stage";
+
+/// `tracing` target of the output-event log lines: the decision chain at `debug`, the rest at `trace`.
+pub const EVENT_TARGET: &str = "artha_engine::event";
+
+/// Opens the span of one pipeline stage (see [`STAGE_TARGET`]); the guard closes it.
+macro_rules! stage {
+    ($name:literal) => {
+        tracing::debug_span!(target: "artha_engine::stage", $name).entered()
+    };
+}
+pub(crate) use stage;

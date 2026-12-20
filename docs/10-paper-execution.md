@@ -50,7 +50,7 @@ stateDiagram-v2
 ```
 
 - **Idempotency.** `submit` with a key already seen returns the existing order and creates nothing.
-- **Brackets.** An approved plan produces three intents at once: the entry, and two children — a stop (`role: StopLoss`) and a limit (`role: TakeProfit`) — that share an OCO group and are `Held`. When the entry fills, the children become `New` for the filled quantity; on a further partial fill their quantity grows to match. When one child fills completely the other is cancelled; a partial fill of one reduces the other by the same amount.
+- **Brackets.** An approved plan produces three intents at once: the entry, and two children — a stop (`role: StopLoss`) and a limit (`role: TakeProfit`) — that share an OCO group and are `Held`. When the entry fills, the children become `New` for the filled quantity; on a further partial fill their quantity grows to match. When one child fills completely the other is cancelled; a partial fill of one reduces the other by the same amount. An order's `intent.qty` is its working quantity, so a held child reads 0 until its parent fills, and an OCO member cancelled because its sibling filled completely reads `0 / 0` filled with reason `oco` (the console adds "sibling filled"; a child cancelled with its unfilled parent says "parent not filled").
 - **Expiry.** An entry not filled by `plan.expiry` is cancelled with its children; if it was partly filled the filled part keeps its children.
 - **Validation at submit:** positive quantity, prices tick-aligned and positive, stop below limit for a buy stop-limit's trigger ≤ limit, sell quantity not above the position plus working sells. Failure → `Rejected` with a reason.
 

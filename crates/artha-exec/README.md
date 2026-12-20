@@ -9,7 +9,7 @@ Broker trait, order state machine, the paper broker and its fill model ([docs/10
 | `Broker` | `submit`, `cancel`, `set_expiry`, `on_minute`, `on_halt`, `on_session_close`, `take_events`, `working`, `order` |
 | `BrokerEvent` | `Updated(Order)` or `Filled(Fill)`; a fill is always followed by its order's `Updated` |
 | `LiquidityLookup`, `LiquidityTable`, `NoImpact` | `sigma_day` and `adv20` per symbol for the impact law; missing → zero impact |
-| `PaperBroker` | The simulator: `new(ExecConfig)`, `position`, `set_position`, `finished` (terminal orders) |
+| `PaperBroker` | The simulator: `new(ExecConfig)`, `position`, `set_position`, `finished` (terminal orders), `triggered_stops` (working stop orders already triggered, for the kernel's debug fill check) |
 | `ShadowTracker` | One-share shadow of every long plan: `track`, `on_minute`, `on_halt`, `on_session_close` → `PlanResolution` |
 | `rules` | The §3 fill rules as pure functions of one bar (`market`, `limit`, `stop_sell`, `stop_limit_buy`, …) and `to_tick` (buy up, sell down) |
 | `HaltBook` | Which symbols are halted during a minute bar |

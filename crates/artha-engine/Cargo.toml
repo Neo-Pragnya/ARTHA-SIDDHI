@@ -23,6 +23,9 @@ artha-eval.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 hex.workspace = true
+# Spans per pipeline stage and debug events (docs/02 §12). The kernel reads no clock: the subscriber in the
+# shell times the spans, and nothing it records reaches an output event.
+tracing.workspace = true
 
 [dev-dependencies]
 artha-core = { workspace = true, features = ["samples"] }
