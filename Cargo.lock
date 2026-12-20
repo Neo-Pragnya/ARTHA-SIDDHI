@@ -1121,7 +1121,14 @@ name = "siddhi-models"
 version = "0.1.0"
 dependencies = [
  "artha-core",
+ "criterion",
+ "proptest",
+ "rand",
+ "rand_chacha",
+ "rand_distr",
+ "sha2",
  "siddhi-features",
+ "thiserror",
 ]
 
 [[package]]

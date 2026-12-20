@@ -841,9 +841,169 @@ Test modules and macro bodies are skipped.
 - fn `RealizedVar::value(&self) -> Option<f64>` — Current sum, if at least one return has been seen.
 - fn `RealizedVar::count(&self) -> u32` — Returns counted so far.
 
-## siddhi-models (`crates/siddhi-models`, 0 items)
+## siddhi-models (`crates/siddhi-models`, 128 items)
+
+### `src/calibration/isotonic.rs` — Isotonic regression by pool-adjacent-violators (Barlow et al. 1972) and the Wilson interval.
+- struct `IsotonicBlock` — One constant block of an isotonic map.
+- fn `IsotonicBlock::value(&self) -> f64` — Mean outcome of the block (the map's value on it).
+- struct `IsotonicMap` — A non-decreasing step function fitted by isotonic regression; blocks in ascending `x`.
+- fn `IsotonicMap::block_index(&self, x: f64) -> Option<usize>` — Index of the block that applies to `x`: the last block starting at or below `x` (the first if none).
+- fn `IsotonicMap::eval(&self, x: f64) -> f64` — The map's value at `x` (step function; flat beyond the ends). `x` itself if the map is empty.
+- fn `IsotonicMap::n(&self) -> u32` — Cases behind the map.
+- fn `IsotonicMap::merged(&self, min_cases: u32) -> IsotonicMap` — Adjacent blocks merged left to right until each holds at least `min_cases` (a short remainder joins the
+- fn `isotonic_fit(pairs: &mut [(f64, f64)]) -> IsotonicMap` — Fits a non-decreasing map of `y` on `x` by pool-adjacent-violators. Sorts `pairs` by `x` in place.
+- fn `wilson(x: u32, m: u32, z: f64) -> (f64, f64)` — Wilson score interval `(lo, hi)` for `x` successes in `m` trials at normal quantile `z` (docs/07 §7.2).
+
+### `src/calibration/mod.rs` — Calibration (docs/07 §7): isotonic maps for `P(target)` with three statuses and Wilson intervals, and
+- const `Z90: f64` — Normal quantile of the 90% interval.
+- const `UNCALIBRATED_HALF: f64` — Half-width of the interval of an uncalibrated probability.
+- const `UNCALIBRATED_CLIP: (f64, f64)` — Clip range of the uncalibrated interval.
+- struct `CalCase` — One resolved plan that entered: its strategy, raw `P(target)` and whether the target was hit.
+- struct `Calibrator` — Isotonic maps per strategy and pooled, plus the day-type temperature; fitted at a session open, frozen for it.
+- fn `Calibrator::new(cfg: &SiddhiConfig) -> Self` — A calibrator with no resolved cases: every probability is `Uncalibrated`.
+- fn `Calibrator::fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self` — Fits the pooled map and a map per strategy from resolved, entered cases (non-finite `p_raw` ignored).
+- fn `Calibrator::base_rate(&self) -> f64` — Overall frequency of `Target` among the cases (`p̄`); 0.5 with no cases.
+- fn `Calibrator::temperature(&self) -> TemperatureFit` — The day-type temperature in use.
+- fn `Calibrator::set_temperature(&mut self, t: TemperatureFit)` — Replaces the day-type temperature (see [`fit_day_temperature`]).
+- fn `Calibrator::calibrate(&self, strategy: &str, p_raw: f64) -> Prob` — The calibrated `P(target)` of a plan of `strategy` with raw probability `p_raw` (docs/07 §7.2 table).
+
+### `src/calibration/temperature.rs` — Temperature scaling of the day-type posterior (Guo et al. 2017; docs/07 §4.3) by golden-section search.
+- const `TEMPERATURE_MIN_CASES: u32` — Labelled symbol-days needed before the temperature is fitted.
+- const `TEMPERATURE_RANGE: (f64, f64)` — Search interval of the temperature.
+- struct `TemperatureFit` — The day-type temperature with its status and the labelled symbol-days behind it.
+- fn `TemperatureFit::default_for(t: f64) -> Self` — The default temperature, uncalibrated.
+- fn `golden_section_min(f: impl Fn(f64) -> f64, lo: f64, hi: f64, tol: f64) -> f64` — Minimises a unimodal `f` on `[lo, hi]` by golden-section search to an interval narrower than `tol`.
+- fn `fit_day_temperature(n_labelled: u32, default_t: f64, loss: impl Fn(f64) -> f64) -> TemperatureFit` — Fits the day-type temperature: the minimiser of `loss(T)` (log loss of the 11:00 posterior at `T` against the
+
+### `src/error.rs` — `ModelError`, the error of this crate; converts into `CoreError`.
+- enum `ModelError` — Why a model call was refused.
 
 ### `src/lib.rs` — `siddhi-models` — volatility forecasts, the regime model, barrier probabilities, calibration and resampling.
+- mod `calibration`
+- mod `error`
+- mod `linalg`
+- mod `outcome`
+- mod `regime`
+- mod `scores`
+- mod `stream`
+- mod `vol`
+
+### `src/linalg.rs` — Small dense linear algebra: the 3×3 ridge normal equations of the HAR fit.
+- fn `solve_spd3(m: &[[f64` — Solves `m·x = v` for a symmetric positive-definite 3×3 `m` by Cholesky; `None` if `m` is not positive definite.
+
+### `src/outcome/analytic.rs` — Closed-form barrier probability for Brownian motion with drift (docs/07 §6.1).
+- fn `barrier_prob_analytic(mu: f64, sigma: f64, a: f64, b: f64) -> f64` — Probability that log price, a Brownian motion with drift `mu` and standard deviation `sigma` per minute
+- fn `outcome_analytic(req: &OutcomeRequest) -> Result<RawOutcome, ModelError>` — The analytic outcome: per-minute drift and variance averaged over the horizon, no time limit, so
+
+### `src/outcome/mod.rs` — Outcome of a plan (docs/07 §6): the closed-form barrier probability, the path simulation and the estimate.
+- enum `Shocks` — Shock distribution of the simulated paths.
+- enum `VolInput<'a>` — Per-minute volatility of the remaining path.
+- enum `DriftInput<'a>` — Per-minute drift of the remaining path (in the direction of rising price).
+- struct `OutcomeRequest<'a>` — Everything the outcome estimate needs about one plan at one time.
+- fn `OutcomeRequest::validate(&self) -> Result<(), ModelError>` — Checks prices, horizon and inputs.
+- fn `OutcomeRequest::steps(&self) -> usize` — Steps simulated: `min(H, 390 − minute)` (the path ends at the regular close).
+- fn `OutcomeRequest::barriers(&self) -> (f64, f64, f64)` — `(a, b, risk)`: log distances to target and stop in the favourable direction, and `|E − S|`.
+- fn `OutcomeRequest::r_target(&self) -> f64` — R of a target hit, `|G − E| / |E − S|`.
+- fn `OutcomeRequest::r_stop(&self) -> f64` — R of a stop, `−1 − slip`.
+- fn `OutcomeRequest::minute_paths(&self) -> (Vec<f64>, Vec<f64>, f64, f64)` — Per-minute `(σ_s, μ_s)` in favourable log coordinates for the simulated steps, and `(Σμ_s, √Σσ²_s)`.
+- struct `RawOutcome` — The raw result of an outcome estimate, before calibration and costs.
+- fn `expected_r(raw: &RawOutcome, p: f64) -> f64` — Expected gross R when the target probability is `p` and the difference to the raw probability is moved
+- fn `estimate_outcome(req: &OutcomeRequest, method: OutcomeMethod, key: &RngKey) -> Result<RawOutcome, M…` — The estimate by the configured method: simulation (`MonteCarlo`) or the closed form (`Analytic`).
+- fn `finish_estimate(raw: &RawOutcome, p_target: Prob, est_cost_per_share: f64, risk_per_share: f64) ->…` — Builds the contract's `OutcomeEstimate` from a raw outcome, the calibrated `p_target` and the estimated cost
+
+### `src/outcome/sim.rs` — Path simulation of a plan's barriers (docs/07 §6.2): antithetic pairs, Student-t shocks, seasonal volatility,
+- fn `simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome, ModelError>` — Simulates the plan's paths from an addressed random stream; deterministic for a given request and key.
+
+### `src/outcome/student_t.rs` — Fast Student-t shocks for integer degrees of freedom: an inverse-CDF table built once per `ν` from the
+
+### `src/regime/hmm.rs` — A K-state hidden Markov model with independent Gaussian emissions on `(r, v)`, fitted by regularised
+- struct `HmmPrior` — Weak priors of the regularised fit.
+- struct `GaussianHmm` — HMM parameters: initial distribution, row-stochastic transitions, per-state Gaussian emissions.
+- struct `HmmFit` — The result of a fit.
+- fn `GaussianHmm::k(&self) -> usize` — Number of states.
+- fn `GaussianHmm::ln_emission(&self, k: usize, r: f64, v: f64) -> f64` — Log emission density of `(r, v)` in state `k`.
+- fn `GaussianHmm::initial(obs: &[(f64, f64)], k: usize, prior: &HmmPrior) -> Self` — Initial parameters: sort by `v`, cut into K equal groups, each state from its group's moments;
+- fn `GaussianHmm::sorted_by_mu_v(&self) -> Self` — Reorders states by `mu_v` ascending (ties by index), permuting every parameter.
+- fn `GaussianHmm::predict(&self, alpha: &[f64]) -> Vec<f64>` — One-step prediction `α·A`.
+- fn `GaussianHmm::update(prior: &[f64], ln_lik: &[f64]) -> Vec<f64>` — Bayes update of a prior over states with per-state log likelihoods (max-subtracted, normalised).
+- fn `GaussianHmm::filter(&self, obs: &[(f64, f64)]) -> Vec<Vec<f64>>` — The filtered distribution after each observation (Hamilton filter), starting from `π`.
+- fn `GaussianHmm::fit(obs: &[(f64, f64)], k: usize, init: Option<&GaussianHmm>, prior: &HmmPrior) -> Opt…` — Fits by regularised EM from `init` (or the quantile initialisation). Needs at least `2K` observations.
+- fn `prior_mean_transitions(k: usize, sticky: f64) -> Vec<f64>` — Transition matrix at the Dirichlet prior mean: `α_kk/(α_kk + K − 1)` on the diagonal.
+
+### `src/regime/mod.rs` — Market regime (docs/07 §3): a four-state Gaussian HMM on the benchmark's `(r_d, ln RV_d)`, label mapping,
+- const `REGIME_STATES: usize` — States of the regime model.
+- const `REGIME_MIN_SESSIONS: usize` — Sessions of history needed before the model fits and can be warm.
+- const `NOWCAST_MIN_FRAC: f64` — Session fraction before which the nowcast reports the one-step prediction only.
+- const `BULL_MAX_VOL: f64` — Annualised volatility below which a rising state may be labelled Bull.
+- fn `label_state(mu_r: f64, mu_v: f64, stress_vol: f64, drift_band: f64) -> RegimeState` — Label of one fitted state from its parameters (docs/07 §3, "State identity").
+- struct `RegimeModel` — The benchmark regime model: history window, fitted HMM, filter state.
+- fn `RegimeModel::new(cfg: &SiddhiConfig) -> Self` — An empty model.
+- fn `RegimeModel::warm_up(&mut self, history: &[(f64, f64)])` — Loads history `(return, ln RV)` per session (oldest first), fits once and filters through it.
+- fn `RegimeModel::on_session_open(&mut self, sessions_done: u32)` — Scheduled refit at a session open, every `regime_refit_every` sessions, warm-started from the last fit.
+- fn `RegimeModel::on_session_close(&mut self, ret: f64, ln_rv: f64, as_of: Ts) -> MarketRegime` — Session close: append the observation, advance the filter, return the filtered regime.
+- fn `RegimeModel::current(&self) -> MarketRegime` — The regime after the last close, without new data.
+- fn `RegimeModel::nowcast(&self, ret_sofar: f64, rv_sofar: f64, frac: f64, cum_share: f64, as_of: Ts) ->…` — Intraday nowcast at session fraction `frac` with today's return and realised variance so far and the
+- fn `RegimeModel::is_warm(&self) -> bool` — True once 120 sessions exist and one fit has converged.
+- fn `RegimeModel::fit(&self) -> Option<&HmmFit>` — The current fit, if any.
+- fn `RegimeModel::labels(&self) -> &[RegimeState]` — Labels of the fitted states (in `mu_v` order).
+
+### `src/scores.rs` — Probability scores (docs/07 §7.3): Brier, log loss, reliability with expected calibration error, and the
+- const `LOG_LOSS_CLIP: f64` — Clip applied to probabilities in log losses.
+- struct `BrierScore` — Brier score with its base-rate baseline and skill.
+- struct `LogLossScore` — Log loss with its base-rate baseline.
+- struct `Reliability` — A reliability table and its expected calibration error.
+- fn `brier(p: &[f64], y: &[bool]) -> BrierScore` — Brier score of stated probabilities `p` against outcomes `y` (same length; extra items ignored).
+- fn `log_loss(p: &[f64], y: &[bool]) -> LogLossScore` — Binary log loss of `p` against `y`, with the base-rate baseline.
+- fn `reliability(p: &[f64], y: &[bool]) -> Reliability` — Reliability table over ten equal-width bins (90% Wilson intervals) and the expected calibration error.
+- fn `multiclass_log_loss(probs: &[&[f64]], labels: &[usize]) -> f64` — Multi-class log loss of probability vectors against label indices (probabilities clipped at `1e-6`).
+- fn `top1_accuracy(probs: &[&[f64]], labels: &[usize]) -> f64` — Share of cases whose most probable class (first on ties) is the label.
+
+### `src/stream.rs` — Addressed random streams: `rng(seed, tag, a, b)` is a `ChaCha8Rng` keyed by `SHA-256(seed ‖ tag ‖ a ‖ b)`.
+- struct `RngKey` — The address of a random stream.
+- fn `RngKey::new(seed: u64, tag: &'static str, a: u64, b: u64) -> Self` — A key from its four parts.
+- fn `RngKey::outcome(seed: u64, symbol: SymbolId, as_of: Ts, strategy_hash: u64) -> Self` — The outcome-simulation stream of docs/07 §6.2: `rng(seed, "outcome", symbol, as_of ⊕ strategy_hash)`.
+- fn `RngKey::seed_bytes(&self) -> [u8` — The 32-byte ChaCha seed of this key.
+- fn `rng_for(key: &RngKey) -> ChaCha8Rng` — The generator of an addressed stream.
+- fn `hash_tag(s: &str) -> u64` — A stable 64-bit hash of a string (the first 8 bytes of its SHA-256, little-endian), e.g. for `"orb_long@1"`.
+
+### `src/vol/har.rs` — Pooled log HAR-RV fitted by ridge least squares on the 3×3 normal equations (docs/07 §2).
+- const `HAR_RIDGE: f64` — Ridge added to the diagonal of the normal equations.
+- const `HAR_LAGS: usize` — Sessions of history a row needs (today plus 21 earlier sessions for the monthly mean).
+- struct `HarFit` — A fitted pooled HAR model on demeaned log realised variance.
+- fn `HarFit::predict_demeaned(&self, y: &[f64]) -> Option<f64>` — The demeaned one-step prediction `ŷ` from the last 22 demeaned values (oldest first); `None` if shorter.
+- fn `HarFit::forecast_rv(&self, ln_rv: &[f64]) -> Option<f64>` — The forecast of next session's realised variance from a symbol's `ln RV` history (oldest first):
+- fn `fit_har(series: &[&[f64]]) -> Option<HarFit>` — Fits the pooled HAR on several `ln RV` series (each oldest first), each demeaned by its own mean (fixed effects).
+
+### `src/vol/mod.rs` — Volatility forecast (docs/07 §2): EWMA, pooled log HAR, seasonal profile and the intraday pace update.
+- const `EWMA_SEED: usize` — Returns used to seed the EWMA variance.
+- const `VOL_WINDOW: usize` — Sessions kept per symbol for the HAR window and the open-to-close share.
+- const `HAR_MIN_SYMBOL_ROWS: usize` — HAR rows a symbol needs before HAR enters its forecast.
+- const `HAR_MIN_POOLED_ROWS: usize` — Pooled HAR rows needed before HAR enters any forecast.
+- const `PACE_CLAMP: (f64, f64)` — Clamp on `pace` before the intraday update (a numerical guard: zero or huge early `RV_sofar`).
+- fn `pace(rv_sofar: f64, sigma2_day: f64, cum_share: f64) -> f64` — `pace = RV_sofar / (σ²_day·U_t)`; 1.0 when the denominator is not positive.
+- struct `VolModel` — Per-universe volatility state: EWMA per symbol, HAR coefficients, seasonal profile.
+- fn `VolModel::new(cfg: &SiddhiConfig, n_symbols: usize) -> Self` — An empty model for `n_symbols` symbols (indexed by `SymbolId`).
+- fn `VolModel::warm_up(&mut self, daily_returns: &[Vec<f64>], daily_rv: &[Vec<f64>], minute_sq_returns:…` — Replays history session by session, as live: per symbol, daily close-to-close returns, daily RV and
+- fn `VolModel::on_session_open(&mut self, sessions_done: u32)` — Scheduled work at a session open: roll the seasonal profile; refit HAR every `har_refit_every` sessions.
+- fn `VolModel::on_session_close(&mut self, sym: SymbolId, ret_cc: f64, rv: f64, minute_sq_returns: &[f64…` — Session close for one symbol: close-to-close log return, session RV, and its 390 squared minute returns
+- fn `VolModel::forecast_open(&self, sym: SymbolId) -> Option<f64>` — `σ_day` at the open (standard deviation of today's open-to-close log return); `None` until 20 returns exist.
+- fn `VolModel::forecast(&self, sym: SymbolId, minute: u16, rv_sofar: f64) -> Option<VolForecast>` — The forecast after `minute` minutes of the session (0..=390) given today's realised variance so far.
+- fn `VolModel::seasonal(&self) -> &[f64]` — The seasonal profile `û`, length 390, summing to 1.
+- fn `VolModel::cum_share(&self, minute: u16) -> f64` — `U_t`, the share of session variance in the first `minute` minutes.
+- fn `VolModel::har_fit(&self) -> Option<&HarFit>` — The current HAR fit, if any.
+
+### `src/vol/seasonal.rs` — The intraday seasonal variance profile `û_t` (docs/07 §2).
+- const `SESSION_MINUTES: usize` — Minutes in a regular session.
+- const `SEASONAL_SESSIONS: usize` — Sessions averaged into the profile.
+- const `SEASONAL_MIN_SESSIONS: usize` — Sessions needed before the estimated profile replaces the prior.
+- fn `prior_seasonal() -> Vec<f64>` — The fixed prior profile `û_t ∝ 0.55 + 2.2·exp(−τ/0.06) + 0.9·exp(−(1−τ)/0.05)`, `τ = t/390`, summing to 1.
+- struct `SeasonalEstimator` — Accumulates per-session variance shares and produces the profile.
+- fn `SeasonalEstimator::new() -> Self` — Starts with the prior profile.
+- fn `SeasonalEstimator::add(&mut self, minute_sq_returns: &[f64])` — Adds one symbol's squared one-minute returns for the session in progress (ignored unless 390 long and positive).
+- fn `SeasonalEstimator::roll(&mut self)` — Closes the session in progress and recomputes the profile (prior until 5 sessions exist).
+- fn `SeasonalEstimator::profile(&self) -> &[f64]` — The profile `û`, length 390, summing to 1.
+- fn `SeasonalEstimator::cum_share(&self, t: u16) -> f64` — `U_t`, the share of session variance in minutes `1..=t` (`t` clamped to 390).
+- fn `SeasonalEstimator::sessions(&self) -> usize` — Sessions in the estimate.
 
 ## siddhi-patterns (`crates/siddhi-patterns`, 0 items)
 

@@ -1,0 +1,175 @@
+//! Calibration (docs/07 §7): isotonic maps for `P(target)` with three statuses and Wilson intervals, and
+//! the day-type temperature fitted by golden-section search.
+
+mod isotonic;
+mod temperature;
+
+pub use isotonic::{IsotonicBlock, IsotonicMap, isotonic_fit, wilson};
+pub use temperature::{
+    TEMPERATURE_MIN_CASES, TEMPERATURE_RANGE, TemperatureFit, fit_day_temperature, golden_section_min,
+};
+
+use artha_core::config::siddhi::SiddhiConfig;
+use artha_core::inference::{CalibrationStatus, Prob};
+use std::collections::BTreeMap;
+
+/// Normal quantile of the 90% interval.
+pub const Z90: f64 = 1.645;
+/// Half-width of the interval of an uncalibrated probability.
+pub const UNCALIBRATED_HALF: f64 = 0.15;
+/// Clip range of the uncalibrated interval.
+pub const UNCALIBRATED_CLIP: (f64, f64) = (0.01, 0.99);
+
+/// One resolved plan that entered: its strategy, raw `P(target)` and whether the target was hit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CalCase {
+    /// Strategy id.
+    pub strategy: String,
+    /// Raw probability stated when the plan was proposed.
+    pub p_raw: f64,
+    /// True if the outcome was `Target`.
+    pub hit: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Fitted {
+    map: IsotonicMap,
+    merged: IsotonicMap,
+    n: u32,
+}
+
+impl Fitted {
+    fn new(pairs: &mut [(f64, f64)], block_min: u32) -> Self {
+        let map = isotonic_fit(pairs);
+        let merged = map.merged(block_min);
+        let n = map.n();
+        Self { map, merged, n }
+    }
+
+    /// Wilson interval of the merged block containing `p_raw`.
+    fn interval(&self, p_raw: f64) -> (f64, f64) {
+        self.merged.block_index(p_raw).map_or((0.0, 1.0), |i| {
+            let b = self.merged.blocks[i];
+            wilson(b.sum_y.round() as u32, b.n, Z90)
+        })
+    }
+}
+
+/// Isotonic maps per strategy and pooled, plus the day-type temperature; fitted at a session open, frozen for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Calibrator {
+    min_cases: u32,
+    full_cases: u32,
+    shrink_k: f64,
+    block_min: u32,
+    pooled: Option<Fitted>,
+    per_strategy: BTreeMap<String, Fitted>,
+    base_rate: f64,
+    temperature: TemperatureFit,
+}
+
+impl Calibrator {
+    /// A calibrator with no resolved cases: every probability is `Uncalibrated`.
+    pub fn new(cfg: &SiddhiConfig) -> Self {
+        Self {
+            min_cases: cfg.cal_min_cases,
+            full_cases: cfg.cal_full_cases.max(1),
+            shrink_k: cfg.cal_shrink_k,
+            block_min: cfg.cal_block_min.max(1),
+            pooled: None,
+            per_strategy: BTreeMap::new(),
+            base_rate: 0.5,
+            temperature: TemperatureFit::default_for(cfg.day_temperature),
+        }
+    }
+
+    /// Fits the pooled map and a map per strategy from resolved, entered cases (non-finite `p_raw` ignored).
+    pub fn fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self {
+        let mut c = Self::new(cfg);
+        let mut all: Vec<(f64, f64)> = Vec::with_capacity(cases.len());
+        let mut by: BTreeMap<&str, Vec<(f64, f64)>> = BTreeMap::new();
+        for k in cases.iter().filter(|k| k.p_raw.is_finite()) {
+            let y = if k.hit { 1.0 } else { 0.0 };
+            all.push((k.p_raw, y));
+            by.entry(k.strategy.as_str()).or_default().push((k.p_raw, y));
+        }
+        if !all.is_empty() {
+            c.base_rate = all.iter().map(|p| p.1).sum::<f64>() / all.len() as f64;
+            c.pooled = Some(Fitted::new(&mut all, c.block_min));
+        }
+        for (s, mut v) in by {
+            if v.len() as u32 >= c.full_cases {
+                c.per_strategy
+                    .insert(s.to_owned(), Fitted::new(&mut v, c.block_min));
+            }
+        }
+        c
+    }
+
+    /// Overall frequency of `Target` among the cases (`p̄`); 0.5 with no cases.
+    pub fn base_rate(&self) -> f64 {
+        self.base_rate
+    }
+
+    /// The day-type temperature in use.
+    pub fn temperature(&self) -> TemperatureFit {
+        self.temperature
+    }
+
+    /// Replaces the day-type temperature (see [`fit_day_temperature`]).
+    pub fn set_temperature(&mut self, t: TemperatureFit) {
+        self.temperature = t;
+    }
+
+    /// The calibrated `P(target)` of a plan of `strategy` with raw probability `p_raw` (docs/07 §7.2 table).
+    ///
+    /// The strategy's own map is used once it has `cal_full_cases` cases, otherwise the pooled map. Intervals are
+    /// widened where needed so that `lo ≤ p ≤ hi` always holds.
+    pub fn calibrate(&self, strategy: &str, p_raw: f64) -> Prob {
+        let raw = if p_raw.is_finite() {
+            p_raw.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let fitted = self.per_strategy.get(strategy).or(self.pooled.as_ref());
+        let n = fitted.map_or(0, |f| f.n);
+        let Some(f) = fitted.filter(|_| n >= self.min_cases) else {
+            let (lo, hi) = (
+                (raw - UNCALIBRATED_HALF).max(UNCALIBRATED_CLIP.0).min(raw),
+                (raw + UNCALIBRATED_HALF).min(UNCALIBRATED_CLIP.1).max(raw),
+            );
+            return Prob {
+                p: raw,
+                raw,
+                lo,
+                hi,
+                status: CalibrationStatus::Uncalibrated,
+                n,
+            };
+        };
+        let iso = f.map.eval(raw);
+        let (wlo, whi) = f.interval(raw);
+        let (p, lo, hi, status) = if n < self.full_cases {
+            let nf = f64::from(n);
+            let p = (nf * iso + self.shrink_k * self.base_rate) / (nf + self.shrink_k);
+            let widen = (f64::from(self.full_cases) / nf).sqrt();
+            let centre = f64::midpoint(wlo, whi);
+            let lo = p - (centre - wlo) * widen;
+            let hi = p + (whi - centre) * widen;
+            (p, lo, hi, CalibrationStatus::Shrunk)
+        } else {
+            (iso, wlo, whi, CalibrationStatus::Calibrated)
+        };
+        Prob {
+            p,
+            raw,
+            lo: lo.max(0.0).min(p),
+            hi: hi.min(1.0).max(p),
+            status,
+            n,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

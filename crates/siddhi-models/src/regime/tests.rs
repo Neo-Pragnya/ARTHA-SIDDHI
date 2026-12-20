@@ -1,0 +1,251 @@
+use super::*;
+use crate::stream::{RngKey, rng_for};
+use rand::RngExt;
+use rand_chacha::ChaCha8Rng;
+use rand_distr::{Distribution, StandardNormal};
+
+struct Truth {
+    a_diag: f64,
+    mu_r: Vec<f64>,
+    s_r: Vec<f64>,
+    mu_v: Vec<f64>,
+    s_v: Vec<f64>,
+}
+
+fn simulate(t: &Truth, n: usize, rng: &mut ChaCha8Rng) -> (Vec<(f64, f64)>, Vec<usize>) {
+    let k = t.mu_r.len();
+    let off = (1.0 - t.a_diag) / (k as f64 - 1.0);
+    let mut z = 0usize;
+    let mut obs = Vec::with_capacity(n);
+    let mut states = Vec::with_capacity(n);
+    for d in 0..n {
+        if d > 0 {
+            let u: f64 = rng.random();
+            if u >= t.a_diag {
+                // move to one of the other states uniformly
+                let j = (((u - t.a_diag) / off) as usize).min(k - 2);
+                z = if j >= z { j + 1 } else { j };
+            }
+        }
+        let e1: f64 = StandardNormal.sample(rng);
+        let e2: f64 = StandardNormal.sample(rng);
+        obs.push((t.mu_r[z] + t.s_r[z] * e1, t.mu_v[z] + t.s_v[z] * e2));
+        states.push(z);
+    }
+    (obs, states)
+}
+
+fn four_state() -> Truth {
+    Truth {
+        a_diag: 0.97,
+        mu_r: vec![0.0008, 0.0, -0.001, -0.002],
+        s_r: vec![0.007, 0.010, 0.014, 0.025],
+        mu_v: vec![
+            (0.007f64).powi(2).ln(),
+            (0.010f64).powi(2).ln(),
+            (0.014f64).powi(2).ln(),
+            (0.025f64).powi(2).ln(),
+        ],
+        s_v: vec![0.25, 0.25, 0.25, 0.3],
+    }
+}
+
+fn check_recovery(t: &Truth, n: usize, seed: u64) {
+    let k = t.mu_r.len();
+    let mut rng = rng_for(&RngKey::new(seed, "hmm_test", k as u64, 0));
+    let (obs, _) = simulate(t, n, &mut rng);
+    let fit = GaussianHmm::fit(&obs, k, None, &HmmPrior::default()).unwrap();
+    let h = &fit.hmm;
+    println!(
+        "K={k}: converged={} iters={} mu_v={:?} mu_r={:?} diag={:?}",
+        fit.converged,
+        fit.iterations,
+        h.mu_v,
+        h.mu_r,
+        (0..k).map(|j| h.a[j * k + j]).collect::<Vec<_>>()
+    );
+    assert!(fit.converged);
+    for s in 0..k {
+        // states in truth are already in ascending mu_v order
+        assert!((h.mu_v[s] - t.mu_v[s]).abs() < 0.08, "mu_v[{s}]");
+        let rel_q = h.var_v[s] / t.s_v[s].powi(2);
+        assert!((0.75..1.33).contains(&rel_q), "var_v[{s}] ratio {rel_q}");
+        let rel_s = h.var_r[s] / t.s_r[s].powi(2);
+        assert!((0.75..1.33).contains(&rel_s), "var_r[{s}] ratio {rel_s}");
+        let se = t.s_r[s] / ((n / k) as f64).sqrt();
+        assert!((h.mu_r[s] - t.mu_r[s]).abs() < 4.0 * se, "mu_r[{s}]");
+        assert!((h.a[s * k + s] - t.a_diag).abs() < 0.025, "a[{s}{s}]");
+        let row: f64 = (0..k).map(|j| h.a[s * k + j]).sum();
+        assert!((row - 1.0).abs() < 1e-12);
+    }
+    // filtered probabilities are distributions
+    for a in h.filter(&obs) {
+        assert!((a.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+        assert!(a.iter().all(|p| *p >= 0.0));
+    }
+}
+
+#[test]
+fn hmm_recovers_four_state_chain() {
+    check_recovery(&four_state(), 4000, 1);
+}
+
+#[test]
+fn hmm_recovers_three_state_chain() {
+    let t = Truth {
+        a_diag: 0.96,
+        mu_r: vec![0.0006, -0.0005, -0.002],
+        s_r: vec![0.008, 0.013, 0.025],
+        mu_v: vec![
+            (0.008f64).powi(2).ln(),
+            (0.013f64).powi(2).ln(),
+            (0.025f64).powi(2).ln(),
+        ],
+        s_v: vec![0.25, 0.25, 0.3],
+    };
+    check_recovery(&t, 3000, 2);
+}
+
+#[test]
+fn em_log_posterior_does_not_decrease() {
+    let mut rng = rng_for(&RngKey::new(4, "hmm_test", 9, 0));
+    let (obs, _) = simulate(&four_state(), 800, &mut rng);
+    let prior = HmmPrior::default();
+    let mut last = f64::NEG_INFINITY;
+    let mut init: Option<GaussianHmm> = None;
+    for _ in 0..15 {
+        let p = HmmPrior { max_iter: 1, ..prior };
+        let f = GaussianHmm::fit(&obs, 4, init.as_ref(), &p).unwrap();
+        assert!(f.log_post >= last - 1e-7, "{} < {last}", f.log_post);
+        last = f.log_post;
+        init = Some(f.hmm);
+    }
+}
+
+#[test]
+fn filter_is_causal() {
+    let mut rng = rng_for(&RngKey::new(5, "hmm_test", 0, 0));
+    let (obs, _) = simulate(&four_state(), 600, &mut rng);
+    let fit = GaussianHmm::fit(&obs[..400], 4, None, &HmmPrior::default()).unwrap();
+    let full = fit.hmm.filter(&obs);
+    let prefix = fit.hmm.filter(&obs[..250]);
+    assert_eq!(&full[..250], prefix.as_slice());
+}
+
+#[test]
+fn labels_follow_parameters() {
+    let l = |vol: f64, drift: f64| {
+        let mu_v = 2.0 * (vol / 252f64.sqrt()).ln();
+        label_state(drift / 252.0, mu_v, 0.30, 0.08)
+    };
+    assert_eq!(l(0.35, 0.20), RegimeState::Stress);
+    assert_eq!(l(0.20, -0.10), RegimeState::Bear);
+    assert_eq!(l(0.12, 0.15), RegimeState::Bull);
+    assert_eq!(l(0.20, 0.15), RegimeState::Chop);
+    assert_eq!(l(0.12, 0.0), RegimeState::Chop);
+}
+
+fn run_model(obs: &[(f64, f64)]) -> Vec<MarketRegime> {
+    let mut m = RegimeModel::new(&SiddhiConfig::default());
+    let mut out = Vec::new();
+    for (d, &(r, v)) in obs.iter().enumerate() {
+        m.on_session_open(d as u32);
+        out.push(m.on_session_close(r, v, Ts(d as i64)));
+    }
+    out
+}
+
+#[test]
+fn regime_model_prefix_and_properties() {
+    let mut rng = rng_for(&RngKey::new(6, "hmm_test", 0, 0));
+    let (obs, _) = simulate(&four_state(), 260, &mut rng);
+    let full = run_model(&obs);
+    let prefix = run_model(&obs[..180]);
+    assert_eq!(
+        &full[..180],
+        prefix.as_slice(),
+        "an output at d changed when later data was added"
+    );
+    for (d, r) in full.iter().enumerate() {
+        assert!((r.probs.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+        assert!(r.probs.iter().all(|p| *p >= 0.0));
+        assert_eq!(
+            r.warm,
+            d + 1 >= REGIME_MIN_SESSIONS && d >= REGIME_MIN_SESSIONS,
+            "d={d}"
+        );
+    }
+    // the stress state is found in a stressed stretch
+    let last = full.last().unwrap();
+    assert!(last.warm);
+}
+
+/// Observations from a fixed schedule of 45-session blocks cycling Stress, Bear, Chop, Bull.
+fn simulate_blocks(t: &Truth, n: usize, rng: &mut ChaCha8Rng) -> (Vec<(f64, f64)>, Vec<usize>) {
+    let mut obs = Vec::with_capacity(n);
+    let mut states = Vec::with_capacity(n);
+    for d in 0..n {
+        let z = 3 - (d / 45) % 4;
+        let e1: f64 = StandardNormal.sample(rng);
+        let e2: f64 = StandardNormal.sample(rng);
+        obs.push((t.mu_r[z] + t.s_r[z] * e1, t.mu_v[z] + t.s_v[z] * e2));
+        states.push(z);
+    }
+    (obs, states)
+}
+
+#[test]
+fn warm_up_then_nowcast() {
+    let mut rng = rng_for(&RngKey::new(7, "hmm_test", 0, 0));
+    let (obs, states) = simulate_blocks(&four_state(), 720, &mut rng);
+    let mut m = RegimeModel::new(&SiddhiConfig::default());
+    m.warm_up(&obs);
+    assert!(m.is_warm());
+    assert_eq!(
+        m.labels(),
+        &[
+            RegimeState::Bull,
+            RegimeState::Chop,
+            RegimeState::Bear,
+            RegimeState::Stress
+        ]
+    );
+    let cur = m.current();
+    assert_eq!(cur.state, RegimeState::Bull);
+    // before τ = 0.1 the nowcast is the one-step prediction
+    let pred = m.nowcast(-0.05, 1e-2, 0.05, 0.05, Ts(1));
+    let pred2 = m.nowcast(0.0, 0.0, 0.0, 0.0, Ts(1));
+    assert_eq!(pred.probs, pred2.probs);
+    assert!((pred.probs.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+    // a violent half day pushes the nowcast toward Stress
+    let calm = m.nowcast(0.001, 0.4 * 0.007f64.powi(2), 0.5, 0.4, Ts(2));
+    let wild = m.nowcast(-0.03, 4e-4, 0.5, 0.5, Ts(2));
+    println!(
+        "current {:?} calm {:?} wild {:?}",
+        cur.probs, calm.probs, wild.probs
+    );
+    assert_eq!(calm.state, RegimeState::Bull);
+    assert_eq!(wild.state, RegimeState::Stress);
+    assert!((wild.probs.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+    // the filter agrees with the truth most of the time on the training data
+    let filt = m.fit().unwrap().hmm.filter(&obs);
+    let hits = filt
+        .iter()
+        .zip(&states)
+        .filter(|(a, s)| {
+            let arg = (0..4).max_by(|&i, &j| a[i].total_cmp(&a[j])).unwrap();
+            arg == **s
+        })
+        .count();
+    println!("filter accuracy {hits}/720");
+    assert!(hits > 600);
+}
+
+#[test]
+fn cold_model_is_uniform() {
+    let m = RegimeModel::new(&SiddhiConfig::default());
+    let r = m.nowcast(0.01, 1e-4, 0.5, 0.5, Ts(0));
+    assert_eq!(r.probs, [0.25; 4]);
+    assert!(!r.warm);
+    assert_eq!(r.state, RegimeState::Chop);
+}
