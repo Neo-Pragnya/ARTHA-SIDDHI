@@ -22,8 +22,9 @@ pub use calibration::{
 };
 pub use error::ModelError;
 pub use outcome::{
-    DriftInput, OutcomeRequest, RawOutcome, Shocks, VolInput, barrier_prob_analytic, estimate_outcome,
-    expected_r, finish_estimate, outcome_analytic, second_moment_r, simulate_outcome,
+    DriftInput, EntryKind, EntryStage, MIN_ENTERED_PATHS, OutcomeRequest, RawOutcome, Shocks, VolInput,
+    allocate_pairs, barrier_prob_analytic, estimate_outcome, expected_r, finish_estimate, outcome_analytic,
+    second_moment_r, simulate_outcome,
 };
 pub use regime::{GaussianHmm, HmmFit, HmmPrior, RegimeModel};
 pub use scores::{

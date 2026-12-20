@@ -149,7 +149,8 @@ impl TTable {
     }
 
     /// The standard t(ν) value at uniform `u ∈ (0, 1)`.
-    #[inline]
+    #[inline(always)] // measured with the conditional simulation (WP-47)
+    #[allow(clippy::inline_always)]
     pub(crate) fn sample(&self, u: f64) -> f64 {
         let pos = u * CELLS as f64;
         let k = pos as usize;

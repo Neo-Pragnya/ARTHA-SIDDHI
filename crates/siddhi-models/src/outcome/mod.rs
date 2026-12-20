@@ -1,10 +1,12 @@
 //! Outcome of a plan (docs/07 §6): the closed-form barrier probability, the path simulation and the estimate.
 
 mod analytic;
+mod conditional;
 mod sim;
 mod student_t;
 
 pub use analytic::{barrier_prob_analytic, outcome_analytic};
+pub use conditional::{EntryKind, EntryStage, MIN_ENTERED_PATHS, allocate_pairs};
 pub use sim::simulate_outcome;
 
 use crate::error::ModelError;
@@ -89,6 +91,9 @@ pub struct OutcomeRequest<'a> {
     pub pairs: u32,
     /// Stop slippage in R (the cost model's stop slippage divided by `|E − S|`).
     pub stop_slip_r: f64,
+    /// The entry stage of the `conditional` entry model (docs/07 §6.2); `None` for `immediate`, where every path
+    /// starts at the entry price at `as_of`.
+    pub entry_stage: Option<EntryStage<'a>>,
 }
 
 impl OutcomeRequest<'_> {
@@ -122,6 +127,11 @@ impl OutcomeRequest<'_> {
         if !self.stop_slip_r.is_finite() || self.stop_slip_r < 0.0 {
             return bad("stop slippage must be non-negative");
         }
+        if let Some(e) = &self.entry_stage
+            && !positive(e.last_px)
+        {
+            return bad("the last price of the entry stage must be positive and finite");
+        }
         Ok(())
     }
 
@@ -151,15 +161,32 @@ impl OutcomeRequest<'_> {
 
     /// Per-minute `(σ_s, μ_s)` in favourable log coordinates for the simulated steps, and `(Σμ_s, √Σσ²_s)`.
     pub fn minute_paths(&self) -> (Vec<f64>, Vec<f64>, f64, f64) {
+        let var = self.minute_var();
+        let var_sum: f64 = var.iter().sum();
+        let mu = self.minute_drift(None, var_sum);
+        let sigma: Vec<f64> = var.iter().map(|v| v.sqrt()).collect();
+        let drift_used = mu.iter().sum();
+        (sigma, mu, drift_used, var_sum.sqrt())
+    }
+
+    /// Per-minute variance `σ²_s` of the simulated steps (log-return units).
+    pub(crate) fn minute_var(&self) -> Vec<f64> {
         let n = self.steps();
         let t0 = usize::from(self.minute);
-        let var: Vec<f64> = match self.vol {
+        match self.vol {
             VolInput::Seasonal { sigma2_day, seasonal } => {
                 (0..n).map(|i| sigma2_day * seasonal[t0 + i].max(0.0)).collect()
             }
             VolInput::Constant { sigma_min } => vec![sigma_min * sigma_min; n],
-        };
-        let var_sum: f64 = var.iter().sum();
+        }
+    }
+
+    /// Per-minute drift `μ_s` in favourable log coordinates for the simulated steps. With `path`, a
+    /// `Posterior` drift input uses that five-minute path (one day type's) in place of its own, with the same
+    /// scale, shrinkage and cap (the cap against `var_sum = Σσ²_s`); other drift inputs ignore `path`.
+    pub(crate) fn minute_drift(&self, path: Option<&[f64]>, var_sum: f64) -> Vec<f64> {
+        let n = self.steps();
+        let t0 = usize::from(self.minute);
         let mut mu: Vec<f64> = match self.drift {
             DriftInput::Zero => vec![0.0; n],
             DriftInput::Constant { mu_min } => vec![mu_min; n],
@@ -169,6 +196,7 @@ impl OutcomeRequest<'_> {
                 shrink,
                 ..
             } => {
+                let path_5m = path.unwrap_or(path_5m);
                 let done_bars = t0 / 5;
                 (0..n)
                     .map(|i| {
@@ -194,9 +222,7 @@ impl OutcomeRequest<'_> {
                 *m = -*m;
             }
         }
-        let sigma: Vec<f64> = var.iter().map(|v| v.sqrt()).collect();
-        let drift_used = mu.iter().sum();
-        (sigma, mu, drift_used, var_sum.sqrt())
+        mu
     }
 }
 
@@ -237,6 +263,10 @@ pub struct RawOutcome {
     pub sigma_used: f64,
     /// Method.
     pub method: OutcomeMethod,
+    /// Share of paths that entered (`conditional` entry model only; `None` for `immediate`).
+    pub p_entry: Option<f64>,
+    /// True when fewer than [`MIN_ENTERED_PATHS`] paths entered and the estimate fell back to `immediate`.
+    pub low_entry_support: bool,
 }
 
 /// Expected gross R when the target probability is `p` and the difference to the raw probability is moved
@@ -300,6 +330,7 @@ pub fn finish_estimate(
         n_paths: raw.n_paths,
         drift_used: raw.drift_used,
         sigma_used: raw.sigma_used,
+        p_entry: raw.p_entry,
     }
 }
 

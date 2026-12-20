@@ -219,6 +219,7 @@ export class Account {
         n_paths: 4096,
         drift_used: 0.1,
         sigma_used: this.m.sigmaDay(s),
+        p_entry: null,
       },
       invalidation: ['close_below_vwap_2bars'],
       evidence: [

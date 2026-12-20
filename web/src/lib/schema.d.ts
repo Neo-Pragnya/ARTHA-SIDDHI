@@ -4439,6 +4439,11 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "held" | "new" | "partially_filled" | "filled" | "cancelled" | "rejected" | "expired";
+        /**
+         * @description Where the simulated paths of an outcome estimate start (docs/07 §6.2, `siddhi.outcome_entry_model`).
+         * @enum {string}
+         */
+        OutcomeEntryModel: "immediate" | "conditional";
         /** @description Probabilities and expected result of a plan's barriers. */
         OutcomeEstimate: {
             /**
@@ -4483,6 +4488,13 @@ export interface components {
              * @description Simulated paths (0 for analytic).
              */
             n_paths: number;
+            /**
+             * Format: double
+             * @description Share of simulated paths that reached the entry before its expiry, under the `conditional` entry model
+             *     (docs/07 §6.2); absent under `immediate`. `p_target`, `p_stop`, `p_timeout` and the R statistics are then
+             *     conditional on entry.
+             */
+            p_entry?: number | null;
             /**
              * Format: double
              * @description Stop reached first.
@@ -5816,6 +5828,12 @@ export interface components {
              * @default 0.7
              */
             har_weight: number;
+            /**
+             * @description Where simulated paths start: `immediate` (at the entry) or `conditional` (at the last close, entered only
+             *     if they reach the entry; docs/07 §6.2). The default was chosen by the WP-47 adoption rule.
+             * @default immediate
+             */
+            outcome_entry_model: components["schemas"]["OutcomeEntryModel"];
             /**
              * @description Outcome estimate method (MonteCarlo).
              * @default monte_carlo

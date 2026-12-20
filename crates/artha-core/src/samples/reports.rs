@@ -18,6 +18,7 @@ pub fn day_type_posterior() -> DayTypePosterior {
         probs: [prob(); 5],
         best: vec![fit],
         drift_path: vec![0.01, 0.02],
+        type_drift_paths: Vec::new(),
         temperature: 1.5,
     }
 }

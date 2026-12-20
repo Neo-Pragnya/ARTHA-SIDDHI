@@ -12,9 +12,9 @@ use rand_chacha::ChaCha8Rng;
 use rand_distr::{Distribution, StandardNormal};
 
 /// Bridge exponents above this are treated as "not touched" without a draw (`e^{−30} ≈ 9e-14`).
-const BRIDGE_SKIP: f64 = 30.0;
+pub(crate) const BRIDGE_SKIP: f64 = 30.0;
 /// Shocks drawn ahead per pair (unused ones are discarded when both paths have ended).
-const SHOCK_CHUNK: usize = 16;
+pub(crate) const SHOCK_CHUNK: usize = 16;
 
 /// The addressed ChaCha8 stream, handing out 64-bit words or 32-bit halves.
 ///
@@ -34,7 +34,8 @@ impl Draws {
     }
 
     /// A uniform in `(0, 1)` from 32 bits.
-    #[inline]
+    #[inline(always)] // measured: without it the conditional simulation does not inline the draws (WP-47)
+    #[allow(clippy::inline_always)]
     pub(crate) fn unit(&mut self) -> f64 {
         const TO_UNIT: f64 = 1.0 / 4_294_967_296.0; // 2^-32
         let h = if let Some(h) = self.half.take() {
@@ -79,7 +80,8 @@ impl Shock {
     /// Student-t by Bailey's polar method (1994), exact for any `ν`: `U, V ~ U(−1, 1)`, `W = U² + V²`, rejected
     /// unless `W < 1`; then `T = U·√(ν(W^{−2/ν} − 1)/W)`. About 1.27 words of the stream per draw, against three
     /// for the normal-over-chi-square construction.
-    #[inline]
+    #[inline(always)] // measured: about 1 ns per shock saved in the conditional simulation (WP-47)
+    #[allow(clippy::inline_always)]
     pub(crate) fn draw(&self, d: &mut Draws) -> f64 {
         match *self {
             Shock::Table(t, scale) => scale * t.sample(d.unit()),
@@ -98,7 +100,7 @@ impl Shock {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum End {
+pub(crate) enum End {
     Target,
     Stop,
     Timeout,
@@ -107,9 +109,18 @@ enum End {
 /// Simulates the plan's paths from an addressed random stream; deterministic for a given request and key.
 ///
 /// Each pair shares its shocks with opposite signs; each path draws its own bridge uniforms. If a step touches
-/// both barriers, the stop is taken.
+/// both barriers, the stop is taken. With an entry stage (`conditional` entry model) the paths start at the last
+/// close and are scored given entry (see [`super::conditional`]); without one every path starts at the entry.
 pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome, ModelError> {
     req.validate()?;
+    match req.entry_stage {
+        Some(stage) => Ok(super::conditional::simulate_conditional(req, &stage, key)),
+        None => Ok(simulate_immediate(req, key)),
+    }
+}
+
+/// The `immediate` simulation: every path starts at the entry price at `as_of` (docs/07 §6.2).
+pub(crate) fn simulate_immediate(req: &OutcomeRequest, key: &RngKey) -> RawOutcome {
     let shock = match req.shocks {
         Shocks::StudentT(nu) => Shock::student_t(nu),
         Shocks::Gaussian => Shock::Normal,
@@ -240,7 +251,7 @@ pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome
     let mean_r = rs.iter().sum::<f64>() / total;
     rs.sort_unstable_by(f64::total_cmp);
     maes.sort_unstable_by(f64::total_cmp);
-    Ok(RawOutcome {
+    RawOutcome {
         horizon_min: n as u32,
         p_target,
         p_stop,
@@ -272,11 +283,13 @@ pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome
         drift_used,
         sigma_used,
         method: OutcomeMethod::MonteCarlo,
-    })
+        p_entry: None,
+        low_entry_support: false,
+    }
 }
 
 /// Linear-interpolated quantile of sorted data.
-fn quantile(sorted: &[f64], q: f64) -> f64 {
+pub(crate) fn quantile(sorted: &[f64], q: f64) -> f64 {
     if sorted.is_empty() {
         return 0.0;
     }

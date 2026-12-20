@@ -16,6 +16,7 @@ fn long_req(mu: f64, a: f64, b: f64) -> OutcomeRequest<'static> {
         shocks: Shocks::Gaussian,
         pairs: 2048,
         stop_slip_r: 0.0,
+        entry_stage: None,
     }
 }
 
@@ -90,6 +91,7 @@ fn probabilities_sum_to_one_and_are_deterministic() {
         shocks: Shocks::StudentT(5.0),
         pairs: 2048,
         stop_slip_r: 0.05,
+        entry_stage: None,
     };
     let key = RngKey::new(1, artha_core::rng::tag::OUTCOME, 3, 77);
     let a = simulate_outcome(&req, &key).unwrap();
@@ -141,6 +143,7 @@ fn drift_path_maps_to_minutes_and_is_capped() {
         shocks: Shocks::Gaussian,
         pairs: 4,
         stop_slip_r: 0.0,
+        entry_stage: None,
     };
     let (sig, mu, drift, sd) = req.minute_paths();
     assert_eq!(mu.len(), 20);

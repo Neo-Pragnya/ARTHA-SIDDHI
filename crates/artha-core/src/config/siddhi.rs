@@ -1,6 +1,6 @@
 //! Inference configuration (docs/07 §9).
 
-use crate::inference::OutcomeMethod;
+use crate::inference::{OutcomeEntryModel, OutcomeMethod};
 use serde::{Deserialize, Serialize};
 
 /// Model and calibration parameters (`config/siddhi.toml`).
@@ -40,6 +40,9 @@ pub struct SiddhiConfig {
     pub day_prior_sessions: u32,
     /// Outcome estimate method (MonteCarlo).
     pub outcome_method: OutcomeMethod,
+    /// Where simulated paths start: `immediate` (at the entry) or `conditional` (at the last close, entered only
+    /// if they reach the entry; docs/07 §6.2). The default was chosen by the WP-47 adoption rule.
+    pub outcome_entry_model: OutcomeEntryModel,
     /// Antithetic path pairs (2048).
     pub outcome_pairs: u32,
     /// Student-t degrees of freedom of path shocks (5.0).
@@ -77,6 +80,7 @@ impl Default for SiddhiConfig {
             day_temperature: 1.5,
             day_prior_sessions: 60,
             outcome_method: OutcomeMethod::MonteCarlo,
+            outcome_entry_model: OutcomeEntryModel::Immediate,
             outcome_pairs: 2048,
             outcome_t_dof: 5.0,
             drift_shrink: 0.5,

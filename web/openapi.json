@@ -10481,6 +10481,14 @@
           "expired"
         ]
       },
+      "OutcomeEntryModel": {
+        "type": "string",
+        "description": "Where the simulated paths of an outcome estimate start (docs/07 §6.2, `siddhi.outcome_entry_model`).",
+        "enum": [
+          "immediate",
+          "conditional"
+        ]
+      },
       "OutcomeEstimate": {
         "type": "object",
         "description": "Probabilities and expected result of a plan's barriers.",
@@ -10547,6 +10555,14 @@
             "format": "int32",
             "description": "Simulated paths (0 for analytic).",
             "minimum": 0
+          },
+          "p_entry": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Share of simulated paths that reached the entry before its expiry, under the `conditional` entry model\n(docs/07 §6.2); absent under `immediate`. `p_target`, `p_stop`, `p_timeout` and the R statistics are then\nconditional on entry."
           },
           "p_stop": {
             "type": "number",
@@ -13321,6 +13337,11 @@
             "format": "double",
             "description": "Weight of HAR in the blended forecast (0.7).",
             "default": 0.7
+          },
+          "outcome_entry_model": {
+            "$ref": "#/components/schemas/OutcomeEntryModel",
+            "description": "Where simulated paths start: `immediate` (at the entry) or `conditional` (at the last close, entered only\nif they reach the entry; docs/07 §6.2). The default was chosen by the WP-47 adoption rule.",
+            "default": "immediate"
           },
           "outcome_method": {
             "$ref": "#/components/schemas/OutcomeMethod",
