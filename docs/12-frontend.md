@@ -20,7 +20,7 @@ A single-page application served by the Rust binary. It is a working tool for wa
 | API client | `openapi-typescript` types + `openapi-fetch` | `npm run contracts` regenerates from `web/openapi.json` |
 | Lint and format | Biome 2 | 2 spaces, width 120, single quotes, semicolons |
 | Unit tests | Vitest, `environment: 'node'`, pure modules only | Logic lives in `.ts` modules; components stay thin |
-| End-to-end | Playwright + `@axe-core/playwright` against the binary in mock mode | Fixed seed, virtual time |
+| End-to-end | Playwright + `@axe-core/playwright`: a `fixtures` project against the fixture server and a `real` project against the release binary | Fixed seed, virtual time; the real project plays a default-configuration run and an exercise-preset run |
 | Package manager | npm (Node ≥ 22.18) | One package, `web/` |
 
 ## 2. Structure
@@ -100,6 +100,7 @@ All in `tokens/tokens.css`, prefixed `--as-`, mirrored in `tokens.json`. Compone
 | Dialogs | Native `<dialog>`, one active modal, focus returns to the opener. Confirm only for destructive or irreversible actions (kill switch, deleting a run). |
 | Shortcuts | One list in `shortcuts.ts` read by both the key handler and the help sheet; never fire while typing in a field. |
 | Responsive | Designed for 1280–2560 px wide. Usable down to 1024 px (inspector becomes a drawer). Below that, a read-only single-column summary; no sideways scroll at any width. |
+| Bundle budget | The initial load (entry script, stylesheet and `index.html`) stays under 350 kB gzip; each screen and the chart library are separate lazy chunks. `npm run build` prints the sizes. |
 | Wording | Plain sentences. "Plan", not "signal". "Pump-pattern risk". Every screen's footer: "Synthetic market · research only · not financial advice". |
 
 ### 3.3 Keyboard
@@ -136,7 +137,7 @@ All in `tokens/tokens.css`, prefixed `--as-`, mirrored in `tokens.json`. Compone
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Global bar:** environment badge from the run's mode (`SYNTHETIC · PAPER` or `SYNTHETIC · BACKTEST`; viewing any stored run makes the whole console read-only and tints the bar), run id, transport controls, speed, virtual clock, current bucket chip, headline portfolio figures, kill switch, command menu.
+- **Global bar:** environment badge from the run's mode (`SYNTHETIC · PAPER` or `SYNTHETIC · BACKTEST`; viewing any stored run makes the whole console read-only and tints the bar), an `EXERCISE` badge beside it for as long as the run in view is an exercise run (`strategies.min_edge_r < 0`; its tooltip and screen-reader text carry the exercise notice), run id, transport controls, speed, virtual clock, current bucket chip, headline portfolio figures, kill switch, command menu.
 - **Rail:** 56 px, icon and short label, one item per screen; the active item has a marker, not only colour.
 - **Inspector:** right-hand panel 360–420 px on Desk, Plans and Orders (`ui/inspector.tsx`); resizable; collapses to a non-modal drawer below 1280 px that opens on selecting a row, Enter or its "Show …" button, and closes with Escape or Close, returning focus.
 - Viewing a stored run: `?run=run_…` on any URL switches the console to that run; without it the active paper run is used.
@@ -164,13 +165,15 @@ Three columns: **screener** (left, 44%), **chart** (centre), **inspector** (righ
 
 ### 6.2 Symbol
 
-Full-width chart with timeframe switch (1m, 5m, 15m, 1D) and panes (volume, RSI, probability history of the top hypothesis, realised-volatility pace). Below: tabs **Features** (the whole `FeatureSet` as a grouped table with missing/stale marks), **Plans**, **Trades**, **Catalysts**, **Truth** (after the session, or on explicit reveal: the hidden day type and episode next to what inference said, with lead time).
+Full-width chart with timeframe switch (1m, 5m, 15m, 1D) and panes (volume, RSI, probability history of the top hypothesis, realised-variance pace). RSI and the pace are the engine's indicator series (`rsi`, `rv_pace`); the pace pane says so, and says why it is empty for a stored run or daily bars. Below: tabs **Features** (the whole `FeatureSet` as a grouped table with missing/stale marks), **Plans**, **Trades**, **Catalysts**, **Truth** (after the session, or on explicit reveal: the hidden day type and episode next to what inference said, with lead time).
 
 ### 6.3 Plans
 
-A pipeline view of every plan today: columns `Proposed → Sized → Approved / Rejected → Working → Open → Closed / Expired`, as a table with a status filter (a board is not used: tables sort and scan better). Row: time, ticker, strategy, bucket, thesis, entry, stop, target, R per share, P(target) with status, expected net R (conservative), quantity, binding bound, status.
+A pipeline view of every plan of the chosen day (or all sessions): columns `Proposed → Sized → Approved / Rejected → Working → Open → Closed / Expired`, as a table with a status filter (a board is not used: tables sort and scan better). Row: time, ticker, strategy, bucket, thesis, entry, stop, target, R per share, P(target) with status, expected net R (conservative), quantity, binding bound, status. Quantity and binding bound come with each plan from the server; the day and shadow filters are server-side.
 
-Selecting a plan shows its **trail** in the inspector: plan → allocation (all six bounds, the binding one marked) → risk decision (every check with value against limit; failed ones first) → orders → fills → trade result. A second tab lists **abstentions** with their codes, so "why was nothing proposed" is answerable.
+A **Real / Shadow / All** filter (default Real, kept in the URL as `shadow=`) chooses between traded plans and **shadow plans** — well-formed setups that failed the edge rule or a per-scan cap and are followed for calibration only. Shadow rows are muted with a warn-coloured marker, read "shadow" to screen readers, show the shadow reason in the Binding column and the shadow tracker's resolution (`target +1.48R`, `stop −1.00R`, `not entered`, or `not resolved` for a superseded one) next to the `SHADOW` badge.
+
+Selecting a plan shows its **trail** in the inspector: plan → allocation (all six bounds, the binding one marked) → risk decision (every check with value against limit in its unit — percentages for loss limits, dollars for exposure and open-risk caps, shares for the liquidity cap; failed ones first; a zero-quantity rejection names its binding bound in words) → orders → fills → trade result. A shadow plan's trail has only the plan, a note on why it is a shadow and the shadow resolution: no size, gate, order or fill sections. A second tab lists **abstentions** with their codes, so "why was nothing proposed" is answerable; an abstention that produced a shadow plan links to it. A list cut at the server's page size says so.
 
 ### 6.4 Portfolio
 
@@ -188,26 +191,27 @@ Blotter: time, ticker, side, role, type, quantity, filled, average price, status
 - Headline tiles: net result, trades, win rate, expectancy in R with a bootstrap interval, profit factor, maximum drawdown, Sharpe with its sampling note, probabilistic Sharpe.
 - Equity curve with drawdown shading; daily result bars.
 - Attribution table switchable by strategy, bucket, regime, thesis, exit reason.
-- Calibration: reliability diagram of stated P(target) against outcomes, Brier score and log loss against the base-rate baseline, count per bin.
+- The result notice at the top: the server's synthetic-market sentence (`/meta` `notice` for the active run, the same words for a stored run), and for an exercise run a second sentence with an `EXERCISE` badge.
+- Calibration: reliability diagram of stated P(target) against outcomes, Brier score and log loss against the base-rate baseline, count per bin. Above it, the run's burn-in ("Burn-in: N sessions, M resolved cases") and how the scored cases split between burn-in, shadow plans and real plans.
 - Distributions: histogram of R; MAE against MFE scatter.
 - Abstention coverage: plans proposed against abstentions by code.
 - Every figure carries its sample size; below 30 trades a tile shows "n too small" instead of a ratio.
 
 ### 6.7 Lab
 
-- **Runs:** list (mode, seed, label, status, sessions, config hash, headline result); "New paper run" form (seed, sessions, starting cash, market preset, policy overrides as a diff against defaults); open, compare two, delete.
-- **Backtests:** start a multi-seed backtest; progress; report view: distribution of results across seeds (median and 5–95% band of equity, table per seed), the same attribution and calibration views aggregated, the deflated Sharpe and the number of configurations tried.
+- **Runs:** list (mode, seed, label with an `EXERCISE` badge for exercise runs, status, sessions, config hash, headline result from the list item's `net_pnl` and `trades`); "New paper run" form (seed, sessions, starting cash, universe size, burn-in sessions defaulting from the server's defaults, a preset choice — none or `exercise` — and policy overrides as a diff against defaults); open, compare two, delete.
+- **Backtests:** start a multi-seed backtest (with the same preset choice); progress from `seeds_done` of `seeds_total`, `queued` before it starts; report view: the result notice (with the exercise sentence for an exercise backtest), distribution of results across seeds (the across-seed equity band — median and 5–95% of equity ÷ starting cash per session — as a chart with the same numbers in a table, and a table per seed; a metric that every seed has below the sample-size gate reads "n too small"), the same attribution and calibration views aggregated, the deflated Sharpe and the number of configurations tried.
 - **Truth:** inference scored against the hidden labels — regime accuracy and log loss, day-type confusion matrix, lead time; available for completed sessions.
 
 ### 6.8 Settings
 
-Read-only view of the active run's policy, strategies and model configuration with versions and the config hash; strategy enable/disable switches (these are commands and are recorded); appearance (theme, density); shortcut list.
+Read-only view of the active run's policy, strategies and model configuration with versions, burn-in sessions, the exercise settings when the run is an exercise run, and the config hash; strategy enable/disable switches (these are commands and are recorded); appearance (theme, density); shortcut list.
 
 ## 7. Development workflow
 
 - `npm run dev` starts Vite with a proxy for `/api` and `/ws` to the binary on `127.0.0.1:8787`. `npm run dev:fixtures` runs against the fixture server instead, so screens can be built before the back end exists.
 - `npm run contracts` regenerates `src/lib/schema.d.ts` from `openapi.json`. A change in a back-end type surfaces as a type error.
-- `npm run check` = Biome + `tsc --noEmit` + Vitest. `npm run e2e` starts the binary with a fixed seed and runs Playwright.
+- `npm run check` = Biome + `tsc --noEmit` + Vitest. `npm run e2e` runs the fixture project; `npm run e2e:real` starts the release binary (`$CARGO_TARGET_DIR/release/artha`) on a free loopback port with a fresh data directory, plus a Vite server that proxies to it, and runs the real project; `make e2e` runs both against the binary with the console embedded.
 - Headless browsers run from a shared copy outside `~/Documents` and never open `file://` pages.
 - Fixtures cover empty, typical, dense, loading, error and long-label cases for every screen.
 
