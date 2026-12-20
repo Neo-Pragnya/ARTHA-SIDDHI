@@ -220,11 +220,29 @@ The minute-close budget of [02 §10](../02-architecture.md#10-performance-budget
 | Console unit tests | `cd web && npm run check` (Biome, TypeScript, Vitest) |
 | Console in a browser against fixtures | `cd web && npx playwright test` (set `AS_E2E_PORT` if 5173 is taken) |
 | Console against the real server | `make e2e` (builds the binary, serves on port 8797 with a data folder under the build directory) |
+| The case library | `make cases` (every case, its stored hash, the catalogue; about 4 s wall for 160 cases on a many-core machine) and `cargo test -p artha-api --test library` (completeness and `shows` links) |
 | Everything | `make gate` |
 
 In a debug build the kernel checks its own ledger and fill rules after every step and stops the run with a message such as `stop sell fill 60 above its stop` when one fails. That message is the thing to look at first: the step, symbol and order it names are reproducible with the same configuration.
 
 Set `CARGO_TARGET_DIR` to a folder outside the repository if you keep several clones; each build directory grows to tens of gigabytes.
+
+### The case library
+
+A case ([11 §10](../11-evaluation-and-backtest.md)) is the smallest reproducible run of one rule, and the best starting point for a bug report: copy the nearest case, change the script or the command until it shows the problem, and run it.
+
+```bash
+artha case run fill.stop_gap
+# PASS  fill minute=77 px=47.0 qty=100 ref_px=49.0 role=stop_loss slippage_bps=408.163265306 symbol=3  [1 matched]
+#       rule     after the halt the bar opens below the stop: the gap rule fills at the open, about 4 % below the stop
+# hash      main 1cbd34e9abbe0bf9 (stored 1cbd34e9abbe0bf9) ok
+artha case run fill.stop_gap --dump fill          # every fill row as a JSON line (any row kind; `unit` for a unit case)
+artha case run path/to/my_case.toml --keep        # a case file anywhere; --keep stores the runs for the console
+artha case check --group fill                     # one line per case, then the totals
+make cases                                        # the whole library and the catalogue check
+```
+
+A case that fails with `output hash differs from the stored one` while its expectations still hold means the run's behaviour changed: compare the rows with `--dump`, and if the change is intended, `artha case bless <id>` after review. A case's expectations are matched against rows, not the raw events; the row kinds and their joined fields are in [11 §10.2](../11-evaluation-and-backtest.md).
 
 ## 8. Regenerating the code map and the API types
 
@@ -250,7 +268,9 @@ Built from problems actually met while building and accepting Phase 1.
 | `make run` or `artha serve` fails to bind | another server holds the port: `lsof -nP -iTCP:8787 -sTCP:LISTEN`, or use `--bind` or `ARTHA__SERVER__BIND` |
 | `make e2e` fails before any test | port 8797 in use, or a stale `e2e-data` folder under the build directory |
 | The console's clock frames arrive about ten per second at 600× | the `clock` channel is throttled to 10 per second by design; bar, plan and order frames go out right after each step |
-| Lists that stop at 500 rows | the server's page size; the console says so but cannot page yet (open defect) |
+| Lists that stop at 500 rows | the server's page size; since WP-46a every list takes `offset` and reports `meta.total`, so a client can page; the console does not page yet |
+| A case fails with `output hash differs` | the run's output changed although its expectations hold; `artha case run <id> --dump <kind>` and compare, then `artha case bless <id>` if the change is intended (§7) |
+| `catalogue UNCOVERED` from `artha case check` | a catalogue member has no case: add one, or for a non-enum member that cannot be constructed, list it with the reason in `cases/uncovered.toml` |
 | Peak memory over 400 MB on a 200-symbol run | one backtest worker of 200 × 60 peaks at about 195 MB footprint since WP-44 (streamed warm-up); the budget is per worker, so `--workers 5` needs about 950 MB. `artha backtest` prints its expectation first |
 | An edge on the null market (`null market:` label, `NULL` mark) | a platform defect: look-ahead, optimistic fills or a counting error; run `make null-market` and see §5 |
 | A young playbook never trades although its `p` looks fine | its offset is not yet trusted: the interval is widened by `(1 − w)·|δ|` ([07 §7.2](../07-siddhi-inference.md)), so `exp_r_net_lo` is low and Kelly gives zero; the report's `offset_delta` and `offset_weight` show it |
@@ -263,9 +283,9 @@ From the acceptance pass, the builders' reports and [14 — Roadmap](../14-roadm
 
 - **Calibration** of `P(target)`: acceptance (WP-42) found it no better than the base rate on held-out seeds (A9). After WP-47 (20 burn-in sessions, the level correction) the held-out Brier score is 0.2463 against the base rate's 0.2497 (skill +0.014, one run of seeds 1001–1020): a small improvement, not a large one. The regime filter's log loss is now 1.340, below uniform (1.386) but above the climatology reference (1.222), and its Brier score (0.769) is still above uniform (0.75).
 - **Memory**: fixed in WP-44 (streamed warm-up): one 200-symbol backtest worker peaks at about 195 MB footprint, 280 MB resident.
-- **Paging**: the console stops at the server's 500-row page.
+- **Paging**: the console stops at the server's 500-row page (the API pages with `offset` since WP-46a).
 - **`rv_pace`** is `null` for stored runs; only the active run has the day's forecast.
 - **`breakeven_at_r`** is not implemented (off by default).
-- Only the command line can keep every event of a backtest (`--keep-events`); a backtest started from the console or `POST /backtests` stores the summary rows only.
+- A backtest keeps every event only when asked (`--keep-events`, or `keep_events` in `POST /backtests` since WP-46a); the console's backtest form does not offer it yet.
 - `session_open` takes about half of the kernel's time in a paper run (about 10 ms per session for 200 symbols, 54 ms in a 200 × 60 backtest).
 - Owner decisions still open ([14 §Open questions](../14-roadmap.md#open-questions-for-the-owner)): bucket weights (marked illustrative), risk thresholds, overnight and pre-market, the short side, the tradable universe, the Phase 2 data vendor and broker. The architect's decisions in [wp-32-33-follow-ups.md](../plan/wp-32-33-follow-ups.md) (shadow plans, burn-in, the exercise preset, sizing, tick rounding) are not yet confirmed by the owner.

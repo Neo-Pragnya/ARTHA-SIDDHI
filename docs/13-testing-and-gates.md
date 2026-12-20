@@ -60,6 +60,7 @@ make e2e          # build the console, start the binary at a fixed seed, run Pla
 make docs-site    # build website/ and run the link checker
 make market-stats # statistical targets of 05 §11 and the null market's generator test (slow, release)
 make null-market  # the null-market checks of §5 rule 9 (slow, release; not part of make check or make gate)
+make cases        # the case library (11 §10): every case passes its expectations and stored hash, the catalogue is complete, the example pages are current
 make gate         # all of the above except bench
 ```
 
@@ -97,5 +98,6 @@ CI (GitHub Actions): `rust` (fmt, clippy, tests, contracts, determinism), `web` 
 | A11 | The documentation site builds with zero broken links | Link checker |
 | A12 | No outbound network call occurs during any test | Test run with the network denied where the platform allows; code search for clients |
 | A13 | On the null market nothing finds an edge: `make null-market` passes both checks of §5 rule 9 (WP-44) | `make null-market` output |
+| A14 | The case library passes: every case meets its expectations and stored output hash, every catalogue member has a case (or, for a non-enum member, a recorded reason in `cases/uncovered.toml`), and the example pages are current ([11 §10](11-evaluation-and-backtest.md), WP-46) | `make cases` output |
 
 A8 and A9 are statements about the pipeline on synthetic data. They show that inference carries information and that calibration works; they are not evidence of an edge.
