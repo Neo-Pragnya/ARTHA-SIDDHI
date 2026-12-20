@@ -53,6 +53,91 @@ export function checkText(c: RiskCheck): { value: string; limit: string } | null
 
 export const checkLabel = (code: RiskCode) => codeText(code).replace(/^\w/, (c) => c.toUpperCase());
 
+/** Plain-language meaning of every risk code (docs/09 §5): what must hold for the check to pass. */
+export const RISK_CODE_MEANING: Record<RiskCode, string> = {
+  environment_refused: 'Orders are allowed only in a backtest or paper run; anything else is refused.',
+  kill_switch: 'The kill switch must be armed, not engaged; while engaged no new entries are made.',
+  daily_loss_limit: "Today's loss as a share of equity at the open must stay below the daily loss limit.",
+  drawdown_limit: 'The fall from peak equity must stay below the maximum drawdown.',
+  stale_data: 'The latest quote and features must be no older than the maximum data age.',
+  halted: 'The symbol must not be halted.',
+  outside_session: 'Now must be inside the regular session (or pre-market when it is enabled).',
+  bucket_closed: "The plan's bucket must be the current bucket, enabled, and before its entry cut-off.",
+  side_not_allowed: 'Only long entries are allowed unless shorting is enabled.',
+  price_below_min: 'The entry price must be at or above the minimum price.',
+  pump_risk: 'The pump-pattern risk score must be below the blocking level.',
+  event_restricted: 'No restricted catalyst (offering, promotion) for the symbol in the last session.',
+  zero_quantity: 'Sizing must give more than zero shares.',
+  invalid_stop: 'A stop must exist below the entry and at least the minimum number of ticks away.',
+  insufficient_cash: 'Cost with the market buffer and fees must fit in available cash (settled minus reserved).',
+  bucket_envelope: "Used plus reserved plus this order must fit in the bucket's envelope for the day.",
+  position_cap: "The order's notional must not exceed the position cap as a share of equity at the open.",
+  symbol_concentration: 'Existing plus new exposure in the symbol must stay within its share of equity.',
+  sector_cap: 'Exposure to the sector after the order must stay within the sector share of equity.',
+  gross_exposure: 'Total exposure after the order must stay within the gross share of equity.',
+  max_open_positions: 'Positions plus working entries must be fewer than the maximum.',
+  open_risk: 'Risk to the stops across all positions, after the order, must stay within its share of equity.',
+  liquidity_cap: 'The quantity must not exceed the allowed fraction of 20-day average daily volume.',
+  spread_wide: 'The quoted spread must not be wider than the maximum.',
+  order_rate: 'Orders created in the last 60 seconds must be fewer than the per-minute maximum.',
+  duplicate_intent: "The order's idempotency key must not have been seen before.",
+  overnight_not_allowed: 'The order must not leave a position open past flat-by unless overnight holding is allowed.',
+};
+
+export type Comparator = '<' | '≤' | '≥' | '>';
+
+/**
+ * How a check's value is compared with its limit when it passes (docs/09 §5). Yes/no checks are absent. Assumes
+ * the loss and drawdown checks record the loss as a positive fraction.
+ */
+export const CHECK_COMPARATOR: Partial<Record<RiskCode, Comparator>> = {
+  daily_loss_limit: '<',
+  drawdown_limit: '<',
+  stale_data: '≤',
+  price_below_min: '≥',
+  pump_risk: '<',
+  zero_quantity: '>',
+  invalid_stop: '≥',
+  insufficient_cash: '≤',
+  bucket_envelope: '≤',
+  position_cap: '≤',
+  symbol_concentration: '≤',
+  sector_cap: '≤',
+  gross_exposure: '≤',
+  max_open_positions: '<',
+  open_risk: '≤',
+  liquidity_cap: '≤',
+  spread_wide: '≤',
+  order_rate: '<',
+};
+
+/**
+ * Whether the recorded result agrees with value against limit: true or false, or null for yes/no checks. A false
+ * here points at a gate (or recording) bug, so the console shows it.
+ */
+export function checkConsistent(c: RiskCheck): boolean | null {
+  const op = CHECK_COMPARATOR[c.code];
+  if (!op || !Number.isFinite(c.value) || !Number.isFinite(c.limit)) return null;
+  const eps = 1e-9 * Math.max(1, Math.abs(c.limit));
+  const holds =
+    op === '<'
+      ? c.value < c.limit - eps
+      : op === '≤'
+        ? c.value <= c.limit + eps
+        : op === '≥'
+          ? c.value >= c.limit - eps
+          : c.value > c.limit + eps;
+  return holds === c.passed;
+}
+
+/** The comparator as shown for a check's result: the pass comparator, or its negation when the check failed. */
+export function shownComparator(c: RiskCheck): string | null {
+  const op = CHECK_COMPARATOR[c.code];
+  if (!op) return null;
+  if (c.passed) return op;
+  return ({ '<': '≥', '≤': '>', '≥': '<', '>': '≤' } as const)[op];
+}
+
 // ─────────────────────────── evidence ───────────────────────────
 
 export interface EvidenceView {

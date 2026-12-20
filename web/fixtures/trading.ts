@@ -25,7 +25,7 @@ import type {
   TradePlan,
 } from '../src/lib/types.ts';
 import { BUCKETS, evidence, PLAYBOOKS, POLICY_DEFAULTS, prob, riskChecks } from './builders.ts';
-import type { Market } from './market.ts';
+import { type Market, nextWeekday } from './market.ts';
 
 const cents = (x: number) => Math.round(x * 100) / 100;
 
@@ -61,6 +61,8 @@ export class Account {
   realizedDay = 0;
   changes: Changes = noChanges();
   private planBorn = new Map<number, number>();
+  /** Notional bought per bucket this session: never decreases until the next session (docs/09 §3). */
+  private usedDay = new Map<BucketId, number>();
   private ids = { plan: 0, decision: 0, intent: 0, order: 0, fill: 0, trade: 0, oco: 0 };
 
   constructor(
@@ -279,8 +281,16 @@ export class Account {
     };
     this.allocations.set(p.id, alloc);
     this.setStatus(p, 'sized');
-    const fail: Parameters<typeof riskChecks>[1] =
-      qty === 0 ? ['zero_quantity'] : p.id % 5 === 3 ? [p.id % 2 ? 'spread_wide' : 'max_open_positions'] : [];
+    const envelope = cents((this.equityAtOpen * bucket.weight_num) / bucket.weight_den);
+    const overEnvelope = cents(this.bucketUsed(p.bucket) + qty * entry) > envelope;
+    const fail: Parameters<typeof riskChecks>[1] = [
+      ...(qty === 0
+        ? (['zero_quantity'] as const)
+        : p.id % 5 === 3
+          ? ([p.id % 2 ? 'spread_wide' : 'max_open_positions'] as const)
+          : []),
+      ...(overEnvelope ? (['bucket_envelope'] as const) : []),
+    ];
     const decision: RiskDecision = {
       id: ++this.ids.decision,
       subject: { type: 'plan', plan: p.id },
@@ -301,13 +311,18 @@ export class Account {
           symbol_concentration: (qty * entry) / eq,
           sector_cap: (qty * entry) / eq,
           gross_exposure: (this.gross() + qty * entry) / eq,
-          max_open_positions: p.id % 5 === 3 && p.id % 2 === 0 ? 8 : this.positions.size,
+          max_open_positions: qty > 0 && p.id % 5 === 3 && p.id % 2 === 0 ? 8 : this.positions.size,
           open_risk: (this.openRisk() + qty * perShare) / eq,
           liquidity_cap: qty / s.spec.adv,
-          spread_wide: p.id % 5 === 3 && p.id % 2 ? 31.5 : s.spec.spread_bps,
+          spread_wide: qty > 0 && p.id % 5 === 3 && p.id % 2 ? 31.5 : s.spec.spread_bps,
           order_rate: 1,
         },
         fail,
+        {
+          insufficient_cash: cents(this.cash.settled - this.cash.reserved),
+          bucket_envelope: envelope,
+          invalid_stop: 3 * s.spec.info.tick,
+        },
       ),
       policy_version: 1,
     };
@@ -405,6 +420,7 @@ export class Account {
     const fill = this.fill(entry, px, refPx);
     this.post('release', p.symbol, { reserved: -a.notional }, { order: entry.id });
     this.post('buy', p.symbol, { settled: -cents(px * entry.intent.qty) }, { fill: fill.id, order: entry.id });
+    this.usedDay.set(p.bucket, cents((this.usedDay.get(p.bucket) ?? 0) + px * entry.intent.qty));
     this.positions.set(p.symbol, {
       symbol: p.symbol,
       qty: entry.intent.qty,
@@ -487,7 +503,12 @@ export class Account {
     const px = cents(refPx * (1 - (reason === 'stop' ? 5e-4 : s.spec.spread_bps / 2e4)));
     const f = this.fill(exitOrder, px, refPx);
     const proceeds = cents(px * pos.qty);
-    this.post('sell', p.symbol, { unsettled: proceeds }, { fill: f.id, order: exitOrder.id, settles: this.m.day });
+    this.post(
+      'sell',
+      p.symbol,
+      { unsettled: proceeds },
+      { fill: f.id, order: exitOrder.id, settles: nextWeekday(this.m.day) },
+    );
     if (f.fees > 0) this.post('fee', p.symbol, { settled: -f.fees }, { fill: f.id });
     const gross = cents((px - pos.avg_px) * pos.qty);
     const net = cents(gross - f.fees);
@@ -532,6 +553,7 @@ export class Account {
       this.post('settle', null, { settled: this.cash.unsettled, unsettled: -this.cash.unsettled });
     this.equityAtOpen = this.equity();
     this.realizedDay = 0;
+    this.usedDay.clear();
   }
 
   // ─────────────────────────── reads ───────────────────────────
@@ -549,10 +571,9 @@ export class Account {
   equity(): number {
     return cents(this.cash.settled + this.cash.unsettled + this.gross());
   }
+  /** Notional bought in the bucket this session; exits do not refill the envelope (docs/08 §2 rule 3). */
   bucketUsed(b: BucketId): number {
-    let u = 0;
-    for (const p of this.positions.values()) if (p.bucket === b) u += p.cost;
-    return cents(u);
+    return this.usedDay.get(b) ?? 0;
   }
 
   snapshot(): PortfolioSnapshot {

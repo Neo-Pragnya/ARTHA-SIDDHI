@@ -277,9 +277,21 @@ export const RISK_ORDER: readonly [RiskCode, number][] = [
   ['overnight_not_allowed', 0],
 ];
 
-/** A full set of checks; `values` overrides a check's value, `fail` lists the codes that fail. */
-export function riskChecks(values: Partial<Record<RiskCode, number>>, fail: readonly RiskCode[] = []): RiskCheck[] {
-  return RISK_ORDER.map(([code, limit]) => ({ code, passed: !fail.includes(code), value: values[code] ?? 0, limit }));
+/**
+ * A full set of checks; `values` overrides a check's value, `fail` lists the codes that fail and `limits` overrides
+ * the default limit of a check (for limits that depend on the account, such as available cash).
+ */
+export function riskChecks(
+  values: Partial<Record<RiskCode, number>>,
+  fail: readonly RiskCode[] = [],
+  limits: Partial<Record<RiskCode, number>> = {},
+): RiskCheck[] {
+  return RISK_ORDER.map(([code, limit]) => ({
+    code,
+    passed: !fail.includes(code),
+    value: values[code] ?? 0,
+    limit: limits[code] ?? limit,
+  }));
 }
 
 export function evidence(
