@@ -19,6 +19,18 @@ artha-portfolio.workspace = true
 artha-risk.workspace = true
 artha-exec.workspace = true
 artha-eval.workspace = true
+# The output-stream hasher: SHA-256 over the JSON of every output event (docs/13 §3).
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+artha-core = { workspace = true, features = ["samples"] }
+criterion.workspace = true
+
+[[bench]]
+name = "kernel"
+harness = false
 
 [lints]
 workspace = true
