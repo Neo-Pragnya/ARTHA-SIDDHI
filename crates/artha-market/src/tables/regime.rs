@@ -11,7 +11,7 @@
 //!
 //! | Regime | Factor drift (annual) | Factor volatility (annual) | `c_M` | Trend-up tilt | Trend-down tilt | Range tilt |
 //! |---|---|---|---|---|---|---|
-//! | Bull | +18% | 11% | 1.00 | 1.3 | 0.7 | 1.0 |
+//! | Bull | +18% | 11% | 1.70 | 1.3 | 0.7 | 1.0 |
 //! | Chop | 0% | 14% | 1.00 | 1.0 | 1.0 | 1.2 |
 //! | Bear | −20% | 22% | 1.15 | 0.7 | 1.4 | 0.9 |
 //! | Stress | −60% | 42% | 1.45 | 0.5 | 1.8 | 0.6 |
@@ -48,7 +48,7 @@ pub const PARAMS: [RegimeParams; 4] = [
     RegimeParams {
         drift: 0.18,
         vol: 0.11,
-        loading: 1.00,
+        loading: 1.70,
         up_tilt: 1.3,
         down_tilt: 0.7,
         range_tilt: 1.0,

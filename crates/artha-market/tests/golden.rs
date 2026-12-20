@@ -8,8 +8,8 @@ use artha_core::time::TradingDay;
 use artha_market::{MarketProvider, SyntheticMarket};
 use sha2::{Digest, Sha256};
 
-const EVENTS_SHA256: &str = "264a6688311331a25db23679f3c51523b48ebc5aa6781c8c05d0e544da54044a";
-const WARMUP_SHA256: &str = "2fe8aa866854b45fb48b2ee0fe95b809d7e37121e434fe1084f79fd50a4286c9";
+const EVENTS_SHA256: &str = "f703e9ea264571db0a299dae42efc60eb2b608bc00127f689c93e0e4a3da0de7";
+const WARMUP_SHA256: &str = "bd9ba9cc3fde4c605e558ef3cd52b0632d1dbd82b28b5189f87df01b71cfd609";
 
 #[test]
 fn small_run_matches_golden_digest() {
