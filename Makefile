@@ -37,7 +37,8 @@ determinism: ## Double-run, speed-independence and shifted-future tests (WP-30/W
 
 BENCH_ARGS ?= --save-baseline local
 bench: ## criterion benchmarks; BENCH_ARGS="--baseline local" compares with a saved baseline (WP-31)
-	@$(ENV) cargo bench -p artha-engine -p artha-store -p artha-market -p siddhi-features -p siddhi-models --benches -- $(BENCH_ARGS)
+	@$(ENV) cargo bench -p artha-engine -p artha-store -p artha-market -p siddhi-features -p siddhi-models \
+	  --bench kernel --bench write_batch --bench session --bench minute_close --bench outcome -- $(BENCH_ARGS)
 
 E2E_PORT ?= 8797
 E2E_SEED ?= 7
