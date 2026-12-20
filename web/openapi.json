@@ -29,6 +29,17 @@
             }
           },
           {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Cursor returned with the previous page.",
@@ -84,6 +95,108 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Envelope_BacktestCreated"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backtests/compare": {
+      "get": {
+        "tags": [
+          "backtests"
+        ],
+        "summary": "Compare two reports seed by seed (refused unless both ran the same seeds, sessions, first day,\nburn-in and market settings; `unpaired=true` compares them as independent samples).",
+        "operationId": "compare",
+        "parameters": [
+          {
+            "name": "a",
+            "in": "query",
+            "description": "Report A (the baseline).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "b",
+            "in": "query",
+            "description": "Report B (differences are B − A).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "unpaired",
+            "in": "query",
+            "description": "Compare as two independent samples instead of seed by seed.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comparison",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Comparison"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backtests/sweeps/{sweep_id}": {
+      "get": {
+        "tags": [
+          "backtests"
+        ],
+        "summary": "The summary of a sweep (409 while a point is still queued or running).",
+        "operationId": "get_sweep",
+        "parameters": [
+          {
+            "name": "sweep_id",
+            "in": "path",
+            "description": "Sweep id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sweep",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SweepSummary"
                 }
               }
             }
@@ -183,6 +296,173 @@
         }
       }
     },
+    "/api/v1/cases": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "The case library, sorted by id.",
+        "operationId": "list_cases",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "description": "Only this group (`fill`, `risk`, …).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size (default 50, maximum 500).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor returned with the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cases",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Vec_CaseListItem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/{case_id}": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "One case: its file, expectations and last result.",
+        "operationId": "get_case",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "description": "Case id (`<group>.<name>`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_CaseDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/{case_id}/run": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Run a case: as stored paper runs to the end (every event kept, labelled `case: <id>`) with its\nexpectation results, or with `paused` as the active paper run, before its first session.",
+        "operationId": "run_case",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "description": "Case id (`<group>.<name>`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseRunBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_CaseRunResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/config/defaults": {
       "get": {
         "tags": [
@@ -197,6 +477,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Envelope_ConfigDefaults"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/config/keys": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Every key a `set` override may name (`POST /backtests` `set` and `sweep`, `artha backtest\n--set`), with its default value: dotted paths into the run configuration as it serialises.",
+        "operationId": "config_keys",
+        "responses": {
+          "200": {
+            "description": "Settable keys and their defaults",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Vec_ConfigKey"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -328,6 +639,17 @@
             "name": "limit",
             "in": "query",
             "description": "Page size (default 50, maximum 500).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
             "required": false,
             "schema": {
               "type": "integer",
@@ -546,6 +868,17 @@
             }
           },
           {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Cursor returned with the previous page.",
@@ -710,6 +1043,17 @@
             "name": "limit",
             "in": "query",
             "description": "Page size (default 50, maximum 500).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
             "required": false,
             "schema": {
               "type": "integer",
@@ -924,6 +1268,17 @@
             }
           },
           {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Cursor returned with the previous page.",
@@ -1098,6 +1453,17 @@
             }
           },
           {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Cursor returned with the previous page.",
@@ -1170,6 +1536,17 @@
             "name": "limit",
             "in": "query",
             "description": "Page size (default 50, maximum 500).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1442,6 +1819,17 @@
             "name": "limit",
             "in": "query",
             "description": "Page size (default 50, maximum 500).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
             "required": false,
             "schema": {
               "type": "integer",
@@ -2710,6 +3098,17 @@
             }
           },
           {
+            "name": "offset",
+            "in": "query",
+            "description": "Items to skip (default 0).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Cursor returned with the previous page.",
@@ -3162,7 +3561,21 @@
         "properties": {
           "report_id": {
             "type": "string",
-            "description": "Report id."
+            "description": "Report id (the first point's, for a sweep)."
+          },
+          "report_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every report queued, in grid order (one for a plain backtest)."
+          },
+          "sweep_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sweep id (`sw_…`), for a sweep: `GET /backtests/sweeps/{sweep_id}` once every point is done."
           }
         }
       },
@@ -3742,6 +4155,328 @@
           "calibrated"
         ]
       },
+      "CaseDetail": {
+        "type": "object",
+        "description": "`GET /cases/{id}`: the file, its expectations and its last result.",
+        "required": [
+          "id",
+          "group",
+          "file",
+          "case",
+          "expectations",
+          "stored_hashes"
+        ],
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/CaseFile",
+            "description": "The parsed case."
+          },
+          "expectations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expect"
+            },
+            "description": "The expectations, as in the file."
+          },
+          "file": {
+            "type": "string",
+            "description": "The case file's text (TOML)."
+          },
+          "group": {
+            "type": "string",
+            "description": "Group."
+          },
+          "id": {
+            "type": "string",
+            "description": "`<group>.<name>`."
+          },
+          "last": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CaseResult",
+                "description": "The last result of a run through the API in this server process."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stored_hashes": {
+            "type": "object",
+            "description": "The stored output hashes (`main`, `control`, `unit`).",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CaseFile": {
+        "type": "object",
+        "description": "A case file.",
+        "required": [
+          "id",
+          "title",
+          "shows",
+          "level"
+        ],
+        "properties": {
+          "control": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A second run: `[run]` with this table merged over it (the same plan approved, …)."
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Catalogue members this case demonstrates (`risk_code:daily_loss_limit`, …; see `catalogue`)."
+          },
+          "expect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expect"
+            },
+            "description": "Expectations; all must hold."
+          },
+          "explain": {
+            "$ref": "#/components/schemas/Explain",
+            "description": "Prose."
+          },
+          "id": {
+            "type": "string",
+            "description": "`<group>.<name>`; the group is the folder."
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level",
+            "description": "`run` or `unit`."
+          },
+          "run": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunSpec",
+                "description": "The scripted run (`level = \"run\"`)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shows": {
+            "type": "string",
+            "description": "The rule shown: a docs path with an anchor."
+          },
+          "title": {
+            "type": "string",
+            "description": "One line."
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Registered unit function (`level = \"unit\"`)."
+          },
+          "why_unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why a unit case cannot be a run (required for `level = \"unit\"`)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CaseListItem": {
+        "type": "object",
+        "description": "One entry of `GET /cases`.",
+        "required": [
+          "id",
+          "title",
+          "group",
+          "shows",
+          "level",
+          "covers",
+          "has_control"
+        ],
+        "properties": {
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Catalogue members the case demonstrates."
+          },
+          "group": {
+            "type": "string",
+            "description": "Group (the folder)."
+          },
+          "has_control": {
+            "type": "boolean",
+            "description": "Whether the case has a `[control]` run."
+          },
+          "id": {
+            "type": "string",
+            "description": "`<group>.<name>`."
+          },
+          "last_passed": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Pass or fail of its last run through the API in this server process; `null` if not run."
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level",
+            "description": "`run` or `unit`."
+          },
+          "shows": {
+            "type": "string",
+            "description": "The rule shown: a docs path with an anchor."
+          },
+          "title": {
+            "type": "string",
+            "description": "One line."
+          }
+        }
+      },
+      "CaseResult": {
+        "type": "object",
+        "description": "The result of one case.",
+        "required": [
+          "id",
+          "passed",
+          "expectations",
+          "hashes",
+          "stored_hashes",
+          "hash_ok",
+          "elapsed_ms"
+        ],
+        "properties": {
+          "elapsed_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wall time of the case, milliseconds.",
+            "minimum": 0
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the case could not run, if it could not."
+          },
+          "expectations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpectResult"
+            },
+            "description": "Every expectation with its observed value."
+          },
+          "hash_ok": {
+            "type": "boolean",
+            "description": "True when `hashes` equals `stored_hashes`."
+          },
+          "hashes": {
+            "type": "object",
+            "description": "Output hash per run (`main`, `control`; `unit` for a unit case).",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string",
+            "description": "Case id."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "True when every expectation held and the output hashes equal the stored ones."
+          },
+          "stored_hashes": {
+            "type": "object",
+            "description": "The stored hashes (`<id>.hash`); empty when the file is missing.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "worked": {
+            "description": "The worked numbers of a unit case."
+          }
+        }
+      },
+      "CaseRunBody": {
+        "type": "object",
+        "description": "`POST /cases/{id}/run`.",
+        "properties": {
+          "paused": {
+            "type": "boolean",
+            "description": "Start the main run as the active paper run, paused before its first session, with the\ncase's commands scheduled, instead of running it to the end (step it with the clock)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CaseRunResult": {
+        "type": "object",
+        "description": "Response of `POST /cases/{id}/run`.",
+        "required": [
+          "case_id",
+          "paused"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "description": "Case id."
+          },
+          "control_run_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunId",
+                "description": "The stored control run, when the case has one and was not started paused."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "True when the main run was started paused as the active paper run."
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CaseResult",
+                "description": "The expectation results and hash check (`null` when started paused)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunId",
+                "description": "The stored main run (`null` for a unit case)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "CashState": {
         "type": "object",
         "description": "Cash split by settlement state.",
@@ -3966,6 +4701,152 @@
           "session"
         ]
       },
+      "Command": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Place a manual order.",
+            "required": [
+              "symbol",
+              "side",
+              "qty",
+              "kind",
+              "type"
+            ],
+            "properties": {
+              "client_ref": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Server-generated reference returned by `POST /orders`; the risk decision and the orders\nthat follow carry it (docs/04 §7)."
+              },
+              "kind": {
+                "$ref": "#/components/schemas/OrderKind",
+                "description": "Order type."
+              },
+              "qty": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Shares."
+              },
+              "side": {
+                "$ref": "#/components/schemas/OrderSide",
+                "description": "Side."
+              },
+              "stop_px": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double",
+                "description": "Protective stop, if any."
+              },
+              "symbol": {
+                "$ref": "#/components/schemas/SymbolId",
+                "description": "Symbol."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "manual_order"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Cancel an order.",
+            "required": [
+              "order",
+              "type"
+            ],
+            "properties": {
+              "order": {
+                "$ref": "#/components/schemas/OrderId",
+                "description": "Order."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "cancel_order"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Close a position at market.",
+            "required": [
+              "symbol",
+              "type"
+            ],
+            "properties": {
+              "symbol": {
+                "$ref": "#/components/schemas/SymbolId",
+                "description": "Symbol."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "close_position"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Engage or re-arm the kill switch.",
+            "required": [
+              "engage",
+              "reason",
+              "type"
+            ],
+            "properties": {
+              "engage": {
+                "type": "boolean",
+                "description": "True to engage."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Reason."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "kill_switch"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Enable or disable a strategy.",
+            "required": [
+              "id",
+              "enabled",
+              "type"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "Enabled."
+              },
+              "id": {
+                "type": "string",
+                "description": "Strategy id."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_strategy_enabled"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A user command."
+      },
       "CommandAck": {
         "type": "object",
         "description": "`202` response to every command: applied at the next kernel step.",
@@ -3987,6 +4868,101 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "ComparedMetric": {
+        "type": "object",
+        "description": "One metric compared.",
+        "required": [
+          "metric",
+          "per_seed",
+          "n"
+        ],
+        "properties": {
+          "hi": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "95th percentile."
+          },
+          "lo": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "5th percentile of the bootstrap distribution of `mean_diff`."
+          },
+          "mean_diff": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Mean of `b − a` over seeds with both values (paired), or `mean(b) − mean(a)` (unpaired)."
+          },
+          "metric": {
+            "type": "string",
+            "description": "`net_return` (fraction), `expectancy_r` (R per trade), `max_drawdown` (fraction) or `trades` (count)."
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seeds behind `mean_diff` (paired: seeds with both values).",
+            "minimum": 0
+          },
+          "per_seed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeedValue"
+            },
+            "description": "Per seed, in seed order."
+          }
+        }
+      },
+      "Comparison": {
+        "type": "object",
+        "description": "Two reports compared.",
+        "required": [
+          "report_a",
+          "report_b",
+          "paired",
+          "resamples",
+          "metrics",
+          "notice"
+        ],
+        "properties": {
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparedMetric"
+            },
+            "description": "`net_return`, `expectancy_r`, `max_drawdown`, `trades`."
+          },
+          "notice": {
+            "type": "string",
+            "description": "The synthetic-market notice."
+          },
+          "paired": {
+            "type": "boolean",
+            "description": "True for a comparison paired by seed (same seeds, sessions and market)."
+          },
+          "report_a": {
+            "type": "string",
+            "description": "Report A."
+          },
+          "report_b": {
+            "type": "string",
+            "description": "Report B."
+          },
+          "resamples": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Bootstrap resamples behind each interval.",
+            "minimum": 0
           }
         }
       },
@@ -4052,6 +5028,23 @@
           }
         }
       },
+      "ConfigKey": {
+        "type": "object",
+        "description": "One settable key.",
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Dotted key."
+          },
+          "value": {
+            "description": "Its value in the server's defaults (no preset applied)."
+          }
+        }
+      },
       "Confusion": {
         "type": "object",
         "description": "Confusion matrix; rows are the truth, columns the label, both in `labels` order.",
@@ -4097,6 +5090,20 @@
             "format": "int32",
             "description": "Burn-in sessions per seed (default 20; 0 = none).",
             "minimum": 0
+          },
+          "enable_only": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Enable only these playbooks (as `artha backtest --strategies a,b`)."
+          },
+          "keep_events": {
+            "type": "boolean",
+            "description": "Store every event of each seed's run (plans, decisions, orders, …), not only trades,\nsummaries and session-close portfolio rows (as `artha backtest --keep-events`)."
           },
           "label": {
             "type": [
@@ -4158,6 +5165,13 @@
             "description": "Sessions per seed.",
             "minimum": 0
           },
+          "set": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Overrides by dotted key, applied after the presets and the section overrides (as\n`artha backtest --set key=value`): `{\"policy.kelly_enabled\": false, \"strategies.orb_long.target_r\": 2.5}`."
+          },
           "siddhi": {
             "type": [
               "object",
@@ -4193,6 +5207,13 @@
               "null"
             ],
             "description": "Strategies overrides."
+          },
+          "sweep": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A sweep (as `artha backtest --sweep key=v1,v2`): each key with its values; the grid of every\ncombination (keys in sorted order, the first varying slowest) runs as one report per point,\nat most 64 points."
           }
         },
         "additionalProperties": false
@@ -4768,7 +5789,21 @@
             "properties": {
               "report_id": {
                 "type": "string",
-                "description": "Report id."
+                "description": "Report id (the first point's, for a sweep)."
+              },
+              "report_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Every report queued, in grid order (one for a plain backtest)."
+              },
+              "sweep_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Sweep id (`sw_…`), for a sweep: `GET /backtests/sweeps/{sweep_id}` once every point is done."
               }
             }
           },
@@ -5037,6 +6072,143 @@
           }
         }
       },
+      "Envelope_CaseDetail": {
+        "type": "object",
+        "description": "The envelope of every successful response.",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "`GET /cases/{id}`: the file, its expectations and its last result.",
+            "required": [
+              "id",
+              "group",
+              "file",
+              "case",
+              "expectations",
+              "stored_hashes"
+            ],
+            "properties": {
+              "case": {
+                "$ref": "#/components/schemas/CaseFile",
+                "description": "The parsed case."
+              },
+              "expectations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Expect"
+                },
+                "description": "The expectations, as in the file."
+              },
+              "file": {
+                "type": "string",
+                "description": "The case file's text (TOML)."
+              },
+              "group": {
+                "type": "string",
+                "description": "Group."
+              },
+              "id": {
+                "type": "string",
+                "description": "`<group>.<name>`."
+              },
+              "last": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CaseResult",
+                    "description": "The last result of a run through the API in this server process."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "stored_hashes": {
+                "type": "object",
+                "description": "The stored output hashes (`main`, `control`, `unit`).",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Run, clock and paging information."
+          }
+        }
+      },
+      "Envelope_CaseRunResult": {
+        "type": "object",
+        "description": "The envelope of every successful response.",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Response of `POST /cases/{id}/run`.",
+            "required": [
+              "case_id",
+              "paused"
+            ],
+            "properties": {
+              "case_id": {
+                "type": "string",
+                "description": "Case id."
+              },
+              "control_run_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RunId",
+                    "description": "The stored control run, when the case has one and was not started paused."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "paused": {
+                "type": "boolean",
+                "description": "True when the main run was started paused as the active paper run."
+              },
+              "result": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CaseResult",
+                    "description": "The expectation results and hash check (`null` when started paused)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "run_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RunId",
+                    "description": "The stored main run (`null` for a unit case)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Run, clock and paging information."
+          }
+        }
+      },
       "Envelope_ClockState": {
         "type": "object",
         "description": "The envelope of every successful response.",
@@ -5166,6 +6338,63 @@
                     "type": "null"
                   }
                 ]
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Run, clock and paging information."
+          }
+        }
+      },
+      "Envelope_Comparison": {
+        "type": "object",
+        "description": "The envelope of every successful response.",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Two reports compared.",
+            "required": [
+              "report_a",
+              "report_b",
+              "paired",
+              "resamples",
+              "metrics",
+              "notice"
+            ],
+            "properties": {
+              "metrics": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ComparedMetric"
+                },
+                "description": "`net_return`, `expectancy_r`, `max_drawdown`, `trades`."
+              },
+              "notice": {
+                "type": "string",
+                "description": "The synthetic-market notice."
+              },
+              "paired": {
+                "type": "boolean",
+                "description": "True for a comparison paired by seed (same seeds, sessions and market)."
+              },
+              "report_a": {
+                "type": "string",
+                "description": "Report A."
+              },
+              "report_b": {
+                "type": "string",
+                "description": "Report B."
+              },
+              "resamples": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Bootstrap resamples behind each interval.",
+                "minimum": 0
               }
             }
           },
@@ -6634,6 +7863,61 @@
           }
         }
       },
+      "Envelope_SweepSummary": {
+        "type": "object",
+        "description": "The envelope of every successful response.",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The sweep report: one stored backtest report per grid point (`<data_dir>/runs/<sweep_id>/sweep.json`).",
+            "required": [
+              "sweep_id",
+              "keys",
+              "points",
+              "notice"
+            ],
+            "properties": {
+              "keys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Swept keys, slowest-varying first."
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Label shared by every point."
+              },
+              "notice": {
+                "type": "string",
+                "description": "The fixed synthetic-data sentence."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SweepPoint"
+                },
+                "description": "Points in grid order."
+              },
+              "sweep_id": {
+                "type": "string",
+                "description": "Sweep id (`sw_…`)."
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Run, clock and paging information."
+          }
+        }
+      },
       "Envelope_SymbolDetail": {
         "type": "object",
         "description": "The envelope of every successful response.",
@@ -6943,6 +8227,10 @@
                 "description": "Minute of session of the realised low.",
                 "minimum": 0
               },
+              "scripted": {
+                "type": "boolean",
+                "description": "True when a `path` script drew this symbol-day (WP-46): `day_type` is then the type that was\ndrawn before the script replaced the price line, and says nothing about the bars. Omitted\nwhen false."
+              },
               "sigma_day": {
                 "type": "number",
                 "format": "double",
@@ -7188,6 +8476,76 @@
           }
         }
       },
+      "Envelope_Vec_CaseListItem": {
+        "type": "object",
+        "description": "The envelope of every successful response.",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One entry of `GET /cases`.",
+              "required": [
+                "id",
+                "title",
+                "group",
+                "shows",
+                "level",
+                "covers",
+                "has_control"
+              ],
+              "properties": {
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Catalogue members the case demonstrates."
+                },
+                "group": {
+                  "type": "string",
+                  "description": "Group (the folder)."
+                },
+                "has_control": {
+                  "type": "boolean",
+                  "description": "Whether the case has a `[control]` run."
+                },
+                "id": {
+                  "type": "string",
+                  "description": "`<group>.<name>`."
+                },
+                "last_passed": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "description": "Pass or fail of its last run through the API in this server process; `null` if not run."
+                },
+                "level": {
+                  "$ref": "#/components/schemas/Level",
+                  "description": "`run` or `unit`."
+                },
+                "shows": {
+                  "type": "string",
+                  "description": "The rule shown: a docs path with an anchor."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "One line."
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Run, clock and paging information."
+          }
+        }
+      },
       "Envelope_Vec_CatalystItem": {
         "type": "object",
         "description": "The envelope of every successful response.",
@@ -7242,6 +8600,40 @@
                 "ts": {
                   "$ref": "#/components/schemas/Ts",
                   "description": "Publication time."
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Run, clock and paging information."
+          }
+        }
+      },
+      "Envelope_Vec_ConfigKey": {
+        "type": "object",
+        "description": "The envelope of every successful response.",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One settable key.",
+              "required": [
+                "key",
+                "value"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Dotted key."
+                },
+                "value": {
+                  "description": "Its value in the server's defaults (no preset applied)."
                 }
               }
             }
@@ -8629,6 +10021,104 @@
           "kill"
         ]
       },
+      "Expect": {
+        "allOf": [
+          {
+            "type": "object",
+            "description": "Field matchers: a value (exact; numbers within half a micro-unit), `{min, max}`,\n`{one_of = […]}`, `{contains = x}`, `{not = x}`, `{absent = true}`."
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "note"
+            ],
+            "properties": {
+              "count": {
+                "description": "How many rows must match every key (default: at least one)."
+              },
+              "kind": {
+                "type": "string",
+                "description": "Row kind (`plan`, `fill`, `decision`, …; docs/11 §10)."
+              },
+              "note": {
+                "type": "string",
+                "description": "The rule of the specification this expectation states."
+              },
+              "run": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "`main` (default) or `control`."
+              }
+            }
+          }
+        ],
+        "description": "One expectation: a `kind` of row, keys that a row must match, how many rows must match, and\nthe rule it states."
+      },
+      "ExpectResult": {
+        "type": "object",
+        "description": "The result of one expectation.",
+        "required": [
+          "kind",
+          "run",
+          "note",
+          "passed",
+          "matched",
+          "count",
+          "expected",
+          "observed"
+        ],
+        "properties": {
+          "count": {
+            "description": "The count required (`{\"min\": 1}` by default)."
+          },
+          "expected": {
+            "type": "object",
+            "description": "The keys and their expected values."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Row kind."
+          },
+          "matched": {
+            "type": "integer",
+            "description": "Rows that matched every key.",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string",
+            "description": "The rule stated."
+          },
+          "observed": {
+            "description": "The observed values at those keys, from the first matching row (or, when none matched, the\nfirst row that matched the selector keys); a string when no row came close."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "True when it held."
+          },
+          "run": {
+            "type": "string",
+            "description": "`main` or `control`."
+          }
+        }
+      },
+      "Explain": {
+        "type": "object",
+        "description": "Prose of a case.",
+        "properties": {
+          "setup": {
+            "type": "string",
+            "description": "The setup in words (what the scripts and commands do)."
+          },
+          "text": {
+            "type": "string",
+            "description": "Why the result is what it is, with the rule's formula."
+          }
+        },
+        "additionalProperties": false
+      },
       "FeatureSet": {
         "type": "object",
         "description": "All features of one symbol at one instant.",
@@ -9741,6 +11231,14 @@
           "settle"
         ]
       },
+      "Level": {
+        "type": "string",
+        "description": "How a case is executed.",
+        "enum": [
+          "run",
+          "unit"
+        ]
+      },
       "ManualOrderAck": {
         "type": "object",
         "description": "`202` response of `POST /runs/{id}/orders`: the command acknowledgement and the order's reference.",
@@ -10007,6 +11505,15 @@
           "synthetic": {
             "type": "boolean",
             "description": "Always true in Phase 1: every value comes from the synthetic market."
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Items in the whole list (all pages, with the filters applied), on every list endpoint;\n`null` elsewhere.",
+            "minimum": 0
           }
         }
       },
@@ -12577,6 +14084,121 @@
           "backtest"
         ]
       },
+      "RunSpec": {
+        "type": "object",
+        "description": "The `[run]` block: the body of `POST /runs` without `mode`, plus scheduled commands.",
+        "required": [
+          "seed",
+          "sessions"
+        ],
+        "properties": {
+          "burn_in_sessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Burn-in sessions (cases default to 0, not the run default of 20: a case states what it learns from).",
+            "minimum": 0
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledCommand"
+            },
+            "description": "Commands applied at fixed times."
+          },
+          "market": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Market overrides (partial `MarketConfig`, scripts included)."
+          },
+          "market_preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketPreset",
+                "description": "Market preset (`standard`, `hard`, `null`)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Policy overrides."
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "Preset (`exercise`)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "screener": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Screener overrides."
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Master seed.",
+            "minimum": 0
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Reported sessions.",
+            "minimum": 0
+          },
+          "siddhi": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Inference overrides."
+          },
+          "start_day": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TradingDay",
+                "description": "First reported trading day (default 2025-01-02)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starting_cash": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Money",
+                "description": "Opening deposit, dollars."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "strategies": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Strategies overrides."
+          }
+        },
+        "additionalProperties": false
+      },
       "RunStatus": {
         "type": "string",
         "description": "Life-cycle state of a run.",
@@ -12589,6 +14211,34 @@
           "interrupted",
           "failed"
         ]
+      },
+      "ScheduledCommand": {
+        "type": "object",
+        "description": "A command applied during a case run at a fixed time.",
+        "required": [
+          "day_offset",
+          "minute",
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "$ref": "#/components/schemas/Command",
+            "description": "The command, as `POST /runs/{id}/…` would queue it."
+          },
+          "day_offset": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Reported session (0 = the first).",
+            "minimum": 0
+          },
+          "minute": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Regular minute (0 = 09:30): the command applies after the bar that closes at this minute.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "ScoreWeights": {
         "type": "object",
@@ -13123,6 +14773,213 @@
                 ]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "One symbol-day follows a scripted price line (WP-46): the latent regular-session price is the\npiecewise-linear line through `waypoints` (minute of session 0–390, price in dollars), plus\n`noise` times the symbol's own simulated increments. The close of regular minute `r` is the\nline at minute `r + 1`, rounded to the tick, when `noise = 0`.",
+            "required": [
+              "symbol",
+              "day_offset",
+              "waypoints",
+              "type"
+            ],
+            "properties": {
+              "day_offset": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Sessions after the first trading session (burn-in and warm-up sessions are negative and\ncannot be scripted).",
+                "minimum": 0
+              },
+              "noise": {
+                "type": "number",
+                "format": "double",
+                "description": "Share of the symbol's simulated wiggle kept around the line (0–1; 0 = the line itself)."
+              },
+              "open_gap": {
+                "type": "boolean",
+                "description": "True (default): the first waypoint is an absolute price, and its distance from the\nprevious close is the opening gap. False: every waypoint price is scaled by\n`previous close / first waypoint price`, so the line starts at the previous close."
+              },
+              "symbol": {
+                "$ref": "#/components/schemas/SymbolId",
+                "description": "Symbol."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "path"
+                ]
+              },
+              "volume_mult": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "description": "Optional `(minute, multiplier)` points of a piecewise-linear volume multiplier."
+              },
+              "waypoints": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "description": "`(minute of session, price)` points, minutes strictly increasing, prices positive."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One symbol is halted for `minutes` minutes from the close of regular minute `minute`\n(WP-46): a `HaltChange` pair, flat bars without quotes, then a reopening bar at the latent price.",
+            "required": [
+              "symbol",
+              "day_offset",
+              "minute",
+              "minutes",
+              "type"
+            ],
+            "properties": {
+              "day_offset": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Sessions after the first trading session.",
+                "minimum": 0
+              },
+              "minute": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Regular minute (0 = 09:30) whose close starts the halt.",
+                "minimum": 0
+              },
+              "minutes": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Halt length in minutes (at least 1).",
+                "minimum": 0
+              },
+              "symbol": {
+                "$ref": "#/components/schemas/SymbolId",
+                "description": "Symbol."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "halt"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One symbol-day's quoted spread parameter is `bps` instead of its own (WP-46).",
+            "required": [
+              "symbol",
+              "day_offset",
+              "bps",
+              "type"
+            ],
+            "properties": {
+              "bps": {
+                "type": "number",
+                "format": "double",
+                "description": "Base spread in basis points (the quote rule of docs/05 §7 widens it at the open)."
+              },
+              "day_offset": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Sessions after the first trading session.",
+                "minimum": 0
+              },
+              "symbol": {
+                "$ref": "#/components/schemas/SymbolId",
+                "description": "Symbol."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "spread"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One symbol-day's volume is multiplied by `mult` (WP-46).",
+            "required": [
+              "symbol",
+              "day_offset",
+              "mult",
+              "type"
+            ],
+            "properties": {
+              "day_offset": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Sessions after the first trading session.",
+                "minimum": 0
+              },
+              "mult": {
+                "type": "number",
+                "format": "double",
+                "description": "Multiplier (positive)."
+              },
+              "symbol": {
+                "$ref": "#/components/schemas/SymbolId",
+                "description": "Symbol."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "volume"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No bars or quotes are delivered for one symbol for `minutes` minutes from regular minute\n`from_minute` (WP-46). The latent price keeps moving; the next delivered bar shows the move.",
+            "required": [
+              "symbol",
+              "day_offset",
+              "from_minute",
+              "minutes",
+              "type"
+            ],
+            "properties": {
+              "day_offset": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Sessions after the first trading session.",
+                "minimum": 0
+              },
+              "from_minute": {
+                "type": "integer",
+                "format": "int32",
+                "description": "First regular minute (0 = 09:30) without a bar.",
+                "minimum": 0
+              },
+              "minutes": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Minutes without a bar.",
+                "minimum": 0
+              },
+              "symbol": {
+                "$ref": "#/components/schemas/SymbolId",
+                "description": "Symbol."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "stale"
+                ]
+              }
+            }
           }
         ],
         "description": "A fixed overlay on the stochastic market (docs/05 §9)."
@@ -13210,6 +15067,45 @@
         ],
         "description": "Seeds of `POST /backtests`: a list, or a range `{ from, count }`."
       },
+      "SeedValue": {
+        "type": "object",
+        "description": "One seed's value of a metric in each report and the difference `b − a`.",
+        "required": [
+          "seed"
+        ],
+        "properties": {
+          "a": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Value in report A (`None`: the seed is not in A, or the metric is undefined there)."
+          },
+          "b": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Value in report B."
+          },
+          "diff": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "`b − a` when both exist (paired comparisons only)."
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seed.",
+            "minimum": 0
+          }
+        }
+      },
       "Session": {
         "type": "string",
         "description": "Part of the trading day an instant falls in.",
@@ -13219,6 +15115,23 @@
           "post",
           "closed"
         ]
+      },
+      "SetEntry": {
+        "type": "object",
+        "description": "One `key = value` of a sweep point.",
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Dotted key."
+          },
+          "value": {
+            "description": "Value."
+          }
+        }
       },
       "SettlementDue": {
         "type": "object",
@@ -13952,6 +15865,117 @@
           }
         },
         "additionalProperties": false
+      },
+      "SweepPoint": {
+        "type": "object",
+        "description": "One grid point of a sweep and its headline results.",
+        "required": [
+          "report_id",
+          "set",
+          "config_hash",
+          "trades",
+          "net_median",
+          "trials"
+        ],
+        "properties": {
+          "config_hash": {
+            "type": "string",
+            "description": "Configuration hash."
+          },
+          "dsr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Deflated Sharpe ratio."
+          },
+          "expectancy_r": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Pooled expectancy in R (`None` below 30 trades)."
+          },
+          "net_median": {
+            "type": "number",
+            "format": "double",
+            "description": "Median net return across seeds."
+          },
+          "report_id": {
+            "type": "string",
+            "description": "Report of this point."
+          },
+          "set": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetEntry"
+            },
+            "description": "The swept keys' values at this point."
+          },
+          "sharpe": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Pooled annualised Sharpe."
+          },
+          "trades": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Trades, all seeds.",
+            "minimum": 0
+          },
+          "trials": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Trials counted against this point (the grid's distinct configurations plus earlier ones).",
+            "minimum": 0
+          }
+        }
+      },
+      "SweepSummary": {
+        "type": "object",
+        "description": "The sweep report: one stored backtest report per grid point (`<data_dir>/runs/<sweep_id>/sweep.json`).",
+        "required": [
+          "sweep_id",
+          "keys",
+          "points",
+          "notice"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Swept keys, slowest-varying first."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Label shared by every point."
+          },
+          "notice": {
+            "type": "string",
+            "description": "The fixed synthetic-data sentence."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SweepPoint"
+            },
+            "description": "Points in grid order."
+          },
+          "sweep_id": {
+            "type": "string",
+            "description": "Sweep id (`sw_…`)."
+          }
+        }
       },
       "SymbolDetail": {
         "type": "object",
@@ -14755,6 +16779,10 @@
             "description": "Minute of session of the realised low.",
             "minimum": 0
           },
+          "scripted": {
+            "type": "boolean",
+            "description": "True when a `path` script drew this symbol-day (WP-46): `day_type` is then the type that was\ndrawn before the script replaced the price line, and says nothing about the bars. Omitted\nwhen false."
+          },
           "sigma_day": {
             "type": "number",
             "format": "double",
@@ -14861,7 +16889,11 @@
     },
     {
       "name": "backtests",
-      "description": "Multi-seed backtests"
+      "description": "Multi-seed backtests, sweeps and paired comparisons"
+    },
+    {
+      "name": "cases",
+      "description": "The case library: worked examples that are also tests"
     }
   ]
 }

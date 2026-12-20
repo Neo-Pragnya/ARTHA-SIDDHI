@@ -76,7 +76,7 @@ pub async fn list_runs(
             trades: last.as_ref().map(|d| d.summary.overall.trades),
         })
         .collect();
-    Ok(ok(items, Meta::system().cursor(res.next_cursor)))
+    Ok(ok(items, Meta::system().cursor(res.next_cursor).total(res.total)))
 }
 
 /// Create a run. A paper run becomes the active run (409 while another one can still step).

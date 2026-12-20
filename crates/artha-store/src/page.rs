@@ -17,6 +17,8 @@ pub struct Page {
     pub limit: Option<u32>,
     /// Cursor of the previous page's last item; `None` for the first page.
     pub cursor: Option<String>,
+    /// Items to skip before the page starts (after the cursor, when both are given); `None` = 0.
+    pub offset: Option<u32>,
 }
 
 impl Page {
@@ -25,6 +27,7 @@ impl Page {
         Self {
             limit: Some(limit),
             cursor: None,
+            offset: None,
         }
     }
 
@@ -33,6 +36,7 @@ impl Page {
         Self {
             limit: Some(limit),
             cursor: Some(cursor.into()),
+            offset: None,
         }
     }
 
@@ -49,6 +53,8 @@ pub struct Paged<T> {
     pub items: Vec<T>,
     /// Cursor for the next page (`meta.next_cursor`); `None` on the last page.
     pub next_cursor: Option<String>,
+    /// Items matching the filters in the whole list, ignoring the cursor, offset and limit (`meta.total`).
+    pub total: u64,
 }
 
 /// Encodes the key `key` of list `list` as an opaque cursor.

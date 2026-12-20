@@ -107,14 +107,14 @@ pub async fn plans(
             Ok((res, allocs))
         })
         .await?;
-    let next = res.next_cursor;
+    let (next, total) = (res.next_cursor, res.total);
     let items = res
         .items
         .into_iter()
         .zip(allocs)
         .map(|(plan, a)| PlanItem::new(&u, plan, a.as_ref()))
         .collect();
-    Ok(ok(items, ctx.meta().cursor(next)))
+    Ok(ok(items, ctx.meta().cursor(next).total(total)))
 }
 
 /// The whole trail of one plan.
@@ -159,7 +159,7 @@ pub async fn abstentions(
         .readers
         .read(move |r| r.abstentions(&id, &f, &page))
         .await?;
-    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor)))
+    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor).total(res.total)))
 }
 
 /// Risk decisions, newest first.
@@ -179,7 +179,7 @@ pub async fn decisions(
     };
     let (id, page) = (ctx.id().clone(), p.page());
     let res = state.0.readers.read(move |r| r.decisions(&id, &f, &page)).await?;
-    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor)))
+    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor).total(res.total)))
 }
 
 /// The run's policy.

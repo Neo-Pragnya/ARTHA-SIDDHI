@@ -94,7 +94,6 @@ pub struct Expect {
     pub note: String,
     /// How many rows must match every key (default: at least one).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(value_type = Option<Object>)]
     pub count: Option<serde_json::Value>,
     /// Field matchers: a value (exact; numbers within half a micro-unit), `{min, max}`,
     /// `{one_of = […]}`, `{contains = x}`, `{not = x}`, `{absent = true}`.

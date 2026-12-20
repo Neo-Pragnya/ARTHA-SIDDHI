@@ -39,7 +39,6 @@ pub struct CaseResult {
     /// Why the case could not run, if it could not.
     pub error: Option<String>,
     /// The worked numbers of a unit case.
-    #[schema(value_type = Option<Object>)]
     pub worked: Option<Value>,
 }
 

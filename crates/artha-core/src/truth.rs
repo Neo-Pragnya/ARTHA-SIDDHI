@@ -41,6 +41,7 @@ pub struct TruthSymbolDay {
     /// drawn before the script replaced the price line, and says nothing about the bars. Omitted
     /// when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "openapi", schema(required = false))]
     pub scripted: bool,
 }
 

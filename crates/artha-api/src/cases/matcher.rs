@@ -57,14 +57,12 @@ pub struct ExpectResult {
     /// Rows that matched every key.
     pub matched: usize,
     /// The count required (`{"min": 1}` by default).
-    #[schema(value_type = Object)]
     pub count: Value,
     /// The keys and their expected values.
     #[schema(value_type = Object)]
     pub expected: BTreeMap<String, Value>,
     /// The observed values at those keys, from the first matching row (or, when none matched, the
     /// first row that matched the selector keys); a string when no row came close.
-    #[schema(value_type = Object)]
     pub observed: Value,
 }
 

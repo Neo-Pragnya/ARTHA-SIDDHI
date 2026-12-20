@@ -1,6 +1,7 @@
 //! The REST endpoints of docs/04, one module per section, and the helpers they share.
 
 pub mod backtests;
+pub mod cases;
 pub mod evaluation;
 pub mod market;
 pub mod plans;

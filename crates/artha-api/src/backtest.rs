@@ -411,7 +411,6 @@ pub struct SetEntry {
     /// Dotted key.
     pub key: String,
     /// Value.
-    #[schema(value_type = Object)]
     pub value: serde_json::Value,
 }
 

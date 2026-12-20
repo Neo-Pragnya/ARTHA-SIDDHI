@@ -520,13 +520,37 @@ pub struct CreateBacktestBody {
     #[serde(default)]
     #[schema(value_type = Option<Object>)]
     pub screener: Option<serde_json::Value>,
+    /// Store every event of each seed's run (plans, decisions, orders, …), not only trades,
+    /// summaries and session-close portfolio rows (as `artha backtest --keep-events`).
+    #[serde(default)]
+    pub keep_events: bool,
+    /// Overrides by dotted key, applied after the presets and the section overrides (as
+    /// `artha backtest --set key=value`): `{"policy.kelly_enabled": false, "strategies.orb_long.target_r": 2.5}`.
+    #[serde(default)]
+    #[schema(value_type = Option<Object>)]
+    pub set: Option<BTreeMap<String, serde_json::Value>>,
+    /// Enable only these playbooks (as `artha backtest --strategies a,b`).
+    #[serde(default)]
+    pub enable_only: Option<Vec<String>>,
+    /// A sweep (as `artha backtest --sweep key=v1,v2`): each key with its values; the grid of every
+    /// combination (keys in sorted order, the first varying slowest) runs as one report per point,
+    /// at most 64 points.
+    #[serde(default)]
+    #[schema(value_type = Option<Object>)]
+    pub sweep: Option<BTreeMap<String, Vec<serde_json::Value>>>,
 }
 
 /// `202` response of `POST /backtests`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct BacktestCreated {
-    /// Report id.
+    /// Report id (the first point's, for a sweep).
     pub report_id: String,
+    /// Every report queued, in grid order (one for a plain backtest).
+    #[serde(default)]
+    pub report_ids: Vec<String>,
+    /// Sweep id (`sw_…`), for a sweep: `GET /backtests/sweeps/{sweep_id}` once every point is done.
+    #[serde(default)]
+    pub sweep_id: Option<String>,
 }
 
 /// One entry of `GET /backtests`.

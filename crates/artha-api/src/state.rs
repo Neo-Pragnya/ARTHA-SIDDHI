@@ -311,6 +311,8 @@ pub struct ServerOptions {
     pub backtest_workers: usize,
     /// Access token required on every request (only when remote binding is allowed).
     pub access_token: Option<String>,
+    /// The case library (`<dir>/<group>/<name>.toml`; `artha --cases`, default `cases`).
+    pub cases_dir: PathBuf,
 }
 
 impl ServerOptions {
@@ -324,6 +326,7 @@ impl ServerOptions {
             backtest_workers: std::thread::available_parallelism()
                 .map_or(2, |n| n.get().saturating_sub(1).max(1)),
             access_token: None,
+            cases_dir: PathBuf::from("cases"),
         }
     }
 
@@ -351,6 +354,8 @@ pub(crate) struct Inner {
     pub run_seq: AtomicU64,
     pub client_seq: AtomicU64,
     pub create_lock: tokio::sync::Mutex<()>,
+    /// The last result of each case run through the API in this process.
+    pub case_results: Mutex<BTreeMap<String, crate::cases::runner::CaseResult>>,
 }
 
 impl std::fmt::Debug for AppState {
@@ -408,6 +413,7 @@ impl AppState {
             truth_reports: Mutex::new(BTreeMap::new()),
             run_seq: AtomicU64::new(0),
             client_seq: AtomicU64::new(1),
+            case_results: Mutex::new(BTreeMap::new()),
             create_lock: tokio::sync::Mutex::new(()),
         })))
     }

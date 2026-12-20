@@ -217,6 +217,20 @@ fn locate<'a>(v: &'a mut Value, path: &str, strategies: bool) -> Option<&'a mut 
     (!segs.is_empty()).then_some(cur)
 }
 
+/// The value at a settable key in a serialised run configuration (`null` if absent).
+pub fn default_of(root: &Value, key: &str) -> Value {
+    let (h, rest) = head(key);
+    let Some(mut v) = root.get(h).cloned() else {
+        return Value::Null;
+    };
+    if rest.is_empty() {
+        return v;
+    }
+    locate(&mut v, rest, h == "strategies")
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
 /// Every settable key of `cfg`, for the near-match message and the console's key list: leaf paths
 /// of each section (playbooks as `strategies.<id>.enabled` and `strategies.<id>.params.<name>`)
 /// and the top-level fields.

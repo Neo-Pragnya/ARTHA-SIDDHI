@@ -1,17 +1,20 @@
 //! Backtests (docs/04 §8): queued on the worker pool, reports stored.
 
 use super::{Ok200, ok};
-use crate::backtest::{BacktestPlan, report_id};
+use crate::backtest::{
+    BacktestPlan, SweepHead, SweepSummary, compare_reports, read_sweep_file, report_id, sweep_id,
+};
 use crate::dto::{BacktestCreated, BacktestListItem, CreateBacktestBody, Deleted};
 use crate::envelope::{Envelope, Meta, PageQuery};
 use crate::error::{ApiError, ApiResult, ErrorBody};
 use crate::extract::Json;
 use crate::extract::{Path, Query};
 use crate::state::{AppState, RunOverrides};
-use artha_core::eval::BacktestReport;
+use artha_core::eval::{BacktestReport, Comparison};
 use artha_core::run::RunMode;
 use axum::extract::State;
 use axum::http::StatusCode;
+use serde::Deserialize;
 use std::sync::atomic::Ordering;
 
 /// Most seeds one backtest may have.
@@ -30,48 +33,134 @@ pub async fn create_backtest(
             "between 1 and {MAX_SEEDS} seeds"
         )));
     }
-    let overrides = RunOverrides {
-        market: body.market,
-        policy: body.policy,
-        strategies: body.strategies,
-        siddhi: body.siddhi,
-        screener: body.screener,
-        burn_in_sessions: body.burn_in_sessions,
-        preset: body.preset,
-        market_preset: body.market_preset,
-        sets: Vec::new(),
-    };
-    let mut configs = Vec::with_capacity(seeds.len());
-    for seed in seeds {
-        configs.push(state.0.defaults.config(
-            state.next_run_id(),
-            RunMode::Backtest,
-            seed,
-            body.sessions,
-            body.start_day,
-            body.starting_cash,
-            body.label.clone(),
-            &overrides,
-        )?);
+    let mut base_sets: Vec<crate::methods::Set> = Vec::new();
+    if let Some(ids) = &body.enable_only {
+        base_sets.extend(crate::methods::only_strategies(&state.0.defaults, ids)?);
     }
-    let rid = report_id(
-        u64::try_from(crate::envelope::wall_now().0).unwrap_or(0) << 8
-            | (state.0.run_seq.fetch_add(1, Ordering::Relaxed) & 0xff),
-    );
-    let plan = BacktestPlan {
-        report_id: rid.clone(),
-        label: body.label,
-        configs,
-        keep_events: false,
-    };
-    state
-        .0
-        .backtests
-        .submit(plan, state.store().clone(), state.options().data_dir.clone())?;
+    if let Some(set) = &body.set {
+        base_sets.extend(set.iter().map(|(k, v)| (k.clone(), v.clone())));
+    }
+    let sweeps: Vec<(String, Vec<serde_json::Value>)> =
+        body.sweep.clone().unwrap_or_default().into_iter().collect();
+    if sweeps.iter().any(|(_, v)| v.is_empty()) {
+        return Err(ApiError::unprocessable(
+            "every swept key needs at least one value",
+        ));
+    }
+    let points = crate::methods::grid(&sweeps)?;
+    if points.len() * seeds.len() > MAX_SEEDS {
+        return Err(ApiError::unprocessable(format!(
+            "points x seeds is {}; at most {MAX_SEEDS}",
+            points.len() * seeds.len()
+        )));
+    }
+    let stamp = u64::try_from(crate::envelope::wall_now().0).unwrap_or(0) << 16
+        | (state.0.run_seq.fetch_add(1, Ordering::Relaxed) & 0xff) << 8;
+    let mut plans = Vec::with_capacity(points.len());
+    for (p, point) in points.iter().enumerate() {
+        let mut sets = base_sets.clone();
+        sets.extend(point.iter().cloned());
+        let overrides = RunOverrides {
+            market: body.market.clone(),
+            policy: body.policy.clone(),
+            strategies: body.strategies.clone(),
+            siddhi: body.siddhi.clone(),
+            screener: body.screener.clone(),
+            burn_in_sessions: body.burn_in_sessions,
+            preset: body.preset,
+            market_preset: body.market_preset,
+            sets,
+        };
+        let mut configs = Vec::with_capacity(seeds.len());
+        for seed in &seeds {
+            configs.push(state.0.defaults.config(
+                state.next_run_id(),
+                RunMode::Backtest,
+                *seed,
+                body.sessions,
+                body.start_day,
+                body.starting_cash,
+                body.label.clone(),
+                &overrides,
+            )?);
+        }
+        plans.push(BacktestPlan {
+            report_id: report_id(stamp + p as u64),
+            label: body.label.clone(),
+            configs,
+            keep_events: body.keep_events,
+        });
+    }
+    let report_ids: Vec<String> = plans.iter().map(|p| p.report_id.clone()).collect();
+    let head = (!sweeps.is_empty()).then(|| SweepHead {
+        sweep_id: sweep_id(stamp | 0xff),
+        label: body.label.clone(),
+        keys: sweeps.iter().map(|(k, _)| k.clone()).collect(),
+        points,
+    });
+    let sweep = head.as_ref().map(|h| h.sweep_id.clone());
+    state.0.backtests.submit_sweep(
+        plans,
+        head,
+        state.store().clone(),
+        state.options().data_dir.clone(),
+    )?;
     Ok((
         StatusCode::ACCEPTED,
-        ok(BacktestCreated { report_id: rid }, Meta::system()),
+        ok(
+            BacktestCreated {
+                report_id: report_ids[0].clone(),
+                report_ids,
+                sweep_id: sweep,
+            },
+            Meta::system(),
+        ),
     ))
+}
+
+/// `GET /backtests/compare` parameters.
+#[derive(Debug, Clone, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct CompareQuery {
+    /// Report A (the baseline).
+    pub a: String,
+    /// Report B (differences are B − A).
+    pub b: String,
+    /// Compare as two independent samples instead of seed by seed.
+    #[serde(default)]
+    pub unpaired: bool,
+}
+
+/// Compare two reports seed by seed (refused unless both ran the same seeds, sessions, first day,
+/// burn-in and market settings; `unpaired=true` compares them as independent samples).
+#[utoipa::path(get, path = "/api/v1/backtests/compare", tag = "backtests", params(CompareQuery),
+    responses((status = 200, description = "Comparison", body = Envelope<Comparison>), (status = "default", description = "Error", body = ErrorBody)))]
+pub async fn compare(
+    State(state): State<AppState>,
+    Query(q): Query<CompareQuery>,
+) -> ApiResult<Ok200<Comparison>> {
+    let c = state
+        .0
+        .readers
+        .read(move |r| Ok(compare_reports(r, &q.a, &q.b, !q.unpaired)))
+        .await??;
+    Ok(ok(c, Meta::system()))
+}
+
+/// The summary of a sweep (409 while a point is still queued or running).
+#[utoipa::path(get, path = "/api/v1/backtests/sweeps/{sweep_id}", tag = "backtests",
+    params(("sweep_id" = String, Path, description = "Sweep id")),
+    responses((status = 200, description = "Sweep", body = Envelope<SweepSummary>), (status = "default", description = "Error", body = ErrorBody)))]
+pub async fn get_sweep(
+    State(state): State<AppState>,
+    Path(sweep_id): Path<String>,
+) -> ApiResult<Ok200<SweepSummary>> {
+    match read_sweep_file(&state.options().data_dir, &sweep_id)? {
+        Some(s) => Ok(ok(s, Meta::system())),
+        None => Err(ApiError::not_found(format!(
+            "sweep {sweep_id} not found (or not finished: its reports are listed by GET /backtests)"
+        ))),
+    }
 }
 
 /// Backtests with status and headline numbers, newest first (queued and running ones first).
@@ -82,10 +171,13 @@ pub async fn list_backtests(
     Query(p): Query<PageQuery>,
 ) -> ApiResult<Ok200<Vec<BacktestListItem>>> {
     let page = p.page();
-    let first_page = page.cursor.is_none();
+    let first_page = page.cursor.is_none() && page.offset.unwrap_or(0) == 0;
     let res = state.0.readers.read(move |r| r.reports(&page)).await?;
     let jobs = state.0.backtests.jobs();
     let mut items: Vec<BacktestListItem> = Vec::new();
+    // Queued, running and failed backtests have no stored report: they lead the first page and
+    // count in the total.
+    let unstored = jobs.values().filter(|j| j.status != "completed").count() as u64;
     if first_page {
         for (id, j) in jobs.iter().rev() {
             if j.status != "completed" && !res.items.iter().any(|r| &r.report_id == id) {
@@ -114,7 +206,10 @@ pub async fn list_backtests(
         expectancy_r: r.pooled.overall.expectancy_r,
         error: None,
     }));
-    Ok(ok(items, Meta::system().cursor(res.next_cursor)))
+    Ok(ok(
+        items,
+        Meta::system().cursor(res.next_cursor).total(res.total + unstored),
+    ))
 }
 
 /// One backtest report (409 while it is still running).

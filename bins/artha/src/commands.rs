@@ -39,6 +39,7 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
         } => serve(
             &loaded,
             &data_dir,
+            &cli.cases,
             bind,
             preset.as_deref(),
             market_preset.as_deref(),
@@ -108,6 +109,7 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
 fn serve(
     loaded: &Loaded,
     data_dir: &Path,
+    cases_dir: &Path,
     bind: Option<String>,
     preset: Option<&str>,
     market_preset: Option<&str>,
@@ -128,6 +130,7 @@ fn serve(
     check_bind(addr, &loaded.app.server).map_err(|e| anyhow!(e))?;
     logging::init(&loaded.app.log, data_dir)?;
     let mut opts = ServerOptions::new(data_dir);
+    opts.cases_dir = cases_dir.to_path_buf();
     if loaded.app.server.allow_remote {
         opts.access_token = Some(loaded.app.server.access_token.clone());
     }

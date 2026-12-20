@@ -1,6 +1,11 @@
 //! Backtest methods (WP-46, docs/11 §4.4): `--set`, `--strategies`, `--sweep` trial counting,
 //! the paired comparison and exact reproduction. Results are on a synthetic market.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::too_many_lines)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines
+)]
 
 use artha_api::backtest::{BacktestPlan, compare_reports, report_id, reproduce, run_report, run_sweep};
 use artha_api::methods::{self, Set};

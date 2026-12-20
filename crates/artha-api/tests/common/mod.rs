@@ -40,6 +40,7 @@ pub async fn start_with(tune: impl FnOnce(&mut ServerOptions)) -> TestServer {
     let dir = tempfile::tempdir().unwrap();
     let mut opts = ServerOptions::new(dir.path());
     opts.backtest_workers = 2;
+    opts.cases_dir = dir.path().join("cases");
     tune(&mut opts);
     let state = AppState::new(opts, RunDefaults::default()).unwrap();
     let router = artha_api::router(state.clone());

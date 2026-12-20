@@ -654,6 +654,141 @@ async fn every_endpoint_validates_against_the_schema() {
     )
     .await;
 
+    // Settable keys, paging with offset and total, a sweep with keep_events and set, a comparison.
+    let keys = s.get_ok("/api/v1/config/keys", "/api/v1/config/keys").await;
+    let keys = keys["data"].as_array().unwrap();
+    assert!(keys.iter().any(|k| k["key"] == json!("policy.risk_per_trade")));
+    assert!(
+        keys.iter()
+            .any(|k| k["key"] == json!("strategies.orb_long.enabled") && k["value"] == json!(true))
+    );
+    let body = json!({
+        "seeds": { "from": 1, "count": 2 }, "sessions": 1, "label": "sweep-test", "burn_in_sessions": 0,
+        "preset": "exercise", "market": { "universe_size": 6 }, "keep_events": true,
+        "set": { "strategies.orb_long.target_r": 2.5 }, "enable_only": ["orb_long", "vwap_pullback_long"],
+        "sweep": { "policy.risk_per_trade": [0.002, 0.003] }
+    });
+    let v = s
+        .check(
+            POST,
+            "/api/v1/backtests",
+            "/api/v1/backtests",
+            Some(body),
+            StatusCode::ACCEPTED,
+        )
+        .await;
+    let ids: Vec<String> = v["data"]["report_ids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(ids.len(), 2);
+    let sweep = v["data"]["sweep_id"].as_str().unwrap().to_owned();
+    for id in &ids {
+        s.wait_for(&format!("/api/v1/backtests/{id}"), 900, |d| {
+            d["status"] == json!("completed")
+        })
+        .await;
+    }
+    let sw = s
+        .get_ok(
+            "/api/v1/backtests/sweeps/{sweep_id}",
+            &format!("/api/v1/backtests/sweeps/{sweep}"),
+        )
+        .await;
+    assert_eq!(sw["data"]["points"].as_array().unwrap().len(), 2);
+    assert_eq!(sw["data"]["points"][0]["trials"], json!(2));
+    assert_eq!(sw["data"]["keys"], json!(["policy.risk_per_trade"]));
+    let page = s
+        .get_ok("/api/v1/backtests", "/api/v1/backtests?limit=1&offset=1")
+        .await;
+    assert_eq!(page["data"].as_array().unwrap().len(), 1);
+    assert_eq!(page["meta"]["total"], json!(2), "{}", page["meta"]);
+    let cmp = s
+        .get_ok(
+            "/api/v1/backtests/compare",
+            &format!("/api/v1/backtests/compare?a={}&b={}", ids[0], ids[1]),
+        )
+        .await;
+    assert_eq!(cmp["data"]["paired"], json!(true));
+    assert_eq!(cmp["data"]["metrics"][0]["metric"], json!("net_return"));
+    // keep_events stored the plans of a backtest run.
+    let rep = s.get_ok(bt, &format!("/api/v1/backtests/{}", ids[0])).await;
+    let run0 = rep["data"]["seeds"][0]["run_id"].as_str().unwrap().to_owned();
+    let (st, plans) = s
+        .call(GET, &format!("/api/v1/runs/{run0}/plans?limit=1"), None)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(plans["meta"]["total"].as_u64().is_some(), "{}", plans["meta"]);
+
+    // The case library: list, one case, a stored run with its expectation table, a paused start.
+    let cdir = s.dir.path().join("cases").join("demo");
+    std::fs::create_dir_all(&cdir).unwrap();
+    std::fs::write(
+        cdir.join("flat.toml"),
+        r#"id = "demo.flat"
+title = "A run completes"
+shows = "docs/11-testing-and-evaluation.md#10-the-case-library"
+level = "run"
+covers = ["topic:demo:flat"]
+
+[run]
+seed = 3
+sessions = 1
+preset = "exercise"
+market = { universe_size = 6 }
+
+[[expect]]
+kind = "run"
+status = "completed"
+note = "the run completes"
+"#,
+    )
+    .unwrap();
+    let list = s.get_ok("/api/v1/cases", "/api/v1/cases?group=demo").await;
+    assert_eq!(list["data"][0]["id"], json!("demo.flat"));
+    assert_eq!(list["meta"]["total"], json!(1));
+    let one = s
+        .get_ok("/api/v1/cases/{case_id}", "/api/v1/cases/demo.flat")
+        .await;
+    assert!(one["data"]["file"].as_str().unwrap().contains("demo.flat"));
+    let run = s
+        .check(
+            POST,
+            "/api/v1/cases/{case_id}/run",
+            "/api/v1/cases/demo.flat/run",
+            None,
+            StatusCode::CREATED,
+        )
+        .await;
+    let r = &run["data"]["result"];
+    assert_eq!(r["expectations"][0]["passed"], json!(true), "{r}");
+    assert_eq!(r["hash_ok"], json!(false), "no stored hash in the test library");
+    let case_run = run["data"]["run_id"].as_str().unwrap().to_owned();
+    let (st, info) = s.call(GET, &format!("/api/v1/runs/{case_run}"), None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(
+        info["data"]["config"]["label"],
+        json!("exercise: case: demo.flat")
+    );
+    let one = s
+        .get_ok("/api/v1/cases/{case_id}", "/api/v1/cases/demo.flat")
+        .await;
+    assert_eq!(one["data"]["last"]["id"], json!("demo.flat"));
+    let paused = s
+        .check(
+            POST,
+            "/api/v1/cases/{case_id}/run",
+            "/api/v1/cases/demo.flat/run",
+            Some(json!({ "paused": true })),
+            StatusCode::CREATED,
+        )
+        .await;
+    assert_eq!(paused["data"]["paused"], json!(true));
+    let (st, _) = s.call(GET, "/api/v1/cases/demo.nothing", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+
     let missing = s.uncovered();
     assert!(
         missing.is_empty(),
