@@ -39,7 +39,7 @@ test('dense stored run: ratios shown with n, attribution by keyboard', async ({ 
   await expect(page.getByRole('tab', { name: 'Bucket' })).toBeFocused();
   await expect(page.getByRole('table', { name: 'Attribution' })).toContainText('late morning');
   // Trades: j/k selection is kept in the URL.
-  const first = page.getByRole('table', { name: 'Closed trades' }).locator('tbody tr').first();
+  const first = page.getByRole('table', { name: 'Closed trades' }).locator('tbody tr:not([data-placeholder])').first();
   await first.focus();
   await page.keyboard.press('j');
   await expect(page).toHaveURL(/trade=\d+/);

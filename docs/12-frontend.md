@@ -33,13 +33,14 @@ web/
     main.tsx              router, query client, theme boot
     index.css             tailwind import, tokens import, base rules
     tokens/               tokens.css, tokens.json (kept equal by a test)
-    lib/                  api.ts (client, error type, hooks), live.ts (WebSocket + store), format.ts, time.ts, keys.ts, theme.ts
+    lib/                  api.ts (client, error type, hooks), live.ts (WebSocket + store), format.ts, time.ts, keys.ts, theme.ts,
+                          paged.ts (offset paging, §5b), active-run.ts (the no-run gate, §5a), adapt/cases.ts (case wire → console types)
     ui/
       kit.tsx             Button, Card, Badge, StateBadge, Field, PageHeader, Empty, ErrorBox, Loading, Skeleton, StatusLine, Dialog, Tabs, Tooltip
       table/              DataTable (model.ts + component), column definitions, cell renderers
       charts/             PriceChart, EquityChart, Sparkline, Histogram, Reliability, BucketBar, ProbBar
-      shell/              Layout, GlobalBar, Rail, CommandMenu, shortcuts.ts, TransportControls, RunBadge
-      evidence/           EvidenceList, CheckList (risk checks), ProbCell, PlanTrail
+      shell/              Layout, GlobalBar, Rail, CommandMenu, shortcuts.ts, TransportControls, RunBadge, caseScope.ts (CASE mark)
+      evidence/           EvidenceList, CheckList (risk checks), ProbCell, PlanTrail, calibration.ts (calibration facts of a plan)
     pages/
       desk/               home: screener + chart + inspector
       symbol/             one symbol in depth
@@ -47,7 +48,7 @@ web/
       portfolio/          buckets, positions, cash ledger
       orders/             order blotter and fills
       evaluation/         results, attribution, calibration
-      lab/                runs, backtests, truth
+      lab/                runs, backtests, truth; examples/ (the case library), methods/ (overrides, sweeps, paired comparison)
       settings/           policy, strategies, appearance
     fixtures/             typed fixture data + a fixture server for building screens without the back end
   test/                   *.test.ts for every model.ts / lib module
@@ -141,6 +142,7 @@ All in `tokens/tokens.css`, prefixed `--as-`, mirrored in `tokens.json`. Compone
 - **Rail:** 56 px, icon and short label, one item per screen; the active item has a marker, not only colour.
 - **Inspector:** right-hand panel 360–420 px on Desk, Plans and Orders (`ui/inspector.tsx`); resizable from 320 to 720 px by dragging its left edge or, with the edge focused (a `separator`), by the arrow keys (16 px, Shift for 64 px), Home or a double-click resetting it; the width is kept in `localStorage`; collapses to a non-modal drawer below 1280 px that opens on selecting a row, Enter or its "Show …" button, and closes with Escape or Close, returning focus.
 - Viewing a stored run: `?run=run_…` on any URL switches the console to that run; without it the active paper run is used.
+- **CASE mark:** when the run in view was started by a case (its label is `case: <id>`, `case: <id> (control)`, or either after a preset prefix such as `exercise: `), the global bar shows `CASE · <id>` (`(control)` for a control run) beside the environment badge, linking to the case in Lab › Examples. While it shows, the rail's Plans, Orders and Portfolio items open filtered to the case's scripted symbol (Plans with `day=all&q=`, Orders with `q=`, Portfolio with `pq=` and `lq=`), and their tooltips say "opens on TICKER". The keyboard shortcuts (`g p`, …) do not add the filter. The scripted symbol is the first `symbol` of the run's market scripts, resolved to a ticker through the run's symbol list.
 
 ## 5. Real-time handling
 
@@ -152,6 +154,31 @@ All in `tokens/tokens.css`, prefixed `--as-`, mirrored in `tokens.json`. Compone
 6. Row order in live tables is frozen while the pointer is over the table or a row has keyboard focus, so a row never moves away from a click; a "sort paused" hint shows it.
 7. A changed cell flashes for 180 ms (suppressed under reduced motion and at speeds above 60×).
 
+### 5a. Reads of the active run when there is none
+
+`/runs/current/…` answers 404 (`not_found`, "there is no active paper run") when no paper run is active, and a browser logs every 404 in its console. The client (`lib/api.ts` with `lib/active-run.ts`) therefore gates every **GET** under `/runs/current`:
+
+- If it does not know whether a run is active, it first asks `/meta` (one request shared by every read waiting at that moment) and records `active_run`.
+- If no run is active, it answers the read itself with the same 404 body the server would send (`NO_RUN_BODY`), so the screens behave exactly as with the server's answer, and no request is sent.
+- "No run" is believed for 3 s (`NO_RUN_TTL_MS`), then `/meta` is asked again. "Active" is believed until a read of the active run answers 404.
+- A successful `POST /runs` or `POST /cases/{id}/run`, or any successful read of the active run, marks a run active at once.
+- A failed `/meta` leaves the state unknown, and the read is sent as before.
+
+There is no contract change: the server still answers 404, and only the console stops asking when it already knows the answer. The cost is one `/meta` round trip before the first run-scoped read after a page load.
+
+### 5b. Paging long lists
+
+Every list endpoint takes `offset` and `limit` (at most 500) and returns `meta.total` ([04 §8a](04-api.md)). `lib/paged.ts: usePagedList` reads pages of 500 with TanStack Query's infinite queries. The tables (`DataTable`'s `paging` prop) show the loaded rows, and their footer says how many are shown of how many (`table/model.ts: footerText`):
+
+| State | Footer |
+|---|---|
+| everything loaded, no filter | `Showing 120 of 120` |
+| more on the server | `Showing 500 of 1,234 (500 loaded)` and a **Load more** button that fetches the next 500 |
+| a filter over a partial load | `Showing 10 of 10 (filtered from 500 loaded of 1,234)` |
+| a filter over a full load | `Showing 10 of 10 (filtered from 300)` |
+
+Sorting and filtering apply to the loaded rows only, and the footer says so. When `meta.total` is null (`/config/keys` returns it null), a full page is taken to mean that there may be more. Lists that poll (runs, backtests while one is running) refetch every loaded page, so their refetch cost grows with the pages loaded. Paged lists: Lab runs and backtests, plans, abstentions, orders, the ledger and the case list.
+
 ## 6. Screens
 
 ### 6.1 Desk (home)
@@ -160,7 +187,7 @@ Three columns: **screener** (left, 44%), **chart** (centre), **inspector** (righ
 
 - Screener table columns: rank, ticker, score bar, last, change %, gap %, RVOL, ATR %, dollar volume, spread, top pattern with probability, tags, plan/position marks, sparkline. Tabs: `Candidates`, `Rejected` (with the rejection codes as chips), `Held`. Filter by tag and text.
 - Selecting a row loads the chart (candles, session VWAP, EMA 9/20, opening range, volume coloured by RVOL; markers for plans, fills, halts, catalysts; shaded pre-market; bucket boundaries as vertical guides) and the inspector.
-- Inspector sections, each collapsible: **Regime** (four-state probability bar), **Patterns** (intraday and multi-day hypotheses as probability bars with calibration status), **Volatility** (forecast, pace), **Plans** for this symbol (entry, stop, targets drawn on the chart on hover), **Evidence** (the list behind whichever hypothesis or plan is selected), **Position** when held.
+- Inspector sections, each collapsible: **Regime** (four-state probability bar, captioned "Soft regime labels: model posterior, not calibrated"), **Patterns** (intraday and multi-day hypotheses as probability bars with calibration status), **Volatility** (forecast, pace), **Plans** for this symbol (entry, stop, targets drawn on the chart on hover), **Evidence** (the list behind whichever hypothesis or plan is selected), **Position** when held.
 - Manual paper order form in the inspector footer (side, quantity, type, stop); it shows the gate's decision when it arrives.
 
 ### 6.2 Symbol
@@ -173,7 +200,7 @@ A pipeline view of every plan of the chosen day (or all sessions): columns `Prop
 
 A **Real / Shadow / All** filter (default Real, kept in the URL as `shadow=`) chooses between traded plans and **shadow plans** — well-formed setups that failed the edge rule or a per-scan cap and are followed for calibration only. Shadow rows are muted with a warn-coloured marker, read "shadow" to screen readers, show the shadow reason in the Binding column and the shadow tracker's resolution (`target +1.48R`, `stop −1.00R`, `not entered`, or `not resolved` for a superseded one) next to the `SHADOW` badge.
 
-Selecting a plan shows its **trail** in the inspector: plan → allocation (all six bounds, the binding one marked) → risk decision (every check with value against limit in its unit — percentages for loss limits, dollars for exposure and open-risk caps, shares for the liquidity cap; failed ones first; a zero-quantity rejection names its binding bound in words) → orders → fills → trade result. A shadow plan's trail has only the plan, a note on why it is a shadow and the shadow resolution: no size, gate, order or fill sections. A second tab lists **abstentions** with their codes, so "why was nothing proposed" is answerable; an abstention that produced a shadow plan links to it. A list cut at the server's page size says so.
+Selecting a plan shows its **trail** in the inspector: plan → allocation (all six bounds, the binding one marked) → risk decision (every check with value against limit in its unit — percentages for loss limits, dollars for exposure and open-risk caps, shares for the liquidity cap; failed ones first; a zero-quantity rejection names its binding bound in words) → orders → fills → trade result. The trail's calibration facts show `P(target) raw → used` with its status and sample size; the **level correction** from the plan's evidence (`calibration.level_delta`, `calibration.level_weight`, `calibration.level_n`, shown as `w0 × δ0`); the **playbook offset** from the run's calibration report (`w × δ`; this is the report's value now, not the value when the plan was made); and **P(entry)** when the plan carries `outcome.p_entry` (the entry-conditional model, [07 §6.2](07-siddhi-inference.md)). A fact the plan does not carry is left out. A shadow plan's trail has only the plan, a note on why it is a shadow and the shadow resolution: no size, gate, order or fill sections. A second tab lists **abstentions** with their codes, so "why was nothing proposed" is answerable; an abstention that produced a shadow plan links to it. Both tables page (§5b); the abstention headline counts against `meta.total`.
 
 ### 6.4 Portfolio
 
@@ -199,9 +226,38 @@ Blotter: time, ticker, side, role, type, quantity, filled, average price, status
 
 ### 6.7 Lab
 
-- **Runs:** list (mode, seed, label with an `EXERCISE` badge for exercise runs, status, sessions, config hash, headline result from the list item's `net_pnl` and `trades`); "New paper run" form (seed, sessions, starting cash, universe size, burn-in sessions defaulting from the server's defaults, a preset choice — none or `exercise` — and policy overrides as a diff against defaults); open, compare two, delete.
-- **Backtests:** start a multi-seed backtest (with the same preset choice); progress from `seeds_done` of `seeds_total`, `queued` before it starts; report view: the result notice (with the exercise sentence for an exercise backtest), distribution of results across seeds (the across-seed equity band — median and 5–95% of equity ÷ starting cash per session — as a chart with the same numbers in a table, and a table per seed; a metric that every seed has below the sample-size gate reads "n too small"), the same attribution and calibration views aggregated, the deflated Sharpe and the number of configurations tried.
+Four tabs: **Runs**, **Backtests**, **Truth**, **Examples** (`?tab=`).
+
+- **Runs:** list (mode, seed, label with an `EXERCISE` badge for exercise runs, status, sessions, config hash, headline result from the list item's `net_pnl` and `trades`), paged (§5b); "New paper run" form (seed, sessions, starting cash, universe size, burn-in sessions defaulting from the server's defaults, a preset choice — none or `exercise` — a **market preset** — default, `standard`, `hard` or `null` — and policy overrides as a diff against defaults); open, compare two, delete.
+- **Backtests:** the list is paged. The start form has seeds, sessions, label, the preset, the market preset, **burn-in sessions** (empty means the server's default, shown as the placeholder: 20 on the real server; a value is sent as `burn_in_sessions` only when it differs) and the methods fields below. Progress comes from `seeds_done` of `seeds_total`, with `queued` before it starts. The report view has the result notice (with the exercise sentence for an exercise backtest and the null-market sentence for a null-market backtest), the distribution of results across seeds (the across-seed equity band — median and 5–95% of equity ÷ starting cash per session — as a chart with the same numbers in a table, and a table per seed; a metric that every seed has below the sample-size gate reads "n too small"), the same attribution and calibration views aggregated, the deflated Sharpe and the number of configurations tried.
+- **Market preset `null`:** choosing it shows a note under the field (the null market has no edge by construction: a positive result there is a defect to find). A result whose `notice` carries the null-market sentence shows it as its own line with a `NULL` badge, under the synthetic notice.
 - **Truth:** inference scored against the hidden labels — regime accuracy and log loss, day-type confusion matrix, lead time; available for completed sessions.
+
+#### 6.7.1 Overrides, sweeps and paired comparison
+
+Under the backtest start form (`pages/lab/methods/`):
+
+- **Overrides** (`set`): rows of key and value. Keys come from `GET /config/keys` (a datalist with every settable key, 260 on the real server) and show the default beside the field. A value is typed from the default: a number, `true`/`false`, a string, or JSON for arrays and objects (an unknown default is read as JSON, else as a string). A playbook parameter may be written without `params` (`strategies.orb_long.target_r`), as the server accepts.
+- **Sweep** (`sweep`): rows of a key and comma-separated values. The grid size (the product of the value counts) shows as it is typed; at most 64 points.
+- **Checked before sending:** an unknown key, with the two nearest keys by edit distance (`Unknown key; did you mean …`); a key that cannot be set (`seed`, `id`, `mode`, `env`, `config_hash`, `label`: the form has its own fields for seed and label); the same key twice (between overrides and sweep too); a sweep with one value or a repeated value; a grid over 64 points; a value of the wrong type. Errors show under their field, and the server's own refusal shows as before.
+- With a sweep, the button reads **Start sweep (N reports)**. The server makes one report per grid point and answers `sweep_id`; the console opens `?tab=backtests&sweep=<id>`.
+- **Sweep view:** one row per grid point. Columns: the swept keys' values, trades, median net return (a fraction shown in %), expectancy in R ("n too small" when null), Sharpe, deflated Sharpe, trials, and an **Open** link to the point's report. Above the table, a sentence says how many trials each deflated Sharpe counts: every distinct configuration of the grid plus earlier ones under the same label, so the more configurations tried, the more a good Sharpe is discounted. While the reports run, the view says so and polls. The real server answers 404 ("not found (or not finished)") while a sweep runs, where docs/04 says 409; the console treats both as "still running" while backtests are running ([contract-changes](plan/contract-changes.md)).
+- **Paired comparison:** a card "Compare two reports by seed" picks report A and B (completed reports) and opens `?tab=backtests&pair=A,B`. The view shows, per metric (net return, expectancy, maximum drawdown, trades), the number of paired seeds, the mean difference B − A, its 90 % bootstrap interval (with the resample count), and a reading: "interval excludes zero" or "interval includes zero: no difference shown". Fewer than two seeds reads "needs two seeds or more". Below, one table per metric gives A, B and B − A for each seed. When the server refuses to pair (422: different seeds or sessions), the view says why and offers **Compare unpaired** (`&unpaired=1`), whose result is marked unpaired. Differences of percentages are in percentage points (`pp`), and a rounded zero carries no sign.
+
+#### 6.7.2 Examples (the case library)
+
+`pages/lab/examples/`. Two columns from 1280 px (the list in the inspector width, the case beside it), stacked below; the list is capped at 40 % of the viewport height when stacked.
+
+- **List:** every case from `GET /cases` (paged), grouped by group (15 groups, each with a one-line description), sorted by id, with a count per group and "N of M run passed" once cases have been run. A search field (`cq=` in the URL) matches every word against the id, title, rule and covered members; "Showing X of Y cases" counts against `meta.total`. A case shows a mark from its last run (✓ passed, ✗ failed) and a `unit` badge for unit cases. `j`/`k` or the arrow keys move between cases; the selection is `case=` in the URL.
+- **Case page:** id, level badge (`run case` or `unit case`), title, the rule it shows as a link to the documentation site (`docs/NN-name.md#anchor` → `http://127.0.0.1:4321/docs/NN-name/#anchor`, served by `make docs-serve`) and the group's examples page. The **Setup** card has the case's own setup text, "the script in words" (seed, sessions, universe, burn-in, preset, market preset, every market script and scheduled command as a sentence with ET wall times, disabled playbooks, `set` keys), and the **decisive moment**: the session, minute and symbol of the first main-run expectation that names a minute. Before a run, the expectations are listed with their notes, the count required and the expected fields.
+- **Run** (`POST /cases/{id}/run`, `paused: false`): the server runs the case and stores its run (and control run). The result card has a line `PASS · 2 of 2 expectations met · output hash equal · 318 ms` (or FAIL, or "output hash differs"), one block per expectation with a `met` or `not met` badge, the rows matched against the count required, and a table of field, expected and observed. A field whose observed value does not agree is marked `≠ … (differs)` where the console can judge the matcher (equality within 1e-9 relative, ranges, `one_of`); the server's `passed` is authoritative. Then the output hashes against the stored ones, the server's worked details, links to open the stored run (Desk, Plans, Orders, Portfolio, filtered to the scripted symbol) and the control run, and the case's explanation. A unit case has no run: its result is the unit check's.
+- **Step through** (run cases only): `POST /cases/{id}/run` with `paused: true` makes the case the active paper run, paused before its first session. The console then steps the clock towards just after the decisive minute's bar (`model.ts: nextStep`). It reads the clock after every step, because steps are uneven: from a run that has not started, `bucket` goes to the first pre-market and the next `bucket` to 09:30; `session` goes to the session's close; `scan` moves 5 minutes; `minute` moves 1. Each step is a 202 command, so the console polls the clock until it moves (at most 2 s per step) and stops after 400 steps. It then opens the Desk with the scripted symbol selected; the global bar shows `CASE · <id>`. If a paper run is already active the server answers 409 and the page says to stop that run first.
+
+#### 6.7.3 How the implementation reads this section
+
+- The case detail's matcher fields arrive as flattened maps that the generated schema types as `Record<string, never>`, so the console declares `CaseDetailWire` and `CaseRunResultWire` (assignable to the generated types, checked by `ContractDrift` in `api.ts`) and converts them in `lib/adapt/cases.ts`.
+- `SweepPoint.net_median` is a fraction, not money. Fill rows have no `role`, so Step through checks a fill by side, price and time.
+- The fixture server mirrors these routes (`fixtures/cases.ts`, `fixtures/methods.ts`) with ten cases, one of which (`fill.limit_touched`) fails on purpose, so the failed state can be built and tested.
 
 ### 6.8 Settings
 

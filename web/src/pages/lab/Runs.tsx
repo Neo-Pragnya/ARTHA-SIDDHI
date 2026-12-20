@@ -3,11 +3,13 @@
  * Enter open a run (the active run opens the Desk, a stored run opens Evaluation read-only); tick two to compare;
  * delete asks first. Selection (`sel`), compare picks (`cmp`), mode filter (`mode`) live in the URL.
  */
+
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { errorText } from '../../lib/api.ts';
 import { int } from '../../lib/format.ts';
 import { isExercise } from '../../lib/notice.ts';
+import { pagingOf } from '../../lib/paged.ts';
 import { formatDateTime } from '../../lib/time.ts';
 import type { RunListItem } from '../../lib/types.ts';
 import { FilterBar } from '../../ui/filters.tsx';
@@ -191,6 +193,7 @@ export function RunsTab() {
         options={MODES.map((m) => ({ id: m.id, label: m.label, count: modeCounts[m.id] }))}
       />
       <DataTable
+        paging={pagingOf(runs)}
         caption="Runs"
         rows={rows}
         columns={columns}
@@ -242,7 +245,8 @@ export function RunsTab() {
         </p>
       </Dialog>
       <p className="m-0 text-meta text-muted">
-        {int(rows.length)} run{rows.length === 1 ? '' : 's'} · headline results are on the synthetic market
+        {int(runs.total ?? rows.length)} run{(runs.total ?? rows.length) === 1 ? '' : 's'} · headline results are on the
+        synthetic market
       </p>
     </div>
   );

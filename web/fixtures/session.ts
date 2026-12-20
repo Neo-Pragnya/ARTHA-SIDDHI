@@ -116,9 +116,35 @@ export class FixtureSession {
     };
   }
 
+  /** Set by `POST /cases/{id}/run` with `paused` (fixtures/cases.ts): the active run is that case's run. */
+  caseRun: { id: string; symbol: number | null } | null = null;
+
   runInfo(): RunInfo {
+    const config = runConfig(
+      FIXTURE_RUN_ID,
+      this.seed,
+      FIXTURE_DAY,
+      SESSIONS,
+      this.caseRun ? `exercise: case: ${this.caseRun.id}` : 'Fixture paper session',
+    );
+    if (this.caseRun?.symbol != null)
+      config.market = {
+        ...config.market,
+        scripts: [
+          {
+            type: 'path',
+            symbol: this.caseRun.symbol,
+            day_offset: 0,
+            waypoints: [
+              [0, 50],
+              [390, 50],
+            ],
+            noise: 0,
+          } as never,
+        ],
+      };
     return runInfo(
-      runConfig(FIXTURE_RUN_ID, this.seed, FIXTURE_DAY, SESSIONS, 'Fixture paper session'),
+      config,
       this.stopped ? 'completed' : this.paused ? 'paused' : 'running',
       toTs(this.market.now),
       this.sessionsDone,

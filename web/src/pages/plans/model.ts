@@ -369,19 +369,15 @@ export function abstentionSummary(list: readonly Abstention[]): AbstainCount[] {
 
 /** One sentence answering "why was nothing proposed" for the day's scope. */
 /** `limit`: the page size the list was asked with; a full page means the server had more. */
-export function abstentionHeadline(
-  plans: number,
-  list: readonly Abstention[],
-  limit = Number.POSITIVE_INFINITY,
-): string {
+export function abstentionHeadline(plans: number, list: readonly Abstention[], total: number | null = null): string {
   if (list.length === 0)
     return plans === 0
       ? 'No plans and no abstentions: no playbook found a forming setup (setups that never form are skipped, not recorded).'
       : 'No abstentions: every forming setup became a plan.';
   const top = abstentionSummary(list)[0]!;
   const head = `${int(list.length)} abstention${list.length === 1 ? '' : 's'} against ${int(plans)} plan${plans === 1 ? '' : 's'}; most often ${codeText(top.code)} (${int(top.count)}).`;
-  return list.length >= limit
-    ? `The first ${head} The server sends at most ${int(limit)} per request; choose one day to see the rest.`
+  return total !== null && total > list.length
+    ? `The first ${head} ${int(total)} abstentions in all; load more below the table to count the rest.`
     : head;
 }
 

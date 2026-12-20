@@ -40,3 +40,13 @@ export function splitNotice(notice: string): { synthetic: string; exercise: stri
   if (i < 0) return { synthetic: notice.trim(), exercise: null };
   return { synthetic: notice.slice(0, i).trim(), exercise: notice.slice(i).trim() };
 }
+
+/** Splits the null-market sentence out of a notice's synthetic part (`nullMarket` null when there is none). */
+export function splitNullMarket(text: string): { rest: string; nullMarket: string | null } {
+  const i = text.indexOf('Null market:');
+  if (i < 0) return { rest: text.trim(), nullMarket: null };
+  const tail = text.slice(i);
+  // The null-market sentence is two sentences long; it ends where the engine's constant ends.
+  const end = tail.startsWith(NULL_MARKET_NOTICE) ? NULL_MARKET_NOTICE.length : tail.length;
+  return { rest: `${text.slice(0, i)}${tail.slice(end)}`.trim(), nullMarket: tail.slice(0, end).trim() };
+}

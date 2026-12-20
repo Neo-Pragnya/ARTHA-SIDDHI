@@ -11,7 +11,7 @@ import type { AbstainCode, PlanItem, PlanTrailResponse, SymbolInfo } from '../..
 import { BucketMark } from '../../ui/BucketMark.tsx';
 import { ProbCell } from '../../ui/evidence/ProbCell.tsx';
 import { Empty, Missing, StateBadge } from '../../ui/kit.tsx';
-import { type Column, DataTable } from '../../ui/table/DataTable.tsx';
+import { type Column, DataTable, type DataTableProps } from '../../ui/table/DataTable.tsx';
 import {
   ABSTAIN_MEANING,
   BOUND_LABEL,
@@ -221,7 +221,9 @@ export function PlansTable({
   onSelect,
   onOpen,
   emptyText,
+  paging,
 }: {
+  paging?: DataTableProps<unknown>['paging'];
   plans: readonly PlanItem[] | undefined;
   symbols: Map<number, SymbolInfo>;
   trails: Map<number, PlanTrailResponse | undefined>;
@@ -262,6 +264,7 @@ export function PlansTable({
       defaultSort="time:desc"
       filterable
       live
+      paging={paging}
       loading={loading}
       fetching={fetching}
       error={error ?? undefined}

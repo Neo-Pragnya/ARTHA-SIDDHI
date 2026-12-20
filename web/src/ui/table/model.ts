@@ -214,3 +214,17 @@ export function changedCells(prev: ReadonlyMap<string, string>, next: ReadonlyMa
   }
   return out;
 }
+
+/**
+ * The footer count of a table: `Showing 50 of 120`, `(filtered from 300)` when a text filter is on, and against the
+ * whole server list when it is larger than what is loaded: `Showing 50 of 1,234 (500 loaded)`.
+ */
+export function footerText(shown: number, matching: number, loaded: number, serverTotal: number | null): string {
+  const f = (n: number) => n.toLocaleString('en-US');
+  const more = serverTotal !== null && serverTotal > loaded;
+  if (matching !== loaded)
+    return `Showing ${f(shown)} of ${f(matching)} (filtered from ${f(loaded)}${more ? ` loaded of ${f(serverTotal)}` : ''})`;
+  return more
+    ? `Showing ${f(shown)} of ${f(serverTotal)} (${f(loaded)} loaded)`
+    : `Showing ${f(shown)} of ${f(loaded)}`;
+}

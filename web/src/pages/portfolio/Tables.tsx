@@ -11,7 +11,7 @@ import type { QuoteRow, SymbolInfo } from '../../lib/types.ts';
 import { BucketMark } from '../../ui/BucketMark.tsx';
 import { FilterBar } from '../../ui/filters.tsx';
 import { Button, Dialog, Empty, Missing } from '../../ui/kit.tsx';
-import { type Column, DataTable } from '../../ui/table/DataTable.tsx';
+import { type Column, DataTable, type DataTableProps } from '../../ui/table/DataTable.tsx';
 import { hrefWithRun } from '../plans/model.ts';
 import { LEDGER_KINDS, LEDGER_MEANING, type LedgerRow, type PositionRow, parseLedgerKind } from './model.ts';
 
@@ -241,7 +241,7 @@ export function LedgerTable({
   fetching,
   error,
   onRetry,
-  limit,
+  paging,
 }: {
   rows: readonly LedgerRow[] | undefined;
   symbols: Map<number, SymbolInfo>;
@@ -249,7 +249,7 @@ export function LedgerTable({
   fetching: boolean;
   error: unknown;
   onRetry: () => void;
-  limit: number;
+  paging?: DataTableProps<unknown>['paging'];
 }) {
   const [sp] = useSearchParams();
   const kind = parseLedgerKind(sp.get('kind'));
@@ -339,11 +339,15 @@ export function LedgerTable({
           {broken} entr{broken === 1 ? 'y does' : 'ies do'} not replay from the previous balances.
         </p>
       )}
-      {rows && rows.length >= limit && (
-        <p className="m-0 text-meta text-muted">The newest {limit} entries are loaded; earlier ones are not shown.</p>
+      {rows && paging?.total != null && rows.length < paging.total && (
+        <p className="m-0 text-meta text-muted">
+          The newest {rows.length} of {paging.total} entries are loaded; the first loaded entry is checked against the
+          balance before it only once that entry is loaded too.
+        </p>
       )}
       <DataTable
         caption="Cash ledger"
+        paging={paging}
         param="l"
         rows={shown}
         columns={columns}

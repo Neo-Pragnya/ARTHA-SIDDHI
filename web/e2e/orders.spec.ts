@@ -48,7 +48,7 @@ test('an entry shows its fills with slippage and its bracket children; children 
   await expect(p.getByRole('heading', { level: 2, name: /^Order 1 ·/ })).toBeVisible();
   const fills = p.getByRole('table', { name: 'Fills of order 1' });
   await expect(fills.locator('tbody tr')).toHaveCount(1);
-  await expect(fills.locator('tbody tr').first()).toContainText(/[+−]?\d+\.\d/);
+  await expect(fills.locator('tbody tr:not([data-placeholder])').first()).toContainText(/[+−]?\d+\.\d/);
   await expect(p.getByText(/Reference price for this .* order: mid at decision time/)).toBeVisible();
   await expect(p.getByText(/^Children — the bracket/)).toBeVisible();
   const child = p.getByRole('button', { name: /^Select order \d+$/ }).first();
@@ -63,7 +63,7 @@ test('an entry shows its fills with slippage and its bracket children; children 
 
 test('keyboard: j selects, Enter moves to the detail, working orders can be cancelled', async ({ page }) => {
   await page.goto('/orders?status=working');
-  const first = blotter(page).locator('tbody tr').first();
+  const first = blotter(page).locator('tbody tr:not([data-placeholder])').first();
   await expect(first).toBeVisible();
   await first.focus();
   await page.keyboard.press('j');
@@ -90,7 +90,7 @@ test('a plan filter from the plan trail', async ({ page }) => {
 
 test('a stored run is read-only: no cancelling', async ({ page }) => {
   await page.goto('/orders?run=run_7k2m4q8x1c9d&status=working');
-  await blotter(page).locator('tbody tr').first().click();
+  await blotter(page).locator('tbody tr:not([data-placeholder])').first().click();
   await expect(panel(page).getByRole('button', { name: 'Cancel order' })).toBeDisabled();
 });
 

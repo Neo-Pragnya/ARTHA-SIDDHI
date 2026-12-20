@@ -10,6 +10,7 @@ import type {
   CreateBacktestBody,
   CreateRunBody,
   EvalSummary,
+  MarketPreset,
   Policy,
   RunConfig,
   RunListItem,
@@ -130,6 +131,8 @@ export interface RunDraft {
   burnIn: string;
   /** `exercise` or '' for none. */
   preset: PresetChoice;
+  /** The market preset, '' for the server's default market. */
+  marketPreset?: MarketPresetChoice;
   /** Only overridden policy fields, as typed. */
   policy: Partial<Record<PolicyKey, string>>;
 }
@@ -138,6 +141,14 @@ export interface RunDraft {
 export type PresetChoice = '' | 'exercise';
 export const PRESET_HELP =
   'Exercise: edge floor −1 R, Kelly sizing off, 0.25 % risk per trade, so orders, fills, the ledger and settlement are exercised. Its results say nothing about any strategy.';
+
+/** The market preset choice of the forms: '' keeps the server's default market (docs/05 §12). */
+export type MarketPresetChoice = '' | MarketPreset;
+export const MARKET_PRESET_HELP: Record<MarketPreset, string> = {
+  standard: 'Standard: the default synthetic market.',
+  hard: 'Hard: weaker signals and more noise, to test robustness.',
+  null: 'Null: every directional term off, so no rule has an edge; any edge reported here is a defect.',
+};
 
 /** Most burn-in sessions the form accepts (a console limit; the server has none). */
 export const MAX_BURN_IN = 60;
@@ -150,6 +161,7 @@ export const emptyDraft = (defaults: ConfigDefaults): RunDraft => ({
   label: '',
   burnIn: String(defaults.burn_in_sessions),
   preset: defaults.preset ?? '',
+  marketPreset: defaults.market_preset ?? '',
   policy: {},
 });
 
@@ -198,6 +210,7 @@ export function validateDraft(
   const body: CreateRunBody = { mode: 'paper', seed, sessions, starting_cash: cash };
   if (burnIn !== defaults.burn_in_sessions) body.burn_in_sessions = burnIn;
   if (d.preset) body.preset = d.preset;
+  if (d.marketPreset) body.market_preset = d.marketPreset;
   if (d.label.trim()) body.label = d.label.trim();
   if (universe !== defaults.market.universe_size) body.market = { universe_size: universe };
   if (Object.keys(policy).length) body.policy = policy;
@@ -209,6 +222,12 @@ export function overridesDiff(d: RunDraft, defaults: ConfigDefaults): DiffRow[] 
   const rows: DiffRow[] = [];
   if (d.preset !== (defaults.preset ?? ''))
     rows.push({ path: 'preset', from: valueText(defaults.preset ?? 'none'), to: valueText(d.preset || 'none') });
+  if ((d.marketPreset ?? '') !== (defaults.market_preset ?? ''))
+    rows.push({
+      path: 'market_preset',
+      from: valueText(defaults.market_preset ?? 'none'),
+      to: valueText(d.marketPreset || 'none'),
+    });
   const b = Number(d.burnIn);
   if (d.burnIn.trim() !== '' && Number.isFinite(b) && b !== defaults.burn_in_sessions)
     rows.push({ path: 'burn_in_sessions', from: valueText(defaults.burn_in_sessions), to: valueText(b) });
@@ -236,12 +255,19 @@ export interface BacktestDraft {
   universe?: string;
   label: string;
   preset: PresetChoice;
+  /** `standard`, `hard`, `null`, or '' for the server's default market. */
+  marketPreset?: MarketPresetChoice;
+  /** Burn-in sessions per seed; blank or the server's default sends nothing. */
+  burnIn?: string;
 }
 
 export const HELD_OUT: [number, number] = [1001, 1100];
 
 /** Validates the backtest form; warns (does not block) when held-out seeds are used (docs/13 §5 rule 4). */
-export function validateBacktest(d: BacktestDraft): {
+export function validateBacktest(
+  d: BacktestDraft,
+  defaultBurnIn: number | null = null,
+): {
   errors: Partial<Record<keyof BacktestDraft, string>>;
   warning: string | null;
   body: CreateBacktestBody | null;
@@ -256,14 +282,20 @@ export function validateBacktest(d: BacktestDraft): {
   const universeText = (d.universe ?? '').trim();
   const universe = universeText === '' ? undefined : wholeIn(universeText, 10, 500);
   if (universe === null) errors.universe = 'Between 10 and 500 symbols, or blank for the default.';
+  const burnText = (d.burnIn ?? '').trim();
+  const burnIn = burnText === '' ? undefined : wholeIn(burnText, 0, MAX_BURN_IN);
+  if (burnIn === null) errors.burnIn = `Between 0 and ${MAX_BURN_IN} sessions, or blank for the default.`;
   let warning: string | null = null;
   if (from !== null && count !== null && from + count - 1 >= HELD_OUT[0] && from <= HELD_OUT[1])
     warning = `Seeds ${HELD_OUT[0]}–${HELD_OUT[1]} are held out: run them only for a report, never while changing parameters.`;
-  if (from === null || count === null || sessions === null || universe === null) return { errors, warning, body: null };
+  if (from === null || count === null || sessions === null || universe === null || burnIn === null)
+    return { errors, warning, body: null };
   const body: CreateBacktestBody = { seeds: { from, count }, sessions };
   if (universe !== undefined) body.market = { universe_size: universe };
   if (d.label.trim()) body.label = d.label.trim();
   if (d.preset) body.preset = d.preset;
+  if (d.marketPreset) body.market_preset = d.marketPreset;
+  if (burnIn !== undefined && burnIn !== defaultBurnIn) body.burn_in_sessions = burnIn;
   return { errors, warning, body };
 }
 

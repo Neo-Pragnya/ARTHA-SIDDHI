@@ -200,7 +200,10 @@ describe('abstentions', () => {
       '2 abstentions against 1 plan; most often no setup (2).',
     );
     expect(abstentionHeadline(0, [ab('no_setup'), ab('no_setup')], 2)).toBe(
-      'The first 2 abstentions against 0 plans; most often no setup (2). The server sends at most 2 per request; choose one day to see the rest.',
+      '2 abstentions against 0 plans; most often no setup (2).',
+    );
+    expect(abstentionHeadline(0, [ab('no_setup'), ab('no_setup')], 640)).toBe(
+      'The first 2 abstentions against 0 plans; most often no setup (2). 640 abstentions in all; load more below the table to count the rest.',
     );
   });
   it('keys and summarises evidence', () => {

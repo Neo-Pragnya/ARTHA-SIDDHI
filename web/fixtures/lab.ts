@@ -22,6 +22,7 @@ import type {
   StrategyToggleBody,
 } from '../src/lib/types.ts';
 import { runConfig, runInfo, STRATEGIES_DEFAULTS } from './builders.ts';
+import { casesRoute } from './cases.ts';
 import {
   type StoredRun,
   storedCalibration,
@@ -32,8 +33,9 @@ import {
   storedTrades,
   weekdays,
 } from './lab-data.ts';
+import { comparison, configKeys, type FixtureSweep, grid, sweepSummary } from './methods.ts';
 import { stats, truthReport } from './reports.ts';
-import { type FixtureRequest, type FixtureResponse, fail } from './routes.ts';
+import { type FixtureRequest, type FixtureResponse, fail, page } from './routes.ts';
 import { FIXTURE_RUN_ID, type FixtureSession } from './session.ts';
 
 interface Backtest {
@@ -50,6 +52,7 @@ interface Backtest {
 interface LabState {
   stored: StoredRun[];
   backtests: Backtest[];
+  sweeps: FixtureSweep[];
   toggles: Map<string, boolean>;
   created: number;
   cache: Map<string, StoredRun>;
@@ -108,6 +111,7 @@ function state(s: FixtureSession): LabState {
           hash: 'b7e2c4a9d1f05e38c6a2b9d4e7f1c03a5b8d2e6f9c4a7b1d0e3f6a9c2b5d8e17',
         },
       ],
+      sweeps: [],
       toggles: new Map(),
       created: 0,
       cache: new Map(),
@@ -291,6 +295,31 @@ function createBacktest(s: FixtureSession, st: LabState, r: FixtureRequest, h: L
       : null;
   if (!seeds || seeds.length === 0 || seeds.length > 100) return fail('unprocessable', 'Give 1 to 100 seeds.');
   if (!intIn(b?.sessions, 1, 250)) return fail('unprocessable', 'sessions must be between 1 and 250.');
+  const sweep = (b?.sweep ?? null) as Record<string, unknown[]> | null;
+  if (sweep && Object.keys(sweep).length > 0) {
+    const points = grid(sweep);
+    if (points.length > 64) return fail('unprocessable', `the sweep has ${points.length} grid points; at most 64`);
+    st.created++;
+    const sw: FixtureSweep = {
+      id: `sw_new${st.created.toString(36).padStart(6, '0')}`,
+      label: b?.label || null,
+      keys: Object.keys(sweep).sort(),
+      points: [],
+    };
+    for (const set of points) {
+      const one = addBacktest(s, st, seeds, b);
+      sw.points.push({ reportId: one.item.report_id, set, hash: one.hash });
+    }
+    st.sweeps.unshift(sw);
+    const ids = sw.points.map((p) => p.reportId);
+    return h.ok(s, { report_id: ids[0]!, report_ids: ids, sweep_id: sw.id }, 202, false);
+  }
+  const one = addBacktest(s, st, seeds, b);
+  return h.ok(s, { report_id: one.item.report_id, report_ids: [one.item.report_id], sweep_id: null }, 202, false);
+}
+
+/** Queues one fixture backtest (it progresses as the list is polled). */
+function addBacktest(s: FixtureSession, st: LabState, seeds: number[], b: CreateBacktestBody | undefined): Backtest {
   st.created++;
   const id = `bt_new${st.created.toString(36).padStart(6, '0')}`;
   st.backtests.unshift({
@@ -312,7 +341,39 @@ function createBacktest(s: FixtureSession, st: LabState, r: FixtureRequest, h: L
     step: Math.max(1, Math.ceil(seeds.length / 4)),
     hash: `c0ffee${(st.created * 2654435761).toString(16).padStart(8, '0')}`.padEnd(64, '7'),
   });
-  return h.ok(s, { report_id: id }, 202, false);
+  return st.backtests[0]!;
+}
+
+/** A stored copy of the first stored run, labelled as a case's run and scripted on `symbol`. */
+function storeCaseRun(st: LabState, caseId: string, symbol: number | null, control: boolean): string {
+  st.created++;
+  const id = `run_case${st.created.toString(36).padStart(6, '0')}`;
+  const base = st.stored[0]!;
+  const config = {
+    ...base.info.config,
+    id,
+    label: `exercise: case: ${caseId}${control ? ' (control)' : ''}`,
+    market: {
+      ...base.info.config.market,
+      scripts:
+        symbol === null
+          ? []
+          : [
+              {
+                type: 'path',
+                symbol,
+                day_offset: 0,
+                waypoints: [
+                  [0, 50],
+                  [390, 50],
+                ],
+                noise: 0,
+              } as never,
+            ],
+    },
+  };
+  st.stored.push({ ...base, info: { ...base.info, config } });
+  return id;
 }
 
 /** The final clock of a stored run (paused, after its last session). */
@@ -343,17 +404,66 @@ function emptyEval(s: FixtureSession, sub: string, h: LabHelpers): FixtureRespon
 export function labRoute(s: FixtureSession, r: FixtureRequest, h: LabHelpers): FixtureResponse | FixtureRequest | null {
   const st = state(s);
   const { method: m, path } = r;
-  if (path === '/runs' && m === 'GET') return h.ok(s, runsList(s, st, r));
+  if (path === '/runs' && m === 'GET') return h.ok(s, page(runsList(s, st, r), r.query, false));
   if (path === '/runs' && m === 'POST') return createRun(s, st, r, h);
   if (path === '/backtests' && m === 'GET') {
     if (r.variant === 'empty') return h.ok(s, []);
     for (const bt of st.backtests) poll(bt);
     return h.ok(
       s,
-      st.backtests.map((bt) => listItem(s, st, bt)),
+      page(
+        st.backtests.map((bt) => listItem(s, st, bt)),
+        r.query,
+        false,
+      ),
     );
   }
   if (path === '/backtests' && m === 'POST') return createBacktest(s, st, r, h);
+  if (path === '/config/keys' && m === 'GET') return h.ok(s, configKeys());
+  const cases = casesRoute(r, {
+    ok: (data, status) => h.ok(s, data, status, status === 201 && (r.body as { paused?: boolean })?.paused === true),
+    fail,
+    page,
+    startPaused: (id, symbol) => {
+      s.caseRun = { id, symbol };
+      return FIXTURE_RUN_ID;
+    },
+    storeRun: (id, symbol, control) => storeCaseRun(st, id, symbol, control),
+  });
+  if (cases) return cases;
+  if (path === '/backtests/compare' && m === 'GET') {
+    const a = st.backtests.find((x) => x.item.report_id === r.query.get('a'));
+    const b = st.backtests.find((x) => x.item.report_id === r.query.get('b'));
+    if (!a || !b) return fail('not_found', `no report ${!a ? r.query.get('a') : r.query.get('b')}`);
+    for (const bt of [a, b]) poll(bt);
+    if (a.item.status !== 'completed' || b.item.status !== 'completed')
+      return fail('conflict', 'a report is still running');
+    const unpaired = r.query.get('unpaired') === 'true';
+    const same =
+      a.seeds.length === b.seeds.length && a.seeds.every((x, i) => x === b.seeds[i]) && a.sessions === b.sessions;
+    if (!same && !unpaired)
+      return fail(
+        'unprocessable',
+        `reports ${a.item.report_id} and ${b.item.report_id} cannot be paired: different seeds ([${a.seeds.join(', ')}] and [${b.seeds.join(', ')}]); compare them with --unpaired`,
+      );
+    return h.ok(s, comparison(report(s, st, a), report(s, st, b), !unpaired));
+  }
+  const swm = /^\/backtests\/sweeps\/([^/]+)$/.exec(path);
+  if (swm && m === 'GET') {
+    const sw = st.sweeps.find((x) => x.id === swm[1]);
+    if (!sw) return fail('not_found', `no sweep ${swm[1]}`);
+    const bts = sw.points.map((p) => st.backtests.find((x) => x.item.report_id === p.reportId)!);
+    for (const bt of bts) poll(bt);
+    if (bts.some((bt) => bt.item.status !== 'completed')) return fail('conflict', `sweep ${sw.id} is still running`);
+    return h.ok(
+      s,
+      sweepSummary(
+        sw,
+        bts.map((bt) => report(s, st, bt)),
+        SYNTHETIC_NOTICE_FIXTURE,
+      ),
+    );
+  }
   const bm = /^\/backtests\/([^/]+)$/.exec(path);
   if (bm) {
     const bt = st.backtests.find((x) => x.item.report_id === bm[1]);
