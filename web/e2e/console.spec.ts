@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
 /** The console as one product: every screen in its shell, and the inspector drawer below 1280 px. */
@@ -80,6 +81,20 @@ test.describe('inspector at 1024px', () => {
     await expect(drawer).toBeHidden();
     await expect(open).toBeFocused();
   });
+
+  for (const theme of ['dark', 'light'] as const) {
+    test(`open drawers have no serious or critical axe violations (${theme})`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('as.theme', t), theme);
+      for (const path of ['/plans', '/orders']) {
+        await page.goto(path);
+        await page.getByRole('row').nth(2).click();
+        await expect(page.getByTestId('inspector')).toHaveAttribute('data-drawer', 'open');
+        const r = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
+        const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id);
+        expect(bad, path).toEqual([]);
+      }
+    });
+  }
 });
 
 test('at 1440px the inspector is docked and has no Close button', async ({ page }) => {

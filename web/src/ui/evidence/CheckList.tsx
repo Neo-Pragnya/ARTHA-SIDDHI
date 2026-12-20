@@ -57,7 +57,7 @@ export function CheckList({
                 >
                   {checkLabel(c.code)}
                 </th>
-                <td className={`num ${explain ? 'border-b-0' : ''}`}>
+                <td className={`num ${explain ? 'border-b-0' : 'max-w-none'}`}>
                   {t ? t.value : <span className="text-muted">yes/no</span>}
                 </td>
                 {explain && (
@@ -65,7 +65,7 @@ export function CheckList({
                     {t ? shownComparator(c) : ''}
                   </td>
                 )}
-                <td className={`num text-muted ${explain ? 'border-b-0' : ''}`}>{t ? t.limit : ''}</td>
+                <td className={`num text-muted ${explain ? 'border-b-0' : 'max-w-none'}`}>{t ? t.limit : ''}</td>
                 <td className={`max-w-none ${explain ? 'border-b-0' : ''}`}>
                   <StateBadge state={c.passed ? 'passed' : 'rejected'} label={c.passed ? 'PASS' : 'FAIL'} />
                 </td>
