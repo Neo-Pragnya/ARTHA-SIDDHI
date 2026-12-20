@@ -150,12 +150,16 @@ export function Reliability({
   bins,
   size = 180,
   label,
+  intervals = false,
 }: {
   bins: readonly ReliabilityBin[];
   size?: number;
   label: string;
+  /** Draw each bin's interval as a whisker and add an interval column to the table. */
+  intervals?: boolean;
 }) {
   const pts = reliabilityPoints(bins, size);
+  const sy = (v: number) => size - 4 - Math.min(1, Math.max(0, v)) * (size - 8);
   return (
     <figure className="m-0 flex flex-wrap items-start gap-4">
       <svg
@@ -167,6 +171,19 @@ export function Reliability({
       >
         <rect x={4} y={4} width={size - 8} height={size - 8} className="fill-inset stroke-border" />
         <line x1={4} y1={size - 4} x2={size - 4} y2={4} className="stroke-control" strokeDasharray="4 3" />
+        {intervals &&
+          bins
+            .filter((b) => b.n > 0)
+            .map((b) => {
+              const x = 4 + Math.min(1, Math.max(0, b.mean_stated)) * (size - 8);
+              return (
+                <g key={`ci-${b.lo}`} className="stroke-text" strokeWidth={1}>
+                  <line x1={x} x2={x} y1={sy(b.ci.lo)} y2={sy(b.ci.hi)} />
+                  <line x1={x - 3} x2={x + 3} y1={sy(b.ci.lo)} y2={sy(b.ci.lo)} />
+                  <line x1={x - 3} x2={x + 3} y1={sy(b.ci.hi)} y2={sy(b.ci.hi)} />
+                </g>
+              );
+            })}
         {pts.map((p) => (
           <circle key={`${p.x}-${p.y}`} cx={p.x} cy={p.y} r={p.r} className="fill-p-3 stroke-text" strokeWidth={0.75} />
         ))}
@@ -185,6 +202,11 @@ export function Reliability({
             <th scope="col" className="text-right">
               Observed
             </th>
+            {intervals && (
+              <th scope="col" className="text-right">
+                Interval
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -196,6 +218,9 @@ export function Reliability({
               <td className="num max-w-none">{int(b.n)}</td>
               <td className="num max-w-none">{probValue(b.mean_stated)}</td>
               <td className="num max-w-none">{b.n > 0 ? probValue(b.observed) : '—'}</td>
+              {intervals && (
+                <td className="num max-w-none">{b.n > 0 ? `${probValue(b.ci.lo)}–${probValue(b.ci.hi)}` : '—'}</td>
+              )}
             </tr>
           ))}
         </tbody>
