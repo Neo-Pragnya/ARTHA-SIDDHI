@@ -60,7 +60,7 @@ fn equal_utility_breaks_ties_by_plan_id_and_skips_non_proposed() {
 }
 
 #[test]
-fn position_slots_stop_funding_with_zero() {
+fn position_slots_stop_funding_with_slots() {
     let mut pol = policy();
     pol.max_open_positions = 1;
     let b = buckets(100_000.0);
@@ -68,7 +68,7 @@ fn position_slots_stop_funding_with_zero() {
     let plans = [plan(1, 1, 20.0, 0.5, 21.5, 0.6), plan(2, 2, 20.0, 0.5, 21.5, 0.6)];
     let refs: Vec<&TradePlan> = plans.iter().collect();
     let d = allocate(&refs, &v, &[liq(1), liq(2)], &pol, samples::ts());
-    assert_eq!((d[0].qty, d[1].qty, d[1].binding), (500, 0, SizingBound::Zero));
+    assert_eq!((d[0].qty, d[1].qty, d[1].binding), (500, 0, SizingBound::Slots));
 }
 
 #[test]

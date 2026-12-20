@@ -34,7 +34,7 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/runs?mode=&status=` | List runs |
-| POST | `/runs` | Create a run. Body: `{ "mode": "paper", "seed": 7, "sessions": 5, "label": "…", "starting_cash": 100000, "market": {…}?, "policy": {…}?, "strategies": {…}?, "siddhi": {…}? }` — omitted sections take defaults. A paper run becomes the active run (409 if one is already running). |
+| POST | `/runs` | Create a run. Body: `{ "mode": "paper", "seed": 7, "sessions": 5, "label": "…", "starting_cash": 100000, "market": {…}?, "policy": {…}?, "strategies": {…}?, "siddhi": {…}?, "screener": {…}? }` — omitted sections take defaults. A paper run becomes the active run (409 if one is already running). |
 | GET | `/runs/{run_id}` | `RunInfo` |
 | DELETE | `/runs/{run_id}` | Delete a stored run that is not active |
 | POST | `/runs/{run_id}/clock` | `{ "action": "play" \| "pause" \| "step" \| "stop", "speed": 60, "step": "minute" \| "scan" \| "bucket" \| "session" }` |

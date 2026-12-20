@@ -300,7 +300,7 @@ mod tests {
     }
 
     fn check_t5(shock: &Shock) {
-        let mut rng = Draws::new(&RngKey::new(3, "t_test", 0, 0));
+        let mut rng = Draws::new(&RngKey::new(3, artha_core::rng::tag::TEST + 2, 0, 0));
         let n = 2_000_000;
         let scale = (5.0f64 / 3.0).sqrt(); // back to the standard t(5)
         let (mut s1, mut s2, mut gt2, mut gt3) = (0.0, 0.0, 0usize, 0usize);

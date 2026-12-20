@@ -153,12 +153,12 @@ fn market_entry_uses_the_ask_and_needs_one() {
 }
 
 #[test]
-fn full_position_slots_give_zero() {
+fn full_position_slots_give_slots() {
     let (p, l, mut pol) = base();
     pol.max_open_positions = 0;
     let b = buckets(100_000.0);
     let d = size_plan(&p, &view(100_000.0, 100_000.0, &b), &l, &pol);
-    assert_eq!((d.qty, d.binding), (0, SizingBound::Zero));
+    assert_eq!((d.qty, d.binding), (0, SizingBound::Slots));
 }
 
 /// Inputs varied by the monotonicity property.

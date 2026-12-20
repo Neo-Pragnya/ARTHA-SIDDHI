@@ -130,6 +130,7 @@ pub fn run_config() -> RunConfig {
         policy: Policy::default(),
         strategies: StrategiesConfig::default(),
         siddhi: SiddhiConfig::default(),
+        screener: ScreenerConfig::default(),
         start_day: day(),
         sessions: 5,
         starting_cash: Money::from_dollars(100_000.0),

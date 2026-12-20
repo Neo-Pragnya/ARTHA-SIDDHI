@@ -87,7 +87,7 @@ mod tests {
     fn temperature_fit_recovers_scale() {
         use crate::stream::{RngKey, rng_for};
         use rand::RngExt;
-        let mut rng = rng_for(&RngKey::new(1, "temp_test", 0, 0));
+        let mut rng = rng_for(&RngKey::new(1, artha_core::rng::tag::TEST + 1, 0, 0));
         let true_t = 2.0;
         let mut cases: Vec<([f64; 3], usize)> = Vec::new();
         for _ in 0..4000 {

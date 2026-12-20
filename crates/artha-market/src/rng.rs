@@ -1,14 +1,13 @@
 //! Addressed random streams (docs/05 §9) and the few distributions the generator draws from.
 //!
-//! `stream_rng(seed, stream, a, b)` is a `ChaCha8Rng` whose 32-byte seed is
-//! `SHA-256(seed ‖ stream tag ‖ a ‖ b)`, each field as fixed-width little-endian bytes
-//! (`u64`, `u32`, `u64`, `u64`). A draw therefore depends only on its address, never on how many
-//! draws other parts of the generator made before it.
+//! The address-to-seed derivation lives in [`artha_core::rng`]: `SHA-256(seed ‖ tag ‖ a ‖ b)` with fixed-width
+//! little-endian fields (`u64`, `u32`, `u64`, `u64`) seeds a `ChaCha8Rng`. A draw therefore depends only on its
+//! address, never on how many draws other parts of the generator made before it.
 
-use rand::{RngExt, SeedableRng};
+use artha_core::rng::{self as core_rng, tag};
+use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 use rand_distr::{Distribution, StandardNormal, StudentT};
-use sha2::{Digest, Sha256};
 
 /// The generator's random streams and what each is keyed by (docs/05 §9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -31,27 +30,19 @@ impl Stream {
     /// Stable tag hashed into the stream address.
     pub const fn tag(self) -> u32 {
         match self {
-            Self::Universe => 1,
-            Self::Regime => 2,
-            Self::Factor => 3,
-            Self::Skeleton => 4,
-            Self::Path => 5,
-            Self::Faults => 6,
+            Self::Universe => tag::UNIVERSE,
+            Self::Regime => tag::REGIME,
+            Self::Factor => tag::FACTOR,
+            Self::Skeleton => tag::SKELETON,
+            Self::Path => tag::PATH,
+            Self::Faults => tag::FAULTS,
         }
     }
 }
 
 /// The 32-byte ChaCha seed of the stream addressed by `(seed, stream, a, b)`.
 pub fn stream_seed(seed: u64, stream: Stream, a: u64, b: u64) -> [u8; 32] {
-    let mut h = Sha256::new();
-    h.update(seed.to_le_bytes());
-    h.update(stream.tag().to_le_bytes());
-    h.update(a.to_le_bytes());
-    h.update(b.to_le_bytes());
-    let out = h.finalize();
-    let mut key = [0u8; 32];
-    key.copy_from_slice(&out);
-    key
+    core_rng::stream_seed(seed, stream.tag(), a, b)
 }
 
 /// A random source seeded from its address; see the module documentation.
@@ -70,7 +61,7 @@ impl Draw {
     /// The stream addressed by `(seed, stream, a, b)`.
     pub fn new(seed: u64, stream: Stream, a: u64, b: u64) -> Self {
         Self {
-            rng: ChaCha8Rng::from_seed(stream_seed(seed, stream, a, b)),
+            rng: core_rng::stream_rng(seed, stream.tag(), a, b),
             // Invariant: ν = 5 and ν = 6 are valid degrees of freedom, so construction cannot fail.
             t5: StudentT::new(5.0).unwrap_or_else(|_| unreachable!()),
             t6: StudentT::new(6.0).unwrap_or_else(|_| unreachable!()),
@@ -166,6 +157,7 @@ impl Draw {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sha2::{Digest, Sha256};
 
     #[test]
     fn same_address_same_draws_and_different_address_differs() {

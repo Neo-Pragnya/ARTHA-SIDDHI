@@ -255,7 +255,7 @@ pub struct TradePlan {
 pub struct Abstention { pub symbol: SymbolId, pub as_of: Ts, pub strategy: StrategyRef, pub code: AbstainCode, pub detail: Vec<Evidence> }
 pub enum AbstainCode { NotWarm, StaleData, LowConfidence, Halted, NoSetup, NegativeEdge, OutsideBucket, RegimeBlocked, CostsExceedEdge }
 
-pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Zero }
+pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Slots, Zero }
 pub struct AllocationDecision {
     pub plan: PlanId, pub as_of: Ts,
     pub rank: u32, pub utility: f64,
@@ -433,6 +433,7 @@ pub struct RunConfig {
     pub policy: Policy,              // doc 09
     pub strategies: StrategiesConfig,// doc 08
     pub siddhi: SiddhiConfig,        // doc 07
+    pub screener: ScreenerConfig,    // doc 06 §6 (added in I-1)
     pub start_day: TradingDay, pub sessions: u32,       // trading sessions to run after warm-up
     pub starting_cash: Money,
     pub config_hash: String,         // hex SHA-256 of the canonical JSON of everything above except id
@@ -441,7 +442,7 @@ pub struct RunConfig {
 pub struct RunInfo { pub config: RunConfig, pub status: RunStatus, pub created_wall: String, pub clock: Option<Ts>, pub sessions_done: u32, pub last_seq: u64 }
 ```
 
-`Policy`, `BucketWindow`, `MarketConfig`, `StrategiesConfig` and `SiddhiConfig` are specified in their own documents and defined in core, each with a `version: u32` and a `Default` that matches the shipped `config/*.toml`.
+`Policy`, `BucketWindow`, `MarketConfig`, `StrategiesConfig`, `SiddhiConfig` and `ScreenerConfig` are specified in their own documents and defined in core, each with a `version: u32` and a `Default` that matches the shipped `config/*.toml`.
 
 ## 10. Storage schema
 
@@ -488,6 +489,7 @@ Writes are batched per kernel step in one transaction. The batch also sets `runs
 | `config::market` | `MarketConfig`, `Script`, `FutureSplice` | [05 §12, §9](05-mock-market.md) |
 | `truth` | `TruthSymbolDay`, `TruthSession` | [05 §10](05-mock-market.md) |
 | `config::siddhi` | `SiddhiConfig` | [07 §9](07-siddhi-inference.md) |
+| `config::screener` | `ScreenerConfig`, `ScoreWeights` | [06 §6](06-features-and-screener.md) |
 | `config::strategies` | `StrategiesConfig`, `StrategyConfig` | [08 §6](08-strategies-and-plans.md) |
 | `config::policy` | `Policy`, `BucketWindow` | [09 §6](09-portfolio-and-risk.md) |
 | `cost` | `ExecConfig`, `estimate_round_trip`, `impact` | [10 §4, §5, §7](10-paper-execution.md) |

@@ -18,7 +18,7 @@ Volatility forecasts, the market regime model, plan outcome probabilities, calib
 | `isotonic_fit`, `IsotonicMap`, `wilson` | Pool-adjacent-violators and the Wilson interval. |
 | `fit_day_temperature`, `golden_section_min` | Temperature scaling on `[0.5, 6]` once 200 labelled symbol-days exist. |
 | `brier`, `log_loss`, `reliability`, `multiclass_log_loss`, `top1_accuracy` | Scores of docs/07 §7.3. |
-| `RngKey`, `rng_for`, `hash_tag` | Addressed streams: ChaCha8 keyed by `SHA-256(seed_le ‖ tag ‖ a_le ‖ b_le)`; `RngKey::outcome(seed, symbol, as_of, strategy_hash)`. |
+| `RngKey`, `rng_for`, `hash_tag` | Addressed streams: the `artha_core::rng` derivation (ChaCha8 keyed by `SHA-256(seed u64 ‖ tag u32 ‖ a u64 ‖ b u64)`, little-endian); `RngKey::outcome(seed, symbol, as_of, strategy_hash)`. |
 
 ## Invariants
 

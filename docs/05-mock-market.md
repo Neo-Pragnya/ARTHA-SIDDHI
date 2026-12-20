@@ -171,7 +171,7 @@ A catalyst arrives for a symbol with probability 0.015 per session. Kind is draw
 
 ## 9. Determinism, addressing and the provider
 
-Random streams are addressed, not sequential: `rng(seed, stream, a, b)` is a `ChaCha8Rng` keyed by `SHA-256(seed ‖ stream ‖ a ‖ b)`.
+Random streams are addressed, not sequential: `rng(seed, stream, a, b)` is a `ChaCha8Rng` keyed by `SHA-256(seed ‖ stream ‖ a ‖ b)` (`seed`, `a`, `b` as `u64`, the stream tag as `u32`, all little-endian; implemented once in `artha_core::rng` and shared with siddhi-models).
 
 | Stream | Key | Draws |
 |---|---|---|

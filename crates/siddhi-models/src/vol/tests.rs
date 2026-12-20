@@ -80,7 +80,7 @@ fn intraday_update_follows_pace() {
 fn har_enters_blend_with_enough_history() {
     let n_sym = 60;
     let days = 120;
-    let mut rng = rng_for(&RngKey::new(3, "vol_test", 0, 0));
+    let mut rng = rng_for(&RngKey::new(3, artha_core::rng::tag::TEST + 4, 0, 0));
     let mut rets = vec![Vec::new(); n_sym];
     let mut rvs = vec![Vec::new(); n_sym];
     for i in 0..n_sym {

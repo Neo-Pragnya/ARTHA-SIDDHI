@@ -123,7 +123,7 @@ mod tests {
     fn recovers_known_coefficients() {
         let b_true = [0.35, 0.30, 0.20];
         let sd = 0.4;
-        let mut rng = rng_for(&RngKey::new(11, "har_test", 0, 0));
+        let mut rng = rng_for(&RngKey::new(11, artha_core::rng::tag::TEST + 3, 0, 0));
         let mut panel: Vec<Vec<f64>> = Vec::new();
         for i in 0..40 {
             let level = -9.0 + 0.05 * f64::from(i);

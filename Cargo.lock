@@ -129,6 +129,7 @@ dependencies = [
  "chrono-tz",
  "hex",
  "proptest",
+ "rand_chacha",
  "serde",
  "serde_json",
  "sha2",
@@ -1367,7 +1368,6 @@ dependencies = [
  "rand",
  "rand_chacha",
  "rand_distr",
- "sha2",
  "siddhi-features",
  "thiserror",
 ]

@@ -22,6 +22,8 @@ pub enum SizingBound {
     Bucket,
     /// Kelly scaling.
     Kelly,
+    /// No position slot left (`max_open_positions`).
+    Slots,
     /// Not funded.
     Zero,
 }

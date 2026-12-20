@@ -50,7 +50,7 @@ fn simulation_matches_closed_form() {
         for &a in &[0.006, 0.012] {
             for &b in &[0.006, 0.010] {
                 let req = long_req(mu, a, b);
-                let key = RngKey::new(42, "outcome", i, 0);
+                let key = RngKey::new(42, artha_core::rng::tag::OUTCOME, i, 0);
                 i += 1;
                 let sim = simulate_outcome(&req, &key).unwrap();
                 let p = barrier_prob_analytic(mu, 0.003, a, b);
@@ -91,7 +91,7 @@ fn probabilities_sum_to_one_and_are_deterministic() {
         pairs: 2048,
         stop_slip_r: 0.05,
     };
-    let key = RngKey::new(1, "outcome", 3, 77);
+    let key = RngKey::new(1, artha_core::rng::tag::OUTCOME, 3, 77);
     let a = simulate_outcome(&req, &key).unwrap();
     let b = simulate_outcome(&req, &key).unwrap();
     assert_eq!(a, b);
@@ -102,13 +102,13 @@ fn probabilities_sum_to_one_and_are_deterministic() {
     assert!(a.r_quantiles.windows(2).all(|w| w[0] <= w[1]));
     assert!(a.mae_r_q50 <= a.mae_r_q95 && a.mae_r_q95 <= 1.0 + 1e-12);
     assert!((a.r_stop + 1.05).abs() < 1e-12);
-    let c = simulate_outcome(&req, &RngKey::new(2, "outcome", 3, 77)).unwrap();
+    let c = simulate_outcome(&req, &RngKey::new(2, artha_core::rng::tag::OUTCOME, 3, 77)).unwrap();
     assert_ne!(a.p_target, c.p_target);
 }
 
 #[test]
 fn monotone_in_target_stop_and_drift() {
-    let key = RngKey::new(9, "outcome", 0, 0);
+    let key = RngKey::new(9, artha_core::rng::tag::OUTCOME, 0, 0);
     let p = |mu: f64, a: f64, b: f64| simulate_outcome(&long_req(mu, a, b), &key).unwrap().p_target;
     let base = p(0.0, 0.010, 0.008);
     assert!(p(0.0, 0.014, 0.008) < base, "farther target");
@@ -179,7 +179,7 @@ fn short_mirrors_long() {
         drift: DriftInput::Constant { mu_min: -0.0001 },
         ..long
     };
-    let key = RngKey::new(5, "outcome", 1, 1);
+    let key = RngKey::new(5, artha_core::rng::tag::OUTCOME, 1, 1);
     let l = simulate_outcome(&long, &key).unwrap();
     let s = simulate_outcome(&short, &key).unwrap();
     assert!(
@@ -194,29 +194,34 @@ fn short_mirrors_long() {
 fn horizon_is_cut_at_the_close_and_requests_validated() {
     let mut req = long_req(0.0, 0.01, 0.01);
     req.minute = 385;
-    let r = simulate_outcome(&req, &RngKey::new(1, "outcome", 0, 0)).unwrap();
+    let r = simulate_outcome(&req, &RngKey::new(1, artha_core::rng::tag::OUTCOME, 0, 0)).unwrap();
     assert_eq!(r.horizon_min, 5);
     req.minute = 390;
-    let r = simulate_outcome(&req, &RngKey::new(1, "outcome", 0, 0)).unwrap();
+    let r = simulate_outcome(&req, &RngKey::new(1, artha_core::rng::tag::OUTCOME, 0, 0)).unwrap();
     assert_eq!(r.p_timeout, 1.0);
     assert_eq!(r.r_quantiles, [0.0; 5]);
     let mut bad = long_req(0.0, 0.01, 0.01);
     bad.stop = 101.0;
-    assert!(simulate_outcome(&bad, &RngKey::new(1, "outcome", 0, 0)).is_err());
+    assert!(simulate_outcome(&bad, &RngKey::new(1, artha_core::rng::tag::OUTCOME, 0, 0)).is_err());
     bad = long_req(0.0, 0.01, 0.01);
     bad.shocks = Shocks::StudentT(2.0);
-    assert!(simulate_outcome(&bad, &RngKey::new(1, "outcome", 0, 0)).is_err());
+    assert!(simulate_outcome(&bad, &RngKey::new(1, artha_core::rng::tag::OUTCOME, 0, 0)).is_err());
 }
 
 #[test]
 fn analytic_outcome_and_finish() {
     let req = long_req(0.0, 0.02, 0.01);
-    let raw = estimate_outcome(&req, OutcomeMethod::Analytic, &RngKey::new(0, "outcome", 0, 0)).unwrap();
+    let raw = estimate_outcome(
+        &req,
+        OutcomeMethod::Analytic,
+        &RngKey::new(0, artha_core::rng::tag::OUTCOME, 0, 0),
+    )
+    .unwrap();
     assert!((raw.p_target - 1.0 / 3.0).abs() < 1e-12);
     assert_eq!(raw.p_timeout, 0.0);
     assert_eq!(raw.method, OutcomeMethod::Analytic);
 
-    let sim = simulate_outcome(&req, &RngKey::new(0, "outcome", 0, 0)).unwrap();
+    let sim = simulate_outcome(&req, &RngKey::new(0, artha_core::rng::tag::OUTCOME, 0, 0)).unwrap();
     let p = Prob::uncalibrated(sim.p_target);
     let est = finish_estimate(&sim, p, 0.0, req.entry - req.stop);
     assert!((est.exp_r_gross - sim.mean_r).abs() < 1e-12);

@@ -49,7 +49,7 @@ proptest! {
             pairs: 128,
             stop_slip_r: 0.02,
         };
-        let r = simulate_outcome(&req, &RngKey::new(seed, "outcome", 1, 2)).unwrap();
+        let r = simulate_outcome(&req, &RngKey::new(seed, artha_core::rng::tag::OUTCOME, 1, 2)).unwrap();
         prop_assert!(valid(&[r.p_target, r.p_stop, r.p_timeout]), "{r:?}");
         prop_assert!(r.r_quantiles.windows(2).all(|w| w[0] <= w[1]));
     }

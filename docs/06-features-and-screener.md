@@ -200,6 +200,7 @@ The full detector is designed in [research/03](research/03-pump-and-dump-detecti
 The wording everywhere is "pump-pattern risk". The platform never asserts that anyone is committing fraud.
 
 ```rust
+// defined in artha_core::config (config/screener.toml, part of RunConfig); re-exported by artha-screener
 pub struct ScreenerConfig { /* version, the §6.1 thresholds, pump_block, pump_tag, max_candidates, max_rejected,
                                early_session_min, tag levels, excluded tickers, weights */ }
 pub struct ScanInput<'a> {

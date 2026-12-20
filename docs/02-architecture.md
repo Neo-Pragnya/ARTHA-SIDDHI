@@ -178,6 +178,7 @@ Layered TOML in `config/` with environment overrides (`ARTHA__SECTION__KEY`):
 | `policy.toml` | risk limits, buckets, sizing, costs — the versioned `Policy` ([09](09-portfolio-and-risk.md)) |
 | `strategies.toml` | enabled strategies and their parameters ([08](08-strategies-and-plans.md)) |
 | `siddhi.toml` | model parameters and calibration settings ([07](07-siddhi-inference.md)) |
+| `screener.toml` | eligibility thresholds, score weights, tag levels, list sizes ([06 §6](06-features-and-screener.md)) |
 
 The full resolved configuration is stored with each run and hashed into `RunConfig.config_hash`. Changing any value yields a new hash; results from different hashes are never merged silently.
 

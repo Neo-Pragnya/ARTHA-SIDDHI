@@ -263,7 +263,11 @@ pub(crate) fn size_with(
         if stop == Stop::None && binding == SizingBound::Risk && by_open_risk < by_trade_risk {
             stop = Stop::OpenRisk;
         }
-        binding = SizingBound::Zero;
+        binding = if stop == Stop::Slots {
+            SizingBound::Slots
+        } else {
+            SizingBound::Zero
+        };
     }
     let d = AllocationDecision {
         plan: plan.id,

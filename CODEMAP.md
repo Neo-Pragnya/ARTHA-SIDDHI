@@ -8,7 +8,7 @@ Test modules and macro bodies are skipped.
 
 ### `src/lib.rs` — `artha-api` — axum REST and WebSocket server, the OpenAPI document and the embedded console.
 
-## artha-core (`crates/artha-core`, 324 items)
+## artha-core (`crates/artha-core`, 342 items)
 
 ### `src/calendar.rs` — Trading calendar and clock: the `Calendar` and `Clock` traits and `UsEquityCalendar` (docs/03 §2, docs/02 §7).
 - struct `SessionBounds` — The four boundaries of a trading day as instants (early closes included).
@@ -40,6 +40,7 @@ Test modules and macro bodies are skipped.
 - mod `app`
 - mod `market`
 - mod `policy`
+- mod `screener`
 - mod `siddhi`
 - mod `strategies`
 
@@ -54,6 +55,10 @@ Test modules and macro bodies are skipped.
 - fn `default_buckets() -> Vec<BucketWindow>` — The eight bucket windows of docs/08 §2, weights as fractions of 110.
 - struct `Policy` — The versioned risk and capital policy (`config/policy.toml`). Every value is a research starting point.
 - fn `Policy::bucket(&self, id: BucketId) -> Option<&BucketWindow>` — The window of a bucket, if configured.
+
+### `src/config/screener.rs` — Screener configuration (docs/06 §6): eligibility thresholds, score weights, tag levels, list sizes.
+- struct `ScreenerConfig` — Thresholds, weights and list sizes of the screener (`config/screener.toml`). Every value is a research starting point.
+- struct `ScoreWeights` — Weights of the seven score components (docs/06 §6.2); they need not sum to 1.
 
 ### `src/config/siddhi.rs` — Inference configuration (docs/07 §9).
 - struct `SiddhiConfig` — Model and calibration parameters (`config/siddhi.toml`).
@@ -95,6 +100,8 @@ Test modules and macro bodies are skipped.
 - struct `TimedScore` — Day-type scores at one clock time.
 - struct `PlansByDayType` — Plans of one strategy on one true day type.
 - struct `TruthReport` — Inference scored against the generator's hidden labels (synthetic runs only).
+- struct `FirstConfidentAt` — Symbol-days whose true day type first exceeded probability 0.5 at one checkpoint.
+- struct `FirstConfident` — Distribution of the earliest checkpoint at which the true day type's probability exceeded 0.5.
 - struct `SeedResult` — One seed's run in a backtest.
 - struct `Spread` — Median and 5th–95th percentile across seeds.
 - struct `GroupSet` — Group statistics under one grouping key (strategy, bucket, regime, thesis, exit reason, session).
@@ -184,6 +191,7 @@ Test modules and macro bodies are skipped.
 - mod `plan`
 - mod `prelude`
 - mod `risk`
+- mod `rng`
 - mod `run`
 - mod `screener`
 - mod `time`
@@ -281,6 +289,20 @@ Test modules and macro bodies are skipped.
 - enum `RiskSubject` — What a risk decision is about.
 - struct `RiskDecision` — The risk gate's verdict.
 - fn `RiskDecision::failed(&self) -> Vec<RiskCode>` — Codes of the failed checks, in check order.
+
+### `src/rng.rs` — Addressed random streams shared by the synthetic market and the models (docs/05 §9, docs/07 §6.2).
+- mod `tag` — Stream tags. Values are part of every seeded result: never renumber one.
+- const `UNIVERSE: u32` — Synthetic market: symbol attributes; key `(0, 0)`.
+- const `REGIME: u32` — Synthetic market: regime transition, factor day type and profile, market gap; key `(day, 0)`.
+- const `FACTOR: u32` — Synthetic market: factor minute shocks; key `(day, factor index)`.
+- const `SKELETON: u32` — Synthetic market: per-symbol day skeleton; key `(symbol, day)`.
+- const `PATH: u32` — Synthetic market: per-symbol minute path; key `(symbol, day)`.
+- const `FAULTS: u32` — Synthetic market: provider-boundary data faults; key `(day, minute index)`.
+- const `OUTCOME: u32` — Plan outcome simulation (docs/07 §6.2); key `(symbol, as_of_ms ⊕ strategy_hash)`.
+- const `TEST: u32` — First tag reserved for tests; a test uses `TEST + k` for its own streams.
+- fn `stream_seed(seed: u64, tag: u32, a: u64, b: u64) -> [u8` — The 32-byte ChaCha seed of the stream addressed by `(seed, tag, a, b)`; see the module documentation.
+- fn `stream_rng(seed: u64, tag: u32, a: u64, b: u64) -> ChaCha8Rng` — The generator of the stream addressed by `(seed, tag, a, b)`.
+- fn `hash_tag(s: &str) -> u64` — A stable 64-bit hash of a string: the first 8 bytes of its SHA-256, little-endian (e.g. of `"orb_long@1"`).
 
 ### `src/run.rs` — Runs: environment, mode, status, `RunConfig` and its hash, `RunInfo` (docs/03 §9).
 - enum `Environment` — Where orders go; the engine refuses `Live`.
@@ -922,9 +944,30 @@ Test modules and macro bodies are skipped.
 - fn `GateState::mark_seen(&mut self, key: &str)` — Marks an idempotency key as used.
 - fn `GateState::next_decision_id(&mut self) -> DecisionId` — Takes the next decision id (per-run sequence from 1).
 
-## artha-screener (`crates/artha-screener`, 0 items)
+## artha-screener (`crates/artha-screener`, 13 items)
 
-### `src/lib.rs` — `artha-screener` — eligibility, ranking and screener candidates.
+### `src/config.rs` — Screener configuration (docs/06 §6). The types live in `artha_core::config` so they are part of
+
+### `src/eligibility.rs` — Eligibility rules of docs/06 §6.1, evaluated in order; every failing rule is recorded.
+- fn `rejections(cfg: &ScreenerConfig, fs: &FeatureSet, info: Option<&SymbolInfo>, benchmark: SymbolId, p…` — The failed eligibility rules of one symbol, in the evaluation order of docs/06 §6.1.
+
+### `src/lib.rs` — `artha-screener` — eligibility, ranking and screener candidates (docs/06 §6).
+- mod `config`
+- mod `eligibility`
+- mod `scan`
+- mod `score`
+
+### `src/scan.rs` — The scan: evaluate every symbol, rank the eligible ones, keep the top and the held (docs/06 §6).
+- struct `ScanInput<'a>` — Everything the screener reads about one symbol at one scan.
+- fn `evaluate(cfg: &ScreenerConfig, input: &ScanInput<'_>, universe: &Universe) -> ScreenerCandidate` — One symbol's candidate: eligibility, score, tags and components; `rank` is `None` here.
+- fn `scan(cfg: &ScreenerConfig, inputs: &[ScanInput<'_>], universe: &Universe) -> Vec<ScreenerCandidate>` — Scan a universe: one candidate per input, ranked and cut (docs/06 §6.2).
+
+### `src/score.rs` — Score components (docs/06 §6.2) and tags (docs/06 §6.3).
+- fn `ramp(x: f64, lo: f64, hi: f64) -> f64` — Clamped linear ramp: 0 at `lo`, 1 at `hi`, linear between, clamped outside. `hi < lo` gives a
+- fn `sigma_day(fs: &FeatureSet, vol: Option<&VolForecast>) -> Option<(f64, &'static str)>` — The daily sigma used by the score and tags, as a fraction (log-return standard deviation), with
+- fn `is_early_session(cfg: &ScreenerConfig, fs: &FeatureSet) -> bool` — True before `early_session_min` minutes of session, and outside the regular session.
+- fn `score(cfg: &ScreenerConfig, fs: &FeatureSet, vol: Option<&VolForecast>, recent_catalyst: bool) -> (…` — The score 0..100 and its seven components as evidence, in the order of docs/06 §6.2.
+- fn `tags(cfg: &ScreenerConfig, fs: &FeatureSet, vol: Option<&VolForecast>, recent_catalyst: bool, pump:…` — The tags of docs/06 §6.3, sorted in `Tag` order.
 
 ## artha-store (`crates/artha-store`, 75 items)
 
@@ -1025,9 +1068,97 @@ Test modules and macro bodies are skipped.
 - fn `Writer::put_report(&mut self, report: &BacktestReport, created_wall: &str) -> StoreResult<()>` — Stores (or replaces) a backtest report.
 - fn `Writer::delete_report(&mut self, report_id: &str, with_runs: bool) -> StoreResult<()>` — Deletes a report and, when `with_runs`, the runs of its seeds; `NotFound` if absent.
 
-## artha-strategy (`crates/artha-strategy`, 0 items)
+## artha-strategy (`crates/artha-strategy`, 56 items)
 
-### `src/lib.rs` — `artha-strategy` — strategy trait, registry and playbooks that turn inference into trade plans.
+### `src/build.rs` — Shared building blocks of the playbooks: condition checks with evidence, tick rounding, plan assembly.
+- fn `tick(px: f64) -> f64` — One tick at `px`, dollars (0.01 at or above $1, 0.0001 below).
+- fn `ceil_tick(px: f64) -> f64` — `px` rounded up to its tick, dollars (an exact tick multiple stays put).
+- fn `floor_tick(px: f64) -> f64` — `px` rounded down to its tick, dollars (an exact tick multiple stays put).
+- fn `round_tick(px: f64) -> f64` — `px` rounded to the nearest tick, dollars.
+
+### `src/context.rs` — What a strategy reads (`StrategyContext`) and what it returns (`Proposal`, `PlanDraft`) — docs/08 §1.
+- struct `StrategyContext<'a>` — Everything a strategy may read when it proposes; strategies are pure functions of this.
+- fn `StrategyContext::p(&self, kind: PatternKind) -> Option<f64>` — Calibrated probability `p` of an intraday day type; `None` for a multi-day kind.
+- fn `StrategyContext::sigma_day(&self) -> Option<f64>` — The forecast daily sigma (fraction) when it is finite and positive.
+- fn `StrategyContext::per_sigma(&self, x: Option<f64>) -> Option<f64>` — `x / sigma_day` when both exist.
+- struct `PlanDraft` — A trade plan without id, outcome and status — the kernel fills those (docs/08 §1).
+- fn `PlanDraft::entry_px(&self) -> f64` — The planned entry price, dollars: the limit, the stop-limit trigger, or `ref_px` for a market entry.
+- fn `PlanDraft::horizon_min(&self) -> u32` — Minutes from creation to the time stop: the horizon of the outcome estimate.
+- fn `PlanDraft::into_plan(self, id: PlanId, outcome: OutcomeEstimate) -> TradePlan` — The full plan, status `Proposed`, once the kernel has an id and the outcome estimate.
+- enum `Proposal` — A strategy's answer for one symbol at one scan.
+- trait `Strategy` — A strategy: a pure function from evidence to a conditional plan or an abstention (docs/08 §1).
+
+### `src/lib.rs` — `artha-strategy` — strategy trait, registry and playbooks that turn inference into trade plans (docs/08).
+- mod `build`
+- mod `context`
+- mod `playbooks`
+- mod `registry`
+- mod `rules`
+
+### `src/params.rs` — Reading a playbook's named parameters from `StrategyConfig::params` (docs/08 §6).
+
+### `src/playbooks/mod.rs` — The six Phase 1 playbooks of docs/08 §4 (all long-only research hypotheses) and their constructor.
+- mod `orb`
+- mod `plunge_reclaim`
+- mod `power_hour`
+- mod `range_break`
+- mod `range_revert`
+- mod `vwap_pullback`
+- const `PLAYBOOK_IDS: [&str` — Ids of the built playbooks, in registry order.
+- fn `param_names(id: &str) -> Option<&'static [&'static str]>` — The parameter names a playbook reads, or `None` for an unknown id.
+- fn `build(id: &str, params: &BTreeMap<String, f64>) -> Result<Box<dyn Strategy>, CoreError>` — Builds a playbook from its id and parameter map; unknown ids and bad parameters are config errors.
+
+### `src/playbooks/orb.rs` — `orb_long` — opening-range breakout in the Open bucket (docs/08 §4.1). A research hypothesis.
+- struct `OrbLong` — Opening-range breakout: a break of the first 15 minutes' high on high relative volume.
+- const `CLOSE_BELOW_OR_MID: &str` — Invalidation code: a 5-minute close below the opening-range midpoint.
+
+### `src/playbooks/plunge_reclaim.rs` — `plunge_reclaim_long` — reversal after a morning plunge, LateMorning (docs/08 §4.3). A research hypothesis.
+- struct `PlungeReclaimLong` — Plunge and reclaim: after an early plunge, a confirmed higher low and a VWAP reclaim lead back to the open.
+- const `NEW_LOW_OF_DAY: &str` — Invalidation code: a new low of day after the plan was created.
+
+### `src/playbooks/power_hour.rs` — `power_hour_long` — late continuation in the PowerHour bucket (docs/08 §4.6). A research hypothesis.
+- struct `PowerHourLong` — Late continuation: strong trend days continue into the close.
+- const `CLOSE_BELOW_EMA20_5M: &str` — Invalidation code: a 5-minute close below the 20-period EMA of 5-minute closes.
+
+### `src/playbooks/range_break.rs` — `range_break_long` — afternoon range break (docs/08 §4.5). A research hypothesis.
+- struct `RangeBreakLong` — Afternoon range break: an up day that tightens after lunch resumes when the range breaks upward.
+
+### `src/playbooks/range_revert.rs` — `range_revert_long` — range reversion in the Midday bucket, disabled by default (docs/08 §4.4).
+- struct `RangeRevertLong` — Range reversion: on a range day the lower edge reverts to VWAP.
+- const `ADX_RISING_ABOVE_25: &str` — Invalidation code: ADX rising above the invalidation level (a trend is starting).
+
+### `src/playbooks/vwap_pullback.rs` — `vwap_pullback_long` — pullback to VWAP in an up-trend, LateMorning and Afternoon (docs/08 §4.2).
+- struct `VwapPullbackLong` — Pullback to VWAP on a trend day: the first orderly pullbacks are bought.
+- const `CLOSE_BELOW_VWAP_2BARS: &str` — Invalidation code: two consecutive 5-minute closes below VWAP.
+
+### `src/registry.rs` — The strategy registry: playbooks by id with enabled flags and parameters from `StrategiesConfig`.
+- struct `Unavailable` — A designed playbook that Phase 1 does not build, with the policy switch it would need (docs/08 §4.8).
+- const `UNAVAILABLE: [Unavailable` — Playbooks listed as unavailable in Phase 1.
+- struct `RegistryEntry` — One registered playbook with its switches.
+- struct `Registry` — Strategies by id, in configuration order, with enabled flags and parameters.
+- fn `Registry::from_config(cfg: &StrategiesConfig) -> Result<Self, CoreError>` — Builds every configured playbook. Unknown, unavailable or duplicate ids, missing or unknown
+- fn `Registry::eligible(&self, bucket: Option<BucketId>) -> impl Iterator<Item = &dyn Strategy>` — Enabled strategies that may propose in `bucket`, in registry order; none when `bucket` is `None`.
+- fn `Registry::get(&self, id: &str) -> Option<&dyn Strategy>` — The strategy with this id, enabled or not.
+- fn `Registry::entry(&self, id: &str) -> Option<&RegistryEntry>` — The entry with this id.
+- fn `Registry::entries(&self) -> &[RegistryEntry]` — Every entry, in registry order.
+- fn `Registry::set_enabled(&mut self, id: &str, enabled: bool) -> Result<(), CoreError>` — Switches a strategy on or off (the console's strategy toggle); `NotFound` for an unknown id.
+- fn `Registry::unavailable(&self) -> &'static [Unavailable]` — Playbooks designed but not built in Phase 1.
+
+### `src/rules.rs` — The common rules of docs/08 §3, applied by the kernel to every plan a strategy proposes.
+- enum `Verdict` — The verdict of the common rules on one proposed plan.
+- fn `pre_checks(cfg: &StrategiesConfig, ctx: &StrategyContext<'_>) -> Verdict` — Rows 1–4 of docs/08 §3, which need no plan: data and inference, regime, position or live plan,
+- fn `plan_checks(cfg: &StrategiesConfig, ctx: &StrategyContext<'_>, draft: &PlanDraft) -> Verdict` — Rows 5–6 of docs/08 §3, which need the plan: a sane stop distance and the reward to risk.
+- fn `edge_check(cfg: &StrategiesConfig, outcome: &OutcomeEstimate) -> Verdict` — Row 7 of docs/08 §3: `exp_r_net_lo ≥ min_edge_r`; otherwise `CostsExceedEdge` when the gross
+- fn `common_rules(cfg: &StrategiesConfig, ctx: &StrategyContext<'_>, draft: &PlanDraft, outcome: &Outcom…` — Rows 1–7 of docs/08 §3 in table order, for one plan once the outcome estimate is known.
+- fn `cap_per_scan(cfg: &StrategiesConfig, exp_r_net_lo: &[f64]) -> Vec<bool>` — Row 8 of docs/08 §3: which of this scan's passing plans are kept — at most `max_plans_per_scan`,
+
+### `src/tests/playbooks.rs` — Every playbook: a proposing case, a forming-but-abstaining case, skip cases, invalidation, and the
+
+### `src/tests/properties.rs` — Property tests: every plan emitted on perturbed inputs satisfies the invariants of docs/08 §7.
+
+### `src/tests/registry.rs` — The registry, the parameter names and `config/strategies.toml`.
+
+### `src/tests/rules.rs` — Table-driven cases for every row of docs/08 §3.
 
 ## siddhi-features (`crates/siddhi-features`, 149 items)
 
@@ -1212,7 +1343,7 @@ Test modules and macro bodies are skipped.
 - fn `RealizedVar::value(&self) -> Option<f64>` — Current sum, if at least one return has been seen.
 - fn `RealizedVar::count(&self) -> u32` — Returns counted so far.
 
-## siddhi-models (`crates/siddhi-models`, 128 items)
+## siddhi-models (`crates/siddhi-models`, 127 items)
 
 ### `src/calibration/isotonic.rs` — Isotonic regression by pool-adjacent-violators (Barlow et al. 1972) and the Wilson interval.
 - struct `IsotonicBlock` — One constant block of an isotonic map.
@@ -1329,13 +1460,12 @@ Test modules and macro bodies are skipped.
 - fn `multiclass_log_loss(probs: &[&[f64]], labels: &[usize]) -> f64` — Multi-class log loss of probability vectors against label indices (probabilities clipped at `1e-6`).
 - fn `top1_accuracy(probs: &[&[f64]], labels: &[usize]) -> f64` — Share of cases whose most probable class (first on ties) is the label.
 
-### `src/stream.rs` — Addressed random streams: `rng(seed, tag, a, b)` is a `ChaCha8Rng` keyed by `SHA-256(seed ‖ tag ‖ a ‖ b)`.
+### `src/stream.rs` — Addressed random streams: [`RngKey`] names a stream, [`rng_for`] opens it.
 - struct `RngKey` — The address of a random stream.
-- fn `RngKey::new(seed: u64, tag: &'static str, a: u64, b: u64) -> Self` — A key from its four parts.
-- fn `RngKey::outcome(seed: u64, symbol: SymbolId, as_of: Ts, strategy_hash: u64) -> Self` — The outcome-simulation stream of docs/07 §6.2: `rng(seed, "outcome", symbol, as_of ⊕ strategy_hash)`.
+- fn `RngKey::new(seed: u64, tag: u32, a: u64, b: u64) -> Self` — A key from its four parts.
+- fn `RngKey::outcome(seed: u64, symbol: SymbolId, as_of: Ts, strategy_hash: u64) -> Self` — The outcome-simulation stream of docs/07 §6.2: `rng(seed, OUTCOME, symbol, as_of ⊕ strategy_hash)`.
 - fn `RngKey::seed_bytes(&self) -> [u8` — The 32-byte ChaCha seed of this key.
 - fn `rng_for(key: &RngKey) -> ChaCha8Rng` — The generator of an addressed stream.
-- fn `hash_tag(s: &str) -> u64` — A stable 64-bit hash of a string (the first 8 bytes of its SHA-256, little-endian), e.g. for `"orb_long@1"`.
 
 ### `src/vol/har.rs` — Pooled log HAR-RV fitted by ridge least squares on the 3×3 normal equations (docs/07 §2).
 - const `HAR_RIDGE: f64` — Ridge added to the diagonal of the normal equations.

@@ -20,7 +20,7 @@ fn utility(p: &TradePlan) -> f64 {
 ///
 /// Order: `exp_r_net_lo` descending, ties by plan id; `rank` is the 1-based position. Cash, bucket
 /// room, open risk and position slots are consumed as plans are funded. Once `max_open_positions`
-/// is reached (binding `Zero`) or the open-risk budget is exhausted (binding `Risk`), every later
+/// is reached (binding `Slots`) or the open-risk budget is exhausted (binding `Risk`), every later
 /// plan gets `qty = 0` with that bound. `liq` is matched by symbol (first match); a plan without
 /// liquidity data gets a zero liquidity bound. The result does not depend on the input order.
 pub fn allocate(
@@ -49,7 +49,7 @@ pub fn allocate(
             stopped = match stop {
                 Stop::None => None,
                 Stop::OpenRisk => Some(SizingBound::Risk),
-                Stop::Slots => Some(SizingBound::Zero),
+                Stop::Slots => Some(SizingBound::Slots),
             };
         }
         if let Some(bound) = stopped {

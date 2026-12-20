@@ -170,7 +170,7 @@ P = (1 − e^{2μb/σ²}) / (e^{−2μa/σ²} − e^{2μb/σ²})          and  P
 - **Shocks.** Unit-variance Student-t(5).
 - **Barrier check inside a step.** For a step from `x₀` to `x₁` with both below `a`, the probability that the path touched `a` in between is `exp(−2(a−x₀)(a−x₁)/σ²_s)` (Brownian bridge); likewise for `−b`. One uniform draw per barrier decides. If both are touched in one step, the stop is taken first.
 - **Outcome in R.** Target: `(G − E)/(E − S)`. Stop: `−1 − slip`, with `slip` the stop slippage of the cost model in R. Timeout: `(P_H − E)/(E − S)`.
-- **Random stream.** `rng(seed, "outcome", symbol, as_of ⊕ strategy hash)`, so the estimate is reproducible and independent of evaluation order.
+- **Random stream.** `rng(seed, OUTCOME, symbol, as_of ⊕ strategy hash)` — the derivation of `artha_core::rng` (tag `rng::tag::OUTCOME` = 7), so the estimate is reproducible and independent of evaluation order.
 
 Returned: `p_target` (raw), `p_stop`, `p_timeout`, mean and quantiles of R, median and 95th percentile of adverse excursion in R, `drift_used = Σμ_s`, `sigma_used = √Σσ²_s`.
 

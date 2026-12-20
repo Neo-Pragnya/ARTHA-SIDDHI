@@ -3,7 +3,7 @@
 use crate::metrics::MIN_TRADES;
 use crate::record::{Checkpoint, InferenceRecord, SessionInference, SymbolInference};
 use crate::stats::{argmax, clip_p, correlation};
-use artha_core::eval::{Confusion, PlansByDayType, TimedScore, TruthReport};
+use artha_core::eval::{Confusion, FirstConfidentAt, PlansByDayType, TimedScore, TruthReport};
 use artha_core::ids::SymbolId;
 use artha_core::inference::{PatternKind, RegimeState};
 use artha_core::time::TradingDay;
@@ -290,6 +290,16 @@ impl TruthTally {
             } else {
                 0.0
             },
+            day_type_first_confident: artha_core::eval::FirstConfident {
+                by_checkpoint: Checkpoint::ALL
+                    .iter()
+                    .map(|c| FirstConfidentAt {
+                        at: c.label().to_owned(),
+                        count: self.first[c.index()],
+                    })
+                    .collect(),
+                never: self.never,
+            },
             plans_by_true_day_type: self
                 .plans
                 .iter()
@@ -336,7 +346,7 @@ pub fn truth_report(truth: &[TruthSession], record: &InferenceRecord) -> TruthRe
 }
 
 /// The earliest checkpoint at which the true day type's probability exceeded 0.5, as a distribution
-/// over symbol-days (docs/11 §5; not part of `TruthReport` — see the contract-change request).
+/// over symbol-days (docs/11 §5), with typed checkpoints; `TruthReport.day_type_first_confident` holds the same counts.
 pub fn day_type_first_confident(truth: &[TruthSession], record: &InferenceRecord) -> FirstConfident {
     let mut t = TruthTally::default();
     t.add(truth, record);

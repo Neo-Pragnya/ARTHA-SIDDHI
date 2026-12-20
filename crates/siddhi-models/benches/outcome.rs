@@ -35,7 +35,7 @@ fn bench(c: &mut Criterion) {
     let typical = mk(60, 120, 49.5, 51.0);
     // worst case: wide barriers, whole session left
     let wide = mk(0, 390, 48.0, 54.0);
-    let key = RngKey::new(1, "outcome", 7, 12345);
+    let key = RngKey::new(1, artha_core::rng::tag::OUTCOME, 7, 12345);
     c.bench_function("outcome_estimate_typical", |b| {
         b.iter(|| simulate_outcome(black_box(&typical), black_box(&key)));
     });

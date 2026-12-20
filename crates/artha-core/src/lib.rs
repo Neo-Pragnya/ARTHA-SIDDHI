@@ -24,6 +24,7 @@ pub mod order;
 pub mod plan;
 pub mod prelude;
 pub mod risk;
+pub mod rng;
 pub mod run;
 pub mod screener;
 pub mod time;
@@ -31,7 +32,6 @@ pub mod trade;
 pub mod truth;
 
 #[cfg(any(test, feature = "samples"))]
-#[allow(clippy::expect_used)] // test builders: fixed literals that always parse
 pub mod samples;
 
 pub use error::CoreError;

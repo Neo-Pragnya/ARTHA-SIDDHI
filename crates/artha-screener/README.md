@@ -12,6 +12,7 @@ Eligibility, ranking and screener candidates (docs/06 §6). Pure.
   `pump` comes from `siddhi-patterns::pump_risk` (this crate may not depend on it); `recent_catalyst`
   is decided by the engine (credible item, `credibility ≥ 0.6`, in the last session).
 - `ScreenerConfig` (+ `ScoreWeights`) — thresholds, weights, tag levels, list sizes, `excluded` tickers;
+  defined in `artha_core::config` (part of `RunConfig`, file `config/screener.toml`) and re-exported here;
   `serde(default, deny_unknown_fields)`; `Default` matches docs/06.
 - Building blocks: `rejections` (§6.1), `score` (§6.2), `tags` (§6.3), `ramp`, `sigma_day`,
   `is_early_session`.
