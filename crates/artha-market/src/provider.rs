@@ -9,7 +9,8 @@ use artha_core::truth::TruthSession;
 pub trait MarketProvider {
     /// The run's symbols.
     fn universe(&self) -> &Universe;
-    /// History before the first trading session (generated once; later calls return it again).
+    /// History before the first trading session. Generated once: call it before the first
+    /// `next_session`; a later call returns empty vectors (only `first_day` is set).
     fn warmup(&mut self) -> WarmupData;
     /// The next trading session: its input events in kernel order, and its truth (kept by the shell).
     fn next_session(&mut self) -> Option<SessionData>;

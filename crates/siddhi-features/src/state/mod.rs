@@ -26,7 +26,7 @@ pub const WARM_DAILY_SESSIONS: u32 = 60;
 
 /// Feature state of one symbol. Feed it completed bars in time order; it never reads a bar in progress.
 ///
-/// Call order per trading day: `set_vol_context` (optional, after the open), `on_session_open`,
+/// Call order per trading day: `on_session_open`, `set_vol_context` (optional; the open clears it),
 /// `on_minute` for every one-minute bar (pre-market, regular, post-market), `on_session_close`.
 #[derive(Debug, Clone)]
 pub struct SymbolState {
