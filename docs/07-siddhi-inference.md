@@ -229,20 +229,29 @@ impl VolModel {
     pub fn forecast_open(&self, sym: SymbolId) -> Option<f64>;                 // σ_day at the open
     pub fn forecast(&self, sym: SymbolId, minute: u16, rv_sofar: f64) -> Option<VolForecast>;
     pub fn seasonal(&self) -> &[f64];                                          // û, length 390
+    pub fn cum_share(&self, minute: u16) -> f64;                               // U_t
 }
 pub struct RegimeModel;
 impl RegimeModel {
     pub fn new(cfg: &SiddhiConfig) -> Self;
     pub fn warm_up(&mut self, history: &[(f64, f64)]);                         // (return, ln RV) per session
+    pub fn on_session_open(&mut self, sessions_done: u32);                     // scheduled refit
     pub fn on_session_close(&mut self, ret: f64, ln_rv: f64, as_of: Ts) -> MarketRegime;
     pub fn nowcast(&self, ret_sofar: f64, rv_sofar: f64, frac: f64, cum_share: f64, as_of: Ts) -> MarketRegime;
 }
 pub fn barrier_prob_analytic(mu: f64, sigma: f64, a: f64, b: f64) -> f64;
-pub fn simulate_outcome(req: &OutcomeRequest, rng_key: RngKey) -> RawOutcome;
+pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome, ModelError>;
+pub fn estimate_outcome(req: &OutcomeRequest, method: OutcomeMethod, key: &RngKey) -> Result<RawOutcome, ModelError>;
+pub fn finish_estimate(raw: &RawOutcome, p_target: Prob, est_cost_per_share: f64, risk_per_share: f64) -> OutcomeEstimate;
 pub struct Calibrator;     // isotonic maps per strategy + pooled; temperature for day types
+impl Calibrator {
+    pub fn fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self;
+    pub fn calibrate(&self, strategy: &str, p_raw: f64) -> Prob;
+}
 pub fn isotonic_fit(pairs: &mut [(f64, f64)]) -> IsotonicMap;
 pub fn wilson(x: u32, m: u32, z: f64) -> (f64, f64);
-pub fn brier(..) / log_loss(..) / reliability(..) -> ..;
+pub fn fit_day_temperature(n_labelled: u32, default_t: f64, loss: impl Fn(f64) -> f64) -> TemperatureFit;
+pub fn brier(..) / log_loss(..) / reliability(..) / multiclass_log_loss(..) / top1_accuracy(..);
 
 // siddhi-patterns
 pub struct DayTypeFilter;  // one per symbol; holds the running log likelihood ratios
@@ -257,6 +266,13 @@ pub fn pump_risk(info: &SymbolInfo, f: &FeatureSet) -> PumpRisk;               /
 ```
 
 Exact signatures may be refined by the package builder; the names and responsibilities are fixed.
+
+**How `siddhi-models` reads this page** (WP-12):
+
+- *Volatility.* Per-symbol windows hold the last 250 sessions (EWMA open-to-close share and HAR). `ȳ_i` is the mean of the symbol's current window. HAR enters the blend when the pooled fit has ≥ 2,000 rows and the symbol contributed ≥ 30 rows. Sessions with `RV ≤ 0` are left out of the HAR history; only full 390-minute sessions of symbols with a seeded EWMA enter the seasonal profile. `pace` is clamped to `[0.1, 10]` before `pace^κ` (a guard against a zero or huge early `RV_sofar`).
+- *Regime.* Refits run in `RegimeModel::on_session_open` and start once 120 sessions exist. Before the first fit the probabilities are uniform and the state is `Chop`.
+- *Outcome.* `OutcomeRequest` carries side, prices, horizon, the minute of `as_of`, the seasonal profile and `σ²_day,post`, and the drift path of `DayTypePosterior.drift_path` (one value per remaining five-minute step in units of the session-open `σ_day`, spread evenly over its minutes). Shorts are simulated as mirrored longs. The horizon is cut at the regular close. Student-t(ν) shocks with integer ν ≤ 30 come from an inverse-CDF table (exact tails, interpolation error < 1e-6); bridge uniforms are 32-bit and drawn only when `2d₀d₁/σ² < 30`. `exp_r_gross` uses the calibrated `p_target.p` with the difference to the raw probability moved to the stop outcome, exactly as `exp_r_net_lo` does with `p_target.lo`. The analytic method has no horizon (`p_timeout = 0`) and does not estimate adverse excursion (reported as 0).
+- *Calibration.* A strategy uses its own map once it has `n_cal` cases, otherwise the pooled map. In `Shrunk`, the Wilson half-widths are moved to the shrunk `p` and multiplied by `√(n_cal/n)`. In every status the interval is widened where needed so that `lo ≤ p ≤ hi`.
 
 ## 9. Configuration (in `artha-core`)
 
