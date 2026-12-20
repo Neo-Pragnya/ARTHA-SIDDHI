@@ -196,7 +196,7 @@ Measured with `criterion` on the development machine; a regression of more than 
 | Kernel step → WebSocket frame written | ≤ 10 ms at the 99th percentile |
 | REST snapshot endpoints | ≤ 20 ms |
 | Console: one update → paint | within one animation frame; ≤ 16 ms scripting per frame at 600× |
-| Memory, 200 symbols, 22 days of minute history | ≤ 400 MB |
+| Memory, 200 symbols, 10 days of minute history | ≤ 400 MB |
 
 ## 11. Failure behaviour
 

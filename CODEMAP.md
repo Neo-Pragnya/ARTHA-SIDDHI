@@ -1671,7 +1671,7 @@ Test modules and macro bodies are skipped.
 
 ### `src/config.rs` — `FeatureConfig`: retention and indicator parameters of a `SymbolState`.
 - struct `FeatureConfig` — Parameters of the feature pipeline (defaults from docs/06 §2–5).
-- fn `FeatureConfig::from_market(m: &MarketConfig) -> Self` — Defaults with the retention taken from the market configuration.
+- fn `FeatureConfig::from_market(m: &MarketConfig) -> Self` — Defaults, keeping no more sessions of one- and five-minute bars than the market delivers at
 
 ### `src/indicator.rs` — The `Indicator` trait and `batch` (docs/06 §1).
 - trait `Indicator` — A streaming indicator: a small state machine updated once per completed input.

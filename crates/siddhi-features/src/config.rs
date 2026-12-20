@@ -38,11 +38,30 @@ impl Default for FeatureConfig {
 }
 
 impl FeatureConfig {
-    /// Defaults with the retention taken from the market configuration.
+    /// Defaults, keeping no more sessions of one- and five-minute bars than the market delivers at
+    /// warm-up and no more than the default 10 (the warm-up may deliver more, e.g. 22 for the `rv_m`
+    /// term of the volatility forecast, which reads them directly).
     pub fn from_market(m: &MarketConfig) -> Self {
+        let d = Self::default();
         Self {
-            intraday_history_days: m.intraday_history_days.max(1),
-            ..Self::default()
+            intraday_history_days: m.intraday_history_days.clamp(1, d.intraday_history_days),
+            ..d
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retention_is_capped_at_the_default_and_the_market() {
+        let mut m = MarketConfig::default();
+        m.intraday_history_days = 22;
+        assert_eq!(FeatureConfig::from_market(&m).intraday_history_days, 10);
+        m.intraday_history_days = 4;
+        assert_eq!(FeatureConfig::from_market(&m).intraday_history_days, 4);
+        m.intraday_history_days = 0;
+        assert_eq!(FeatureConfig::from_market(&m).intraday_history_days, 1);
     }
 }
