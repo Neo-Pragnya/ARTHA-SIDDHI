@@ -6,7 +6,7 @@ First written by WP-43 (first pass) at `phase-1` c98a518, 2026-12-19, from the g
 
 ## Where we are
 
-All Rust crates of Phase 1 are built and merged into `phase-1`: the foundation, the nine wave 1 crates, the engine and the API with the `artha` binary. WP-32 (how calibration starts: shadow plans, burn-in, the exercise preset, sizing from the outcome distribution, fills on the tick) and WP-33 (what the console needs from the API) were merged together on 2026-12-20 (87d3624), and the documentation site (WP-41) after them (928c3f9). On `phase-1` `make check` passes with 479 tests (3 ignored), and `make determinism`, `make contracts` and `make docs-site` (0 broken links) pass. The binary serves the API on 127.0.0.1 and runs backtests. With the default rules a run now proposes plans after its five burn-in sessions: WP-32 measured 0.23 trades per reported session on 200 symbols. The `exercise` preset exists to exercise orders, fills and settlement whatever calibration concludes. One budget is not met: the memory of a run with 22 days of minute history (435–736 MB against 400 MB, [wp-32](reports/wp-32.md)). The console (eight screens) was adapted to the final API by WP-40 and merged into `phase-1` (847c569): `make gate` (check, web-check, contracts, determinism, e2e, docs-site) passes, and `make run` serves the built console and the API on 127.0.0.1:8787. Acceptance (WP-42) ran on 2026-12-20 on `phase-1`: A1–A8 and A10–A12 pass (A3 with 3 sessions; A6 after a fix to the kernel's debug fill check); A9 fails and is listed: stated `P(target)` does not beat the base rate on held-out seeds. The hand reconciliation of two exercise runs found no mismatch. See [wp-42](reports/wp-42.md) and the [debugging guide](../guides/debugging.md). WP-44 (null market, playbook offsets, streamed warm-up) and WP-47 (soft regime labels, burn-in 20 with a level correction, an optional entry-conditional outcome model) were merged into `phase-1` together (df163bf) by the WP-46a builder, with `make null-market` check 1 still failing on C2 ([wp-44](reports/wp-44.md), [wp-47](reports/wp-47.md)). WP-46a (the case library mechanism, 160 cases, the backtest methods and the row-1 abstention fix) was merged after it ([wp-46a](reports/wp-46a.md)); WP-46b (the example pages in [docs/examples](../examples/README.md) and the [backtesting guide](../guides/backtesting.md)) is committed on `wp/wp-46b` and awaits merge ([wp-46b](reports/wp-46b.md)); the console (46c) follows.
+Phase 1 is built and every work package is merged into `phase-1` (the closing pass, WP-45, merged WP-46b and WP-46c on 2026-12-20). The Rust workspace (14 crates and the `artha` binary), the console (eight screens plus Lab's Examples, sweeps and paired comparison), the case library (160 cases, one per rule, each a test and a worked page in [docs/examples](../examples/README.md)), the documentation site and the guides are in the tree. `make gate` (check, cases, web-check, contracts, determinism, e2e, docs-site) passes; the counts and the clean-clone run are in [wp-45](reports/wp-45.md) and in the totals below. Acceptance A1–A12 and A14 pass; **A13 fails on one criterion**: `make null-market` check 1's C2 (mean R after costs below 0) gives +0.214 R on 33 trades with an interval that contains 0, unchanged since WP-47; C1, C3 and check 2 pass, and two defect hunts (WP-44, WP-47) found nothing behind it. It is open for the architect, not hidden by moving a bound. A9 passes since WP-47 (held-out Brier 0.2463 against the base rate's 0.2497). Memory is within budget since WP-44 (one 200-symbol worker about 195 MB). The open defects are listed at the end of this page and in the [debugging guide](../guides/debugging.md#10-known-limitations-open-defects-and-open-questions); the decisions the owner has not yet confirmed are under "Open questions for the owner".
 
 ## How to read this page
 
@@ -72,13 +72,14 @@ Specified in [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md) (c52c1c5, extended
 | WP-41 | Documentation site and guides | Claude Opus 5.5 | `wp/wp-41` | merged | 928c3f9 | `make docs-site` on `phase-1`: 66 pages, 6,354 links, 0 broken | Guides corrected after the merge (3ea3d5d): shadow plans, burn-in, the exercise preset and the CLI flags as built | [wp-41](reports/wp-41.md) |
 | WP-33 | (see wave 2b) | | | merged | 87d3624 | | | |
 | WP-40 (second pass) | Console adapted to WP-32 and WP-33; `int/web` merged into `phase-1` | Claude Opus 5.5 | `int/web` | merged | 847c569 | Vitest 250; Playwright 142 under `make e2e` (118 fixture, 24 real); `make gate` green | Shadow plans, burn-in, exercise mark and notice in the console; real e2e on a default run and an exercise run with axe in both themes; initial load 137.7 kB gzip of 350 | [wp-40](reports/wp-40.md) |
-| WP-42 | Acceptance A1–A12, defect fixes, `docs/guides/debugging.md` | Claude Opus 5.5 | `phase-1` | done (local commits) | 5b627f2 … | `make gate` green (counts in the report) | 11 of 12 acceptance items pass; A9 (calibration on held-out seeds) fails and is listed | [wp-42](reports/wp-42.md) |
-| WP-43 | This development record | Claude Opus 5.5 | `wp/wp-43` | running | — | — | First pass: records of every package to date, this board, findings | — |
-| WP-44 | Null market (`drift_scale`, market presets, A13, `make null-market`), playbook offsets in calibration, streamed warm-up | Claude Opus 5.5 | `wp/wp-44` | done (local commits, not merged: `make null-market` check 1 fails on C2) | — (e927f05, d8aaad7, 2b9c1db + docs) | `make check` 494 passed, 8 ignored; determinism 6 + 2; Vitest 252; `make market-stats` pass | Shadow timeout exited at the close instead of the bid (fixed); null-market exercise R after costs +0.18 on 23 trades (C2 fails, C1 and C3 pass); one 200 × 60 worker 407 → 195 MB | [wp-44](reports/wp-44.md) |
+| WP-42 | Acceptance A1–A12, defect fixes, `docs/guides/debugging.md` | Claude Opus 5.5 | `phase-1` | merged (committed on `phase-1` directly) | 5b627f2 … f71682c | `make gate` green: 482 Rust passed / 4 ignored, Vitest 252, Playwright 143, docs-site 70 pages | 11 of 12 acceptance items passed; A9 failed then (it passes since WP-47) | [wp-42](reports/wp-42.md) |
+| WP-43 | The development record, first pass: records of waves 0–2, this board, the findings log | Claude Opus 5.5 | `wp/wp-43` | merged | 6028b15 | docs only | 23 records and pages, findings 1–100; its own record was written by WP-45 | [wp-43](reports/wp-43.md) |
+| WP-44 | Null market (`drift_scale`, market presets, A13, `make null-market`), playbook offsets in calibration, streamed warm-up | Claude Opus 5.5 | `wp/wp-44` | merged with WP-47 (df163bf), `make null-market` check 1 still failing on C2 | df163bf (e927f05, d8aaad7, 2b9c1db, d4a283d) | `make check` 494 passed, 8 ignored; determinism 6 + 2; Vitest 252; `make market-stats` pass | Shadow timeout exited at the close instead of the bid (fixed); null-market exercise R after costs +0.18 on 23 trades (C2 fails, C1 and C3 pass); one 200 × 60 worker 407 → 195 MB | [wp-44](reports/wp-44.md) |
 | WP-47 | Probabilities that hold on held-out seeds: soft regime labels and the climatology reference (Part 3), burn-in 20 and the level correction (Part 1), the entry-conditional outcome model and its adoption rule (Part 2); carries WP-44 | Claude Opus 5.5 | `wp/wp-47` | merged into `phase-1` (df163bf, by the WP-46a builder) with `make null-market` check 1 still failing on C2 | — (98d0e0c WP-44 merge, 8ce59d0, c0397ae, 7ba3a9b, 672fa21 + docs) | held-out 1001–1020: A9 Brier 0.2463 against 0.2497 (pass); A8 accuracy 0.445, day-type log loss 1.16–1.27 (pass), regime log loss 1.340 < 1.386 uniform | `immediate` stays the default entry model (conditional not lower on the hard market); burn-in 20 × 200 in 1.75 s | [wp-47](reports/wp-47.md) |
 | WP-46a | Case library mechanism, market scripts, backtest methods (`--set`, `--sweep`, `--strategies`, `compare`, `reproduce`), the WP-47 API items, 160 cases; row-1 abstention fix | Claude Opus 5.5 | `wp/wp-46a` | merged into `phase-1` | 29dfe10 … a57a873 + docs; merge on `phase-1` | `make cases`: 160 of 160 pass, catalogue 211 of 226 covered and 15 excused with a reason; `make check` green | 160 cases in 3.0 s wall (31 workers), every case under 2 s | [wp-46a](reports/wp-46a.md) |
-| WP-46b | Example pages (`docs/examples/`: README, catalogue, 15 group pages generated by `artha case doc` from real runs, 77 path charts) and the backtesting guide; `make case-docs`, `make case-docs-check`; parallel `case doc`, orphan check | Claude Opus 5.5 | `wp/wp-46b` | committed, not merged (the closing builder merges) | — | `make check` 547 passed / 8 ignored; `make cases` 160/160 and `case doc --check` 0 stale of 93; `example_pages.rs` 3; `make docs-site` 93 pages, 0 broken links, 0 missing anchors | Fixed the 160 missing catalogue anchors and the fill-bar offset in the generator; Kelly on/off identical on 20 default seeds; orb_long and vwap_pullback_long make no trade in natural exercise runs | [wp-46b](reports/wp-46b.md) |
-| WP-46c | Console for the case library: Lab › Examples (list, case page, Run, Step through, CASE mark), overrides, sweeps and paired comparison, paging with `offset`/`meta.total`, market presets and the NULL notice, calibration facts and `p_entry`, the no-run gate for `/runs/current` | Claude Opus 5.5 | `wp/wp-46c` | built, committed, not merged | see `git log phase-1..wp/wp-46c` | `make web-check`: Vitest 290; `make e2e`: 159 passed (130 fixtures + 29 real); `make contracts`, `make docs-site` (0 broken links) pass | initial load 139.48 kB gzip (budget 350 kB); Lab chunk 24.95 kB gzip | [wp-46c](reports/wp-46c.md) |
+| WP-46b | Example pages (`docs/examples/`: README, catalogue, 15 group pages generated by `artha case doc` from real runs, 77 path charts) and the backtesting guide; `make case-docs`, `make case-docs-check`; parallel `case doc`, orphan check | Claude Opus 5.5 | `wp/wp-46b` | merged | fdc5933 (b5f37cf … 2f0d8be) | `make check` 547 passed / 8 ignored; `make cases` 160/160 and `case doc --check` 0 stale of 93; `example_pages.rs` 3; `make docs-site` 93 pages, 0 broken links, 0 missing anchors | Fixed the 160 missing catalogue anchors and the fill-bar offset in the generator; Kelly on/off identical on 20 default seeds; orb_long and vwap_pullback_long make no trade in natural exercise runs | [wp-46b](reports/wp-46b.md) |
+| WP-46c | Console for the case library: Lab › Examples (list, case page, Run, Step through, CASE mark), overrides, sweeps and paired comparison, paging with `offset`/`meta.total`, market presets and the NULL notice, calibration facts and `p_entry`, the no-run gate for `/runs/current` | Claude Opus 5.5 | `wp/wp-46c` | merged | d70defa (7b31410, 460995f, fe51da3) | `make web-check`: Vitest 290; `make e2e`: 159 passed (130 fixtures + 29 real); `make contracts`, `make docs-site` (0 broken links) pass | initial load 139.48 kB gzip (budget 350 kB); Lab chunk 24.95 kB gzip | [wp-46c](reports/wp-46c.md) |
+| WP-45 | Closing pass: merges of WP-46b and WP-46c, the documentation pass over records, board, findings, specification 01–14, READMEs, guides, index and site; three small defects fixed; owner walkthrough; final gate from a clean clone | Claude Opus 5.5 | `phase-1` | merged (committed on `phase-1` directly) | fdc5933, d70defa, b859fe7 + docs | integration `make gate`: check 547 passed / 8 ignored, cases 160/160, Vitest 290, contracts, determinism 6 + 2, e2e 159; clean clone: see [wp-45](reports/wp-45.md) | `make null-market` check 1 C2 still fails (+0.214 R after costs on 33 trades), checks C1, C3 and 2 pass; `/config/keys` `meta.total` and the `--dump` broken pipe fixed | [wp-45](reports/wp-45.md) |
 
 ## Timeline
 
@@ -105,7 +106,8 @@ From the commit dates on 2026-12-19 (−05:00).
 | 23:25 | Documentation rule added to `AGENTS.md` (c98a518): this board, the records and the findings log |
 | 12-20 | WP-33 built on `wp/wp-33`; WP-33 (with WP-32) merged into `phase-1` (87d3624), then WP-41 (928c3f9); guides corrected (3ea3d5d); smoke run in release |
 | 12-20 | WP-47 (with WP-44) merged into `phase-1` (df163bf) with null-market C2 open; WP-46a built on `wp/wp-46a` and merged |
-| 12-20 | WP-46c built on `wp/wp-46c` (console for the case library and methods), not merged |
+| 12-20 | WP-46b and WP-46c built on their branches in parallel |
+| 12-20 13:00 | WP-45: WP-46b merged (fdc5933), WP-46c merged (d70defa, findings renumbered); integration `make gate` and `make null-market`; three defects fixed (b859fe7); documentation pass; owner walkthrough; clean-clone gate |
 
 ## What changed in the design while building
 
@@ -122,7 +124,28 @@ Each is recorded in [contract-changes.md](contract-changes.md) (20 rows at c98a5
 9. **The console's API needs** (15 items) decided in WP-33; one refused (calibration status for regime probabilities, which are a filtered posterior).
 10. **Documentation made part of "done"** for every package (c98a518).
 
-## True totals at c98a518
+## True totals at the final tree (WP-45)
+
+Counted on `phase-1` after the WP-46b and WP-46c merges and the WP-45 fixes, from the integration `make gate` logs (workbench `logs/wp-45/gate1/`) and the tree; the clean-clone run is in [wp-45](reports/wp-45.md).
+
+| Measure | Value |
+|---|---|
+| Rust crates | 14 under `crates/`, plus the binary `bins/artha` |
+| Rust tests, `make check` | **547 passed, 0 failed, 8 ignored** in 75 suites before the WP-45 test (548 with it) |
+| by crate | api 60, core 59 (+1 ignored), models 74, eval 50, market 50 (+3 ignored), exec 41, portfolio 35, patterns 32, strategy 29, engine 29 (+4 ignored), features 28, store 22 + 1 doctest, risk 17, screener 12, binary 8 (9 with WP-45's test) |
+| `make cases` | 160 of 160 cases pass with their stored hashes, 2.8 s wall on 31 workers; catalogue 211 of 226 members covered, 15 excused with a reason; `case doc --check` 0 stale of 93 files |
+| `make determinism` | engine 6, api 2 (69 s with the build) |
+| Console | Vitest 290 in 24 files; Playwright 159 under `make e2e` (130 fixtures, 29 against the real binary) |
+| Console bundle | initial load 130.93 kB script + 7.93 kB CSS + 0.62 kB HTML gzip = 139.48 kB (budget 350 kB); Lab chunk 24.95 kB, chart chunk 60.15 kB, both lazy |
+| OpenAPI | 52 paths, 58 operations, 240 schemas (`web/openapi.json`) |
+| Benchmarks | 5 criterion benches (`kernel`, `session`, `write_batch`, `minute_close`, `outcome`); last measured values in [wp-47](reports/wp-47.md) and [wp-44](reports/wp-44.md) |
+| Markdown pages under `docs/` | 94 (17 example pages: README, catalogue and 15 groups; 31 package records and their index, 7 guides, 14 specification pages) |
+| Documentation site | 96 pages built, 0 broken links, 0 missing anchors (`make docs-site`) |
+| Decision records | 18 (ADR 001–018) |
+| Findings | 188 |
+| `make null-market` | check 1: C1 pass, **C2 fail** (+0.214 R after costs, 33 trades), C3 pass; check 2 pass (2 trades in 600 seed-sessions, 0.003 per session) |
+
+## True totals at c98a518 (history)
 
 | Measure | Value | Source |
 |---|---|---|
@@ -162,8 +185,9 @@ From [docs/14](../14-roadmap.md):
 
 From the package records:
 
-7. The decisions in [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md) were taken by the architect while building (shadow plans, burn-in, the exercise preset, sizing, tick rounding, the Bull fix, 22 history days, accepting 7.94 ms, the 15 API items). They are not yet confirmed by the owner.
-8. With the default configuration a fresh run trades nothing until calibration has data. Whether WP-32's burn-in makes the default configuration trade is for WP-32 to report; the follow-up says not to tune thresholds to force trades.
+7. **Architect decisions not yet confirmed by the owner**: ADR 015 (calibration from every well-formed setup: shadow plans and burn-in), ADR 016 (Kelly sizing from the same outcome distribution as the edge rule), ADR 017 (the null market), ADR 018 (soft regime labels, the level correction, the optional entry-conditional outcome model); fills rounded adversely to the tick; empirical-Bayes playbook offsets in calibration (k = 50); 22 sessions of minute history; 20 burn-in sessions by default; the console in TypeScript (React); the built-in paper broker rather than a vendor's paper account; long only, flat at the close (no overnight positions). Also from [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md): the exercise preset, the Bull fix, accepting 7.94 ms for the full-session outcome, the 15 API items.
+9. **Null-market C2** (A13): accept check 1 as measured on 33 trades, run more seeds, or change the test? The bounds were not moved.
+8. Answered by WP-32 and WP-47: with burn-in the default configuration trades without help (WP-32: 0.23 trades per reported session; WP-45: seed 2, 5 sessions, 5 trades). Short runs of some seeds still make no plan at all (seed 7's first five sessions have no setup); thresholds were not tuned to force trades.
 
 ## Known defects and where they are tracked
 
@@ -189,22 +213,34 @@ From the package records:
 | Enter on an order while its panel loads leaves focus behind | WP-21 | not tracked |
 | With one session the Evaluation daily-results bar fills its panel | [WP-22](reports/wp-22.md), console integration | WP-40 reads `every=day`; WP-42: bars at most 1/16 of the panel, centred (fixed) |
 | Guides state commands not yet run against the binary | WP-41 | WP-42: every command run; guides corrected |
-| Console lists stop at the 500-row page (abstentions of multi-session runs); the console says so but cannot page | [WP-40](reports/wp-40.md) | WP-46a: the API pages (`offset`, `meta.total`); the console's paging is WP-46c; WP-46c: the console pages (Load more, footers count against the total), on `wp/wp-46c` |
+| Console lists stop at the 500-row page (abstentions of multi-session runs); the console says so but cannot page | [WP-40](reports/wp-40.md) | fixed: the API pages since WP-46a (`offset`, `meta.total`), the console since WP-46c (Load more, footers count against the total), merged in d70defa |
 | Desk inspector cuts "calibrated n=…" of pattern probabilities at 1440 px | [WP-40](reports/wp-40.md) | WP-42: fixed |
 | Across-seed expectancy and Sharpe are 0 instead of null when every seed is below the gate | [WP-40](reports/wp-40.md) | WP-42: fixed (`null`) |
 | `truth_revealed` lost on restart | I-2 reading, [WP-42](reports/wp-42.md) | WP-42: fixed (stored) |
 | Debug fill check stopped a legitimate gap fill of a triggered stop | WP-42 (A6) | WP-42: fixed |
-| Stated `P(target)` worse than the base rate on held-out seeds (A9) | WP-42 | WP-47: held-out Brier 0.2463 against 0.2497 (skill +0.014), on `wp/wp-47`, not merged |
-| Peak memory over the 400 MB budget on a 200-symbol run | WP-42 | WP-44: fixed (streamed warm-up; 195 MB per worker), on `wp/wp-44` |
-| Shadow timeout exited at the close, not the bid | WP-44 (null market) | WP-44: fixed, on `wp/wp-44` |
+| Stated `P(target)` worse than the base rate on held-out seeds (A9) | WP-42 | fixed by WP-47: held-out Brier 0.2463 against 0.2497 (skill +0.014), merged in df163bf |
+| Peak memory over the 400 MB budget on a 200-symbol run | WP-42 | fixed by WP-44 (streamed warm-up; 195 MB per worker), merged in df163bf |
+| Shadow timeout exited at the close, not the bid | WP-44 (null market) | fixed by WP-44, merged in df163bf |
 | Null-market check 1, C2: exercise-preset mean R after costs +0.18 on 23 trades (seeds 1–10) | [WP-44](reports/wp-44.md) | open: sample below the 30-trade floor; spec question. WP-47: +0.214 on 33 trades (90 % interval −0.149 to +0.567); defect hunt found none ([wp-47](reports/wp-47.md)) |
-| Regime filter overconfident (log loss 5.9 against 1.39 uniform) | WP-42 (A8) | WP-47: soft labels and a floor, held-out log loss 1.340 (uniform 1.386); still above climatology (1.222) and Brier above uniform: open, on `wp/wp-47` |
+| Regime filter overconfident (log loss 5.9 against 1.39 uniform) | WP-42 (A8) | WP-47: soft labels and a floor, held-out log loss 1.340 (uniform 1.386); still above climatology (1.222) and Brier above uniform (0.769 against 0.75): open |
 | `artha backtest --keep-events` specified but missing | WP-42 | WP-42: fixed |
 | Day-type log loss on the hard market worse than uniform (1.91–2.09 against 1.609, seeds 1–20) | [WP-47](reports/wp-47.md) | open |
 | Conditional entry model's full-session outcome row at the 8 ms budget line (7.78–8.29 ms over five runs; not the default) | [WP-47](reports/wp-47.md) | open |
 | Row 1 of the common rules (NotWarm, StaleData, Halted) never emitted | [WP-46a](reports/wp-46a.md) (case library) | WP-46a: fixed |
 | Case matcher could not reach evidence keys containing dots; 35 expectations held vacuously | [WP-46a](reports/wp-46a.md) | WP-46a: fixed, cases regenerated |
 | Fifteen catalogue members (vwap_pullback outcomes, three invalidated outcomes, range_revert time stop, seven conditions) have no case | [WP-46a](reports/wp-46a.md) | open: listed with reasons in `cases/uncovered.toml` |
-| `GET /backtests/sweeps/{id}` answers 404 while running, docs/04 says 409 | [WP-46c](reports/wp-46c.md) | open (console accepts both) |
-| `GET /config/keys` has `meta.total` null | [WP-46c](reports/wp-46c.md) | open |
+| `GET /backtests/sweeps/{id}` answers 404 while running, the route description said 409 | [WP-46c](reports/wp-46c.md) | resolved by WP-45: 404 is the contract (docs/04 and the server agreed); description corrected (b859fe7); the console accepts both |
+| `GET /config/keys` has `meta.total` null | [WP-46c](reports/wp-46c.md) | fixed by WP-45 (b859fe7) |
 | Case filter applied by the rail but not by the `g` shortcuts | [WP-46c](reports/wp-46c.md) | open |
+| `artha case run --dump` panics on a closed pipe | [WP-46b](reports/wp-46b.md) | fixed by WP-45 (b859fe7), with a test |
+| The compare 422 names the CLI flag `--unpaired` also for API and console requests | [WP-46c](reports/wp-46c.md) | open (cosmetic) |
+| The playbook offset in the console's plan trail is the current one, not the one in force at plan time | [WP-46c](reports/wp-46c.md) | open (plans carry no offset evidence) |
+| A growing newest-first list can show one row on two pages until the next refetch | [WP-46c](reports/wp-46c.md) | open (low) |
+| No console form for `enable_only`, `reproduce` or keep-events | [WP-46c](reports/wp-46c.md) | open (CLI and API have them) |
+| No switch for playbook offsets (the on/off ablation cannot be run) | [WP-46b](reports/wp-46b.md) | open (request in contract-changes) |
+| `orb_long` and `vwap_pullback_long` make no trade in natural exercise runs (dev seeds 1–20) | [WP-46b](reports/wp-46b.md) | open question for the architect |
+| Level correction jumps by +0.115 at 20 cases | [WP-47](reports/wp-47.md) | open |
+| Young playbooks stay at zero size under Kelly while their offset is untrusted | [WP-44](reports/wp-44.md) | open (by design of the widening; owner decision) |
+| `RegenData` (API chart history) runs the whole warm-up, not the streamed one | [WP-44](reports/wp-44.md) | open (memory of the API process only) |
+| CLI output hashes differ across invocations (run id from the wall clock) | [WP-44](reports/wp-44.md) | open; `artha reproduce` checks reproduction |
+| Null-market check 1, C2, on the final tree: +0.214 R after costs on 33 trades (unchanged, deterministic) | [WP-45](reports/wp-45.md) | open for the architect |

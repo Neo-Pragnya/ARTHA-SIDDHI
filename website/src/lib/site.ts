@@ -105,9 +105,57 @@ export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: 
   { section: "Decisions", items: ["adr/README"], shapes: "", tint: "teal" },
   {
     section: "Plan",
-    items: ["plan/work-packages", "plan/contract-changes", "plan/wp-32-33-follow-ups"],
+    items: [
+      "plan/progress",
+      "plan/findings",
+      "plan/work-packages",
+      "plan/contract-changes",
+      "plan/wp-32-33-follow-ups",
+      "plan/wp-44-45-after-acceptance",
+      "plan/wp-47-honest-probabilities",
+      "plan/wp-46-case-library",
+    ],
     shapes: "",
     tint: "lemon",
+  },
+  {
+    section: "Package records",
+    items: [
+      "plan/reports/README",
+      "plan/reports/wp-00",
+      "plan/reports/wp-01",
+      "plan/reports/wp-10",
+      "plan/reports/wp-11",
+      "plan/reports/wp-12",
+      "plan/reports/wp-13",
+      "plan/reports/wp-14",
+      "plan/reports/wp-15",
+      "plan/reports/wp-16",
+      "plan/reports/wp-17",
+      "plan/reports/wp-18",
+      "plan/reports/integration-1",
+      "plan/reports/wp-20",
+      "plan/reports/wp-21",
+      "plan/reports/wp-22",
+      "plan/reports/console-integration",
+      "plan/reports/wp-30",
+      "plan/reports/wp-31",
+      "plan/reports/integration-2",
+      "plan/reports/wp-32",
+      "plan/reports/wp-33",
+      "plan/reports/wp-40",
+      "plan/reports/wp-41",
+      "plan/reports/wp-42",
+      "plan/reports/wp-43",
+      "plan/reports/wp-44",
+      "plan/reports/wp-47",
+      "plan/reports/wp-46a",
+      "plan/reports/wp-46b",
+      "plan/reports/wp-46c",
+      "plan/reports/wp-45",
+    ],
+    shapes: "",
+    tint: "sky",
   },
   {
     section: "Research notes",
@@ -178,6 +226,12 @@ export const DOC_TITLES: Record<string, string> = {
   "plan/work-packages": "Work packages",
   "plan/contract-changes": "Contract changes",
   "plan/wp-32-33-follow-ups": "WP-32 and WP-33 follow-ups",
+  "plan/progress": "Status board",
+  "plan/findings": "Findings log",
+  "plan/wp-44-45-after-acceptance": "WP-44 and WP-45",
+  "plan/wp-47-honest-probabilities": "WP-47 honest probabilities",
+  "plan/wp-46-case-library": "WP-46 case library",
+  "plan/reports/README": "About the records",
   "research/00-identity": "00 · Identity document",
   "research/01-product-vision": "01 · Product vision",
   "research/02-volatility-indicators": "02 · Volatility indicators",
@@ -246,25 +300,27 @@ export const FEATURES: { title: string; text: string; href: string; tint: Tint }
 ];
 
 /**
- * Landing-page figures. Each is counted from the repository; see the WP-41 report for how.
+ * Landing-page figures. Each is counted from the repository; re-counted by WP-45 on the final tree.
  * - Rust crates: folders in crates/ (the `artha` binary in bins/ is extra).
  * - Risk-gate checks: variants of RiskCode in crates/artha-core/src/risk.rs (docs/09 §5).
  * - Playbooks: [[strategies]] entries in config/strategies.toml (one is disabled by default).
  * - Console screens: docs/12 §6.1–6.8.
  * - Documentation pages: Markdown files under docs/.
- * - Rust tests: "test result" lines summed in the integration I-1 `make check` log.
+ * - Rust tests: "test result" lines summed in the `make check` log of the final gate from a clean clone (WP-45).
+ * - Worked examples: case files under cases/ (docs/11 §10), each a test and a block on an example page.
  */
 export const STATS: { label: string; value: string; tint: Tint }[] = [
   { label: "Rust crates", value: "14", tint: "sky" },
   { label: "Risk-gate checks", value: "27", tint: "coral" },
   { label: "Playbooks", value: "6", tint: "lemon" },
   { label: "Console screens", value: "8", tint: "lime" },
-  { label: "Documentation pages", value: "38", tint: "lilac" },
-  { label: "Rust tests passing", value: "394", tint: "teal" },
+  { label: "Documentation pages", value: "94", tint: "lilac" },
+  { label: "Rust tests passing", value: "548", tint: "teal" },
+  { label: "Worked examples", value: "160", tint: "pink" },
 ];
 
 export const STATS_NOTE =
-  "Counted from the repository: crates in crates/, RiskCode variants in artha-core, playbooks in config/strategies.toml, screens in the console specification, Markdown pages in docs/, and Rust tests passed in the last integration run of the Phase 1 branch.";
+  "Counted from the repository: crates in crates/, RiskCode variants in artha-core, playbooks in config/strategies.toml, screens in the console specification, Markdown pages in docs/, Rust tests passed in the final gate from a clean clone, and the cases of the case library.";
 
 /** Route of a doc id: README files map to their folder, so docs/README.md is /docs/ and docs/adr/README.md is /docs/adr/. */
 export function docRouteOf(id: string): string {

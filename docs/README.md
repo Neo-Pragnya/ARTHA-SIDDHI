@@ -33,7 +33,9 @@ The specification below is the authority. Read it in order the first time; after
 | 13 | [Testing and gates](13-testing-and-gates.md) | Tests, properties, the Phase 1 acceptance list |
 | 14 | [Roadmap](14-roadmap.md) | Phases after this one |
 
-Also: [decision records](adr/README.md) · [work packages](plan/work-packages.md) · [contract changes](plan/contract-changes.md) · [research sources](research/README.md).
+Also: [decision records](adr/README.md) · [research sources](research/README.md).
+
+**How it was built.** The [status board](plan/progress.md) has every work package with its state, merge commit, tests and headline, and the totals counted from the final tree; the [package records](plan/reports/README.md) have one page per package and integration pass (goal, what was built, nuances, tests, commands and results, measurements, open questions); the [findings log](plan/findings.md) collects every nuance met while building; [contract changes](plan/contract-changes.md) lists every change to the frozen contracts and every reading of an ambiguous sentence. The plans: [work packages](plan/work-packages.md) · [WP-32 and WP-33 follow-ups](plan/wp-32-33-follow-ups.md) · [WP-44 and WP-45](plan/wp-44-45-after-acceptance.md) · [WP-47](plan/wp-47-honest-probabilities.md) · [WP-46 case library](plan/wp-46-case-library.md).
 
 If you read only three: 02, 07 and 09.
 
