@@ -47,7 +47,9 @@ fn fmt_val(v: &Value) -> String {
                 if x.fract() == 0.0 && x.abs() < 1e15 {
                     format!("{x:.0}")
                 } else {
-                    format!("{x:.4}").trim_end_matches('0').to_owned()
+                    let t = format!("{x:.4}");
+                    let t = t.trim_end_matches('0').trim_end_matches('.');
+                    if t == "-0" { "0".to_owned() } else { t.to_owned() }
                 }
             },
         ),
@@ -511,6 +513,15 @@ fn script_day(e: &CaseEntry) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn numbers_print_without_a_trailing_point() {
+        assert_eq!(fmt_val(&serde_json::json!(5.999_999_99)), "6");
+        assert_eq!(fmt_val(&serde_json::json!(-0.000_01)), "0");
+        assert_eq!(fmt_val(&serde_json::json!(408.163_265)), "408.1633");
+        assert_eq!(fmt_val(&serde_json::json!(50.0)), "50");
+        assert_eq!(fmt_val(&serde_json::json!(0.25)), "0.25");
+    }
 
     #[test]
     fn splice_rewrites_only_the_block() {
