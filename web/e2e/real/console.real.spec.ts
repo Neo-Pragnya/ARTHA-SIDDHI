@@ -232,10 +232,15 @@ test('(b) Lab: a new exercise run from the form; the EXERCISE mark sits next to 
   await expect(form.getByTestId('overrides-diff')).toContainText(/preset/i);
   await form.getByRole('button', { name: 'Create and open Desk' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Desk' })).toBeVisible();
-  const runs = await data<{ config: { id: string; strategies: { min_edge_r: number } } }[]>(page.request, '/runs');
-  runB = runs.map((r) => r.config.id).find((id) => id !== runA) ?? '';
+  // The new run is the active one (a data dir reused by `make e2e` also holds older runs).
+  const created = await data<{ config: { id: string; strategies: { min_edge_r: number } } }>(
+    page.request,
+    '/runs/current',
+  );
+  runB = created.config.id;
   expect(runB).toMatch(/^run_/);
-  expect(runs.find((r) => r.config.id === runB)?.config.strategies.min_edge_r).toBeLessThan(0);
+  expect(runB).not.toBe(runA);
+  expect(created.config.strategies.min_edge_r).toBeLessThan(0);
   await expect(page.getByTestId('run-id')).toHaveText(`${runB.slice(0, 8)}…`);
   await expect(page.getByTestId('exercise-badge')).toBeVisible();
   await expect(page.getByTestId('exercise-badge')).toContainText('EXERCISE');

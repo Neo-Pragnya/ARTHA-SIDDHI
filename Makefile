@@ -20,15 +20,15 @@ check: ## cargo fmt --check, clippy -D warnings, cargo test --workspace, code ma
 	@$(ENV) cargo test --workspace
 	@$(PYTHON) tools/codemap.py --check
 
-web-check: ## Biome, tsc and vitest in web/ (WP-01)
-	@if [ -f web/package.json ]; then cd web && npm run check; \
+web-check: ## Biome, tsc and vitest in web/ (installs web/node_modules on first use)
+	@if [ -f web/package.json ]; then cd web && { [ -d node_modules ] || npm ci; } && npm run check; \
 	else echo "make web-check: not available until WP-01 (console foundation) adds web/package.json"; exit 2; fi
 
 contracts: ## Regenerate web/openapi.json and the TS schema; fail on drift (WP-31)
 	@$(ENV) if ! cargo run -q -p artha -- openapi --check; then \
 	  cargo run -q -p artha -- openapi --out web/openapi.json; \
 	  echo "make contracts: web/openapi.json was out of date and has been regenerated; review and commit it"; exit 1; fi
-	@if [ -f web/package.json ] && grep -q '"contracts"' web/package.json; then cd web && npm run contracts; \
+	@if [ -f web/package.json ] && grep -q '"contracts"' web/package.json; then cd web && { [ -d node_modules ] || npm ci; } && npm run contracts; \
 	else echo "make contracts: TS schema skipped (web/package.json has no contracts script yet)"; fi
 
 determinism: ## Double-run, speed-independence and shifted-future tests (WP-30/WP-31)
