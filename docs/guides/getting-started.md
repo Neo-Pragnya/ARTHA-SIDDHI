@@ -6,7 +6,7 @@ This page takes you from a fresh clone to a paper session in the console and a h
 > ARTHA SIDDHI runs on a **synthetic market**: every price is generated from a seed on your machine. There is no real data, no broker connection and no live trading in Phase 1. Nothing it shows is investment advice, and a result on the synthetic market says nothing about profit in a real one.
 
 > [!NOTE]
-> Phase 1 is still being built. Commands marked *planned* below are written as the specification states them ([02](../02-architecture.md), [11 §8](../11-evaluation-and-backtest.md), [13 §4](../13-testing-and-gates.md)); until the server and command-line work package lands, the Makefile prints `not available until WP-31` for them. The [acceptance pass](../plan/work-packages.md#wp-42-acceptance) confirms each one.
+> Phase 1 is still being built. The server, the `artha` command and the API exist on `phase-1`; the console screens are being connected to the real server on their own branch (`int/web`), so on `phase-1` the server answers `/` with a "console not built" page and the API is the way in. The [acceptance pass](../plan/work-packages.md#wp-42-acceptance) confirms every command on this page.
 
 ## 1. Prerequisites
 
@@ -42,19 +42,20 @@ make web-check   # Biome, TypeScript, Vitest inside web/
 
 ## 3. Start the server and open the console
 
-*Planned (WP-31):*
-
 ```bash
 make run
 ```
 
-`make run` builds the console, starts the server and prints its address. The default address is `http://127.0.0.1:8787`, set by `server.bind` in [`config/artha.toml`](configuration.md#arthatoml-the-server-process). The server binds only to the loopback address unless remote access is explicitly allowed and an access token is set ([02 §13](../02-architecture.md#13-security-in-phase-1)).
+`make run` builds the console when `web/` has one (otherwise it says so), then starts the server in release mode. The default address is `http://127.0.0.1:8787`, set by `server.bind` in [`config/artha.toml`](configuration.md#arthatoml-the-server-process). The server binds only to the loopback address unless remote access is explicitly allowed and an access token is set ([02 §13](../02-architecture.md#13-security-in-phase-1)).
 
-The same thing without `make`, once the binary exists:
+The same thing without `make`:
 
 ```bash
-cargo run --release -p artha -- serve
+cargo run --release -p artha -- serve                      # default runs
+cargo run --release -p artha -- serve --preset exercise    # every new run that names no preset uses the exercise preset
 ```
+
+`artha serve` also takes `--bind <address>`, `--config <dir>` (default `config`) and `--data-dir <dir>`.
 
 Open `http://127.0.0.1:8787` in a browser. The console opens on **Desk**. Every screen shows a `SYNTHETIC` badge in the top bar, because every API response carries `meta.synthetic = true` ([04 §1](../04-api.md#1-conventions)).
 
@@ -65,7 +66,7 @@ Open `http://127.0.0.1:8787` in a browser. The console opens on **Desk**. Every 
 3. Press play in the top bar (or `Space`). Virtual time starts moving at the speed shown next to the play button (60× means one virtual minute per wall-clock second).
 4. Watch **Desk**: candidates appear in the screener after the first scan, plans appear in the inspector, and orders and fills follow. Pause, step one minute (`.`), one scan (`Shift .`) or to the next bucket (`]`) with the buttons beside play. Keys `1` to `5` set the speed from 1× to 600×.
 
-The same run can be created through the API ([04 §3](../04-api.md#3-runs-and-the-clock)):
+The same run can be created through the API ([04 §3](../04-api.md#3-runs-and-the-clock), [§11](../04-api.md#11-starting-runs-wp-32)):
 
 ```bash
 curl -s -X POST http://127.0.0.1:8787/api/v1/runs \
@@ -75,14 +76,16 @@ curl -s -X POST http://127.0.0.1:8787/api/v1/runs/current/clock \
   -H 'content-type: application/json' -d '{"action":"play","speed":60}'
 ```
 
+The `POST /runs` answer comes after the run's **burn-in sessions** (5 by default) have been stepped: sessions before the first reported one in which the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled. Add `"burn_in_sessions": 0` for a cold start, or `"preset": "exercise"` for an exercise run (below). `GET /api/v1/runs/current` shows the burn-in summary in `burn_in`.
+
 Only one paper run can be active at a time. A run is deterministic: the same configuration and seed give the same run, whatever speed you play it at and however often you pause.
 
 > [!TIP]
-> If a run proposes few or no plans, that can be the correct result: the strategies only propose a plan when the estimated edge after costs clears a threshold, and probabilities start uncalibrated. The planned burn-in sessions and the `exercise` preset address this; see [Concepts](concepts.md#calibration-and-why-a-new-run-may-not-trade).
+> If a run proposes few or no plans, that can be the correct result: the strategies only propose a plan when the estimated edge after costs clears a threshold. Burn-in sessions and shadow plans give calibration cases before the first reported session; in the [WP-32 measurement](../plan/reports/wp-32.md) (200 symbols, 5 seeds of 60 sessions, default settings) runs averaged 0.23 trades per reported session, and 15 % of sessions had a trade. To exercise orders, fills, the ledger and settlement whatever calibration concludes, use the **exercise preset**: `"preset": "exercise"` in `POST /runs`, `artha serve --preset exercise`, or `artha backtest --preset exercise`. It lowers the edge floor to −1 R, turns Kelly sizing off and risks a fixed 0.25 % per trade; its results say they are not about a strategy. See [Concepts](concepts.md#calibration-and-why-a-new-run-may-not-trade).
 
 ## 5. Run a backtest
 
-A backtest runs the same engine headless, unpaced, over many seeds. *Planned (WP-31)*, as [11 §8](../11-evaluation-and-backtest.md#8-backtest) specifies it:
+A backtest runs the same engine headless, unpaced, over many seeds ([11 §8](../11-evaluation-and-backtest.md#8-backtest)):
 
 ```bash
 artha backtest --seeds 1..20 --sessions 20
@@ -90,13 +93,18 @@ artha backtest --seeds 1..20 --sessions 20
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--seeds A..B` | the seeds to run; each seed is an independent synthetic market | — |
-| `--sessions N` | trading sessions per seed | — |
-| `--universe N` | number of synthetic symbols | 200 (`universe_size` in `config/market.toml`) |
+| `--seeds S` | the seeds to run: `1..3` (inclusive), `1,2,3` or `7`; each seed is an independent synthetic market | `1..3` |
+| `--sessions N` | reported trading sessions per seed | 20 |
+| `--universe N` | number of synthetic symbols, benchmark included | 200 (`universe_size` in `config/market.toml`) |
 | `--label L` | a name for the report; reports with the same label family count towards the deflated Sharpe ratio | none |
-| `--set key=value` | override one configuration value, e.g. `--set policy.risk_per_trade=0.0025`; repeatable | none |
-| `--keep-events` | keep the full output-event stream (needed for a determinism check) | off |
-| `--jobs N` | worker threads, one seed per thread | not stated in the specification |
+| `--workers N` | worker threads, one seed per thread | cores − 1 |
+| `--start-day YYYY-MM-DD` | first reported trading day | 2025-01-02 |
+| `--burn-in-sessions N` | burn-in sessions before the first reported session (0 = none) | 5 |
+| `--preset exercise` | the exercise preset (tests the machinery, not a strategy) | none |
+| `--json` | print the whole report as JSON | off |
+| `--config DIR`, `--data-dir DIR` | configuration directory, data directory | `config`, `data_dir` of `artha.toml` |
+
+Other configuration values are changed in the files under `config/` ([Configuration](configuration.md)).
 
 From a clone, before installing the binary, put `cargo run --release -p artha --` in front of the sub-command:
 
@@ -113,15 +121,15 @@ Two rules keep backtests honest ([13 §5](../13-testing-and-gates.md#5-rules-tha
 
 ## 6. Other sub-commands
 
-The `artha` binary has five sub-commands. Their names are fixed; their flags beyond those above are still being written.
+The `artha` binary has five sub-commands (`artha <command> --help` lists every flag).
 
 | Command | What it does |
 |---|---|
-| `artha serve` | start the API server and the embedded console |
-| `artha backtest` | run a headless backtest over seeds and sessions |
-| `artha gen` | generate a synthetic market day and print it |
-| `artha report` | print a stored backtest or run report |
-| `artha openapi` | print the OpenAPI document; `--check` fails when `web/openapi.json` is out of date |
+| `artha serve [--bind A] [--preset exercise]` | start the API server and the embedded console |
+| `artha backtest …` | run a headless backtest over seeds and sessions (flags above) |
+| `artha gen [--seed N] [--sessions N] [--universe N] [--symbol T]` | generate synthetic sessions and print a summary, or one symbol's minute bars as CSV |
+| `artha report [ID] [--json]` | list stored backtest reports, or print one |
+| `artha openapi [--out FILE] [--check]` | print the OpenAPI document, write it, or fail when `web/openapi.json` is out of date |
 
 ## 7. Where output goes
 

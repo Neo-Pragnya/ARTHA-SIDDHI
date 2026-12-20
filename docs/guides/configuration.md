@@ -147,6 +147,10 @@ Detail: [09 §6](../09-portfolio-and-risk.md#6-policy-in-artha-core), buckets [0
 
 **Execution costs (`[exec]`).** `max_participation` (0.1 of a bar's volume per fill), `impact_coeff` (0.7, the square-root impact model), `stop_slippage_bps` (5), `commission_per_share` (0), the illustrative regulatory fees `sec_fee_per_million`, `taf_per_share` and `taf_cap`, and `same_bar_stop` (`true`: when an entry fills in a bar whose low reaches the plan's stop, the stop is taken to have been hit in that same bar; separately, when one bar reaches both stop and target, the stop always wins, [10 §3.5](../10-paper-execution.md#35-same-bar-ambiguity)).
 
-## Planned additions
+## Shadow plans, burn-in and the exercise preset
 
-[WP-32](../plan/wp-32-33-follow-ups.md) adds `burn_in_sessions` to the run configuration (default 5) and `shadow_enabled`, `shadow_cooldown_min`, `max_shadow_per_scan` and `max_live_shadow` to the strategies configuration, plus an `exercise` preset that sets `min_edge_r = -1.0`. They are not in the files yet.
+**Shadow plans (`strategies.toml`).** `shadow_enabled` (`true`) keeps a well-formed setup that fails only the edge rule or the per-scan cap as a shadow plan: tracked to its outcome for calibration, never sized, gated or filled. `shadow_cooldown_min` (30) is how long after a shadow plan for a (strategy, symbol) resolves before another may be made; `max_shadow_per_scan` (12) caps new shadow plans per scan, highest `p_raw` first; `max_live_shadow` (400) caps live shadow plans in total. Shadow plans are listed with `GET /api/v1/runs/{id}/plans?shadow=only` (or `shadow=include`); each carries `shadow_reason`.
+
+**Burn-in sessions (per run, not in a file).** `burn_in_sessions` (default 5; 0 = none) is part of the run configuration: the `burn_in_sessions` field of `POST /api/v1/runs`, or `artha backtest --burn-in-sessions N`. Burn-in sessions come before the first reported session; the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled.
+
+**The `exercise` preset (per run).** `"preset": "exercise"` in `POST /api/v1/runs`, `artha serve --preset exercise` (the default for new runs that name none) or `artha backtest --preset exercise`. It sets `strategies.min_edge_r = -1`, `policy.kelly_enabled = false` and `policy.risk_per_trade = 0.0025`, and changes nothing else. Its run labels start `exercise: ` and its reports say the results are not about a strategy. `GET /api/v1/config/defaults` shows `burn_in_sessions` and `preset`; `GET /api/v1/meta` shows `exercise`.

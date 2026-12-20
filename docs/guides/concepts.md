@@ -97,12 +97,12 @@ To learn, calibration needs to know how every plan would have ended, not only th
 
 A plan is proposed only if its estimated edge after costs, computed from the *low* end of the probability interval, clears a threshold. A fresh run has no resolved cases, so its probabilities are uncalibrated and their intervals are wide, and few or no plans clear the threshold. In early engine runs nothing traded at all for this reason.
 
-The planned fix ([WP-32](../plan/wp-32-33-follow-ups.md)) has two parts:
+Two mechanisms ([WP-32](../plan/wp-32-33-follow-ups.md)) address this:
 
 - **Shadow plans.** A well-formed setup that fails only the edge rule or the per-scan cap is still tracked as a shadow plan. It is never sized, gated or turned into an order, but its outcome enters the calibration set.
-- **Burn-in sessions.** A run starts with a number of sessions (5 by default) that only learn: the pipeline runs, shadow plans resolve, calibration maps are fitted, but nothing is allocated, gated or filled and equity stays at the starting cash. Burn-in sessions come strictly before the reported sessions, so this is not look-ahead.
+- **Burn-in sessions.** A run starts with a number of sessions (5 by default; `burn_in_sessions` in `POST /runs`, `--burn-in-sessions` for `artha backtest`) that only learn: the pipeline runs, shadow plans resolve, calibration maps are fitted, but nothing is allocated, gated or filled and equity stays at the starting cash. Burn-in sessions come strictly before the reported sessions, so this is not look-ahead.
 
-A planned `exercise` preset lowers the edge threshold so that orders, fills and the ledger can be exercised even when calibration concludes there is no edge. Results of such a run say nothing about a strategy, and every report of one says so.
+They give calibration cases, but they do not make a run trade: in the [WP-32 measurement](../plan/reports/wp-32.md) (200 symbols, 5 seeds of 60 sessions, default settings) runs averaged 0.23 trades per reported session, and 15 % of sessions had a trade. The `exercise` preset (`"preset": "exercise"`, `artha serve --preset exercise`, `artha backtest --preset exercise`) lowers the edge threshold to −1 R, turns Kelly sizing off and risks a fixed 0.25 % per trade, so that orders, fills and the ledger can be exercised even when calibration concludes there is no edge. Results of such a run say nothing about a strategy, and every report of one says so.
 
 ## Abstentions
 

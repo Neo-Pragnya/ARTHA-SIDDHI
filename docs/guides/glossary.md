@@ -18,7 +18,7 @@ Terms a newcomer meets in the console, the reports and the specification, in alp
 
 **Bucket.** A time-of-day window with a capital envelope, such as Open (09:30–10:30 ET) or PowerHour (15:00–16:00 ET). A position uses the envelope of the bucket in which its plan was created. See [08 §2](../08-strategies-and-plans.md#2-time-buckets).
 
-**Burn-in (planned).** Sessions at the start of a run that only learn: the pipeline runs and calibration is fitted from shadow plans, but nothing is allocated, gated or filled and equity stays at the starting cash. Default 5 sessions, before the first reported session, and excluded from every trading statistic. Specified in [WP-32](../plan/wp-32-33-follow-ups.md), not built yet.
+**Burn-in.** Sessions at the start of a run that only learn: the pipeline runs and calibration is fitted from shadow plans, but nothing is allocated, gated or filled and equity stays at the starting cash. Default 5 sessions, before the first reported session, and excluded from every trading statistic. Set with `burn_in_sessions` in `POST /runs` or `artha backtest --burn-in-sessions N`; the run's `burn_in` field summarises it ([WP-32](../plan/wp-32-33-follow-ups.md)).
 
 **Calibration status.** The label carried by every probability: `Uncalibrated` (fewer than 20 resolved cases), `Shrunk` (20 to 99) or `Calibrated` (100 or more). See [Concepts](concepts.md#probabilities-and-calibration) and [07 §7.2](../07-siddhi-inference.md#72-map-for-ptarget).
 
@@ -68,7 +68,7 @@ Terms a newcomer meets in the console, the reports and the specification, in alp
 
 **Seed.** The number from which the synthetic market is generated. Seeds 1–100 are for development; 1001–1100 are held out for reports.
 
-**Shadow plan (planned).** A well-formed setup that failed only the edge rule or the per-scan cap. It is tracked to an outcome and feeds calibration, but it is never sized, sent to the risk gate or turned into an order, and it reserves no cash. Specified in [WP-32](../plan/wp-32-33-follow-ups.md), not built yet.
+**Shadow plan.** A well-formed setup that failed only the edge rule or the per-scan cap. It is tracked to an outcome and feeds calibration, but it is never sized, sent to the risk gate or turned into an order, and it reserves no cash. Listed with `GET …/plans?shadow=only`; each carries `shadow_reason` ([WP-32](../plan/wp-32-33-follow-ups.md)).
 
 **Shadow resolution.** Following every proposed plan, funded or not, to its outcome with the same fill rules for one share: `Target`, `Stop`, `Timeout` or `NotEntered`. These outcomes are the cases calibration learns from. See [10 §6](../10-paper-execution.md#6-shadow-resolution).
 
