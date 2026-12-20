@@ -183,7 +183,7 @@ impl<'a> KernelView<'a> {
         &self.k.eval.resolutions
     }
 
-    /// What inference said each session (for the truth report).
+    /// What inference said each session (scored later against the generator by artha-eval).
     pub fn inference_record(&self) -> &'a InferenceRecord {
         &self.k.eval.record
     }

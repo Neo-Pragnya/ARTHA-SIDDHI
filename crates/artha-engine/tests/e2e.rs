@@ -1,4 +1,5 @@
 //! End-to-end: seed 7, 50 symbols, 3 sessions (WP-30 acceptance). Results are on a synthetic market.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod common;
 
@@ -19,7 +20,7 @@ fn seed7_three_sessions_has_every_stage() {
     let (out, evs) = run(&common::trading_config(7, 50, 3));
     let k = common::kinds(&evs);
     println!("{k:#?}\ntrades {}", out.trades.len());
-    assert!(out.invariant_failures.is_empty(), "{:?}", out.invariant_failures);
+    assert_eq!(out.invariant_failures, Vec::<String>::new());
     assert_eq!(out.sessions, 3);
     for kind in [
         "screener_updated",
@@ -36,7 +37,7 @@ fn seed7_three_sessions_has_every_stage() {
     ] {
         assert!(k.get(kind).copied().unwrap_or(0) > 0, "no {kind} events");
     }
-    assert!(!out.trades.is_empty());
+    assert_ne!(out.trades.len(), 0);
     let has_candidates = evs.iter().any(|e| {
         matches!(&e.body, OutputBody::ScreenerUpdated { candidates } if candidates.iter().any(|c| c.eligible))
     });
@@ -87,6 +88,6 @@ fn default_rules_propose_nothing_on_a_cold_start() {
     // Documents the cold-start gap reported by WP-30: the uncalibrated interval (p − 0.15) and
     // costs keep `exp_r_net_lo` below `min_edge_r`, and calibration only learns from proposed plans.
     let (out, evs) = run(&common::config(7, 20, 1));
-    assert!(out.invariant_failures.is_empty());
+    assert_eq!(out.invariant_failures, Vec::<String>::new());
     assert_eq!(common::kinds(&evs).get("plan_proposed"), None);
 }

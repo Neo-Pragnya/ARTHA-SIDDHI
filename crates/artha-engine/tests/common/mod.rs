@@ -1,5 +1,5 @@
 //! Shared helpers of the engine's integration tests. Results are on a synthetic market.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
 
 use artha_core::events::OutputEvent;
 use artha_core::ids::RunId;
