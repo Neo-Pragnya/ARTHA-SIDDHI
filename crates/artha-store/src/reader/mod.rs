@@ -20,8 +20,8 @@ use crate::error::{StoreError, StoreResult};
 use crate::page::{self, KEY_SEP, Page, Paged};
 
 pub use filters::{
-    AbstentionFilter, DecisionFilter, LedgerFilter, OrderFilter, PlanFilter, PortfolioEvery, RunFilter,
-    ShadowFilter, TimeRange, TradeFilter,
+    AbstentionFilter, DecisionFilter, FillFilter, LedgerFilter, OrderFilter, PlanFilter, PortfolioEvery,
+    RunFilter, ShadowFilter, TimeRange, TradeFilter,
 };
 pub use series::{DaySummary, ScreenerScan};
 pub use trading::{OrderDetail, PlanTrail, StrategyCounts};
