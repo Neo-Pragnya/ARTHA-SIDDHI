@@ -281,8 +281,16 @@ export class Account {
     };
     this.allocations.set(p.id, alloc);
     this.setStatus(p, 'sized');
-    const fail: Parameters<typeof riskChecks>[1] =
-      qty === 0 ? ['zero_quantity'] : p.id % 5 === 3 ? [p.id % 2 ? 'spread_wide' : 'max_open_positions'] : [];
+    const envelope = cents((this.equityAtOpen * bucket.weight_num) / bucket.weight_den);
+    const overEnvelope = cents(this.bucketUsed(p.bucket) + qty * entry) > envelope;
+    const fail: Parameters<typeof riskChecks>[1] = [
+      ...(qty === 0
+        ? (['zero_quantity'] as const)
+        : p.id % 5 === 3
+          ? ([p.id % 2 ? 'spread_wide' : 'max_open_positions'] as const)
+          : []),
+      ...(overEnvelope ? (['bucket_envelope'] as const) : []),
+    ];
     const decision: RiskDecision = {
       id: ++this.ids.decision,
       subject: { type: 'plan', plan: p.id },
@@ -303,16 +311,16 @@ export class Account {
           symbol_concentration: (qty * entry) / eq,
           sector_cap: (qty * entry) / eq,
           gross_exposure: (this.gross() + qty * entry) / eq,
-          max_open_positions: p.id % 5 === 3 && p.id % 2 === 0 ? 8 : this.positions.size,
+          max_open_positions: qty > 0 && p.id % 5 === 3 && p.id % 2 === 0 ? 8 : this.positions.size,
           open_risk: (this.openRisk() + qty * perShare) / eq,
           liquidity_cap: qty / s.spec.adv,
-          spread_wide: p.id % 5 === 3 && p.id % 2 ? 31.5 : s.spec.spread_bps,
+          spread_wide: qty > 0 && p.id % 5 === 3 && p.id % 2 ? 31.5 : s.spec.spread_bps,
           order_rate: 1,
         },
         fail,
         {
           insufficient_cash: cents(this.cash.settled - this.cash.reserved),
-          bucket_envelope: cents((this.equityAtOpen * bucket.weight_num) / bucket.weight_den),
+          bucket_envelope: envelope,
           invalid_stop: 3 * s.spec.info.tick,
         },
       ),
