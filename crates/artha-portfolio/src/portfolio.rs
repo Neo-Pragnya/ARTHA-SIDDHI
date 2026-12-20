@@ -1,7 +1,7 @@
 //! `Portfolio`: ledger, positions, buckets and working entries kept consistent, plus the view
 //! and the snapshot (docs/09 §2–3).
 
-use crate::arith::ceil_micros;
+use crate::arith::{ceil_micros, px_micros};
 use crate::buckets::Buckets;
 use crate::error::PortfolioError;
 use crate::ledger::Ledger;
@@ -77,7 +77,14 @@ impl Portfolio {
             return Err(crate::error::LedgerError::DuplicateReservation(intent.id).into());
         }
         self.ledger.reserve(intent.id, reserve, ts)?;
-        let loss = meta.r_per_share.unwrap_or(0.0) + meta.est_cost_per_share;
+        let risk_per_share = if let Some(r) = meta.r_per_share {
+            ceil_micros(r + meta.est_cost_per_share).unwrap_or(0)
+        } else {
+            // A manual entry: reserved price per share less the stop (all of it without a stop).
+            let per_share = reserve.micros() / intent.qty;
+            let stop = meta.stop_px.and_then(px_micros).unwrap_or(0);
+            (per_share - stop).max(0)
+        };
         let entry = WorkingEntry {
             intent: intent.id,
             symbol: intent.symbol,
@@ -85,7 +92,7 @@ impl Portfolio {
             qty: intent.qty,
             filled: 0,
             reserved: reserve,
-            risk_per_share: ceil_micros(loss).unwrap_or(0),
+            risk_per_share,
             meta,
         };
         let i = self.working.partition_point(|w| w.intent < intent.id);

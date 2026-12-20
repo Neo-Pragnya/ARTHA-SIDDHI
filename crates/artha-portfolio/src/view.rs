@@ -22,7 +22,8 @@ pub struct WorkingEntry {
     pub filled: i64,
     /// Remaining reservation (mirror of the ledger), micro-dollars.
     pub reserved: Money,
-    /// Planned loss per share `r_per_share + est_cost_per_share`, rounded up, micro-dollars.
+    /// Planned loss per share, micro-dollars: `r_per_share + est_cost_per_share` rounded up for a
+    /// plan; for a manual entry the reserved price per share less the stop (all of it without one).
     pub risk_per_share: i64,
     /// Origin of the position the fills open.
     pub meta: EntryMeta,
