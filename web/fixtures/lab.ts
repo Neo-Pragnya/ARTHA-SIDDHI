@@ -37,6 +37,8 @@ import { FIXTURE_RUN_ID, type FixtureSession } from './session.ts';
 
 interface Backtest {
   item: BacktestListItem;
+  /** When the backtest was queued (the engine's list items do not carry it; its seed runs do). */
+  created: string;
   seeds: number[];
   sessions: number;
   done: number;
@@ -77,6 +79,7 @@ function state(s: FixtureSession): LabState {
             expectancy_r: null,
             error: null,
           },
+          created: '2025-01-13T20:00:00.000Z',
           seeds: Array.from({ length: 20 }, (_, i) => i + 1),
           sessions: 20,
           done: 20,
@@ -94,6 +97,7 @@ function state(s: FixtureSession): LabState {
             expectancy_r: null,
             error: null,
           },
+          created: '2025-01-14T14:05:00.000Z',
           seeds: Array.from({ length: 12 }, (_, i) => i + 21),
           sessions: 10,
           done: 3,
@@ -123,7 +127,7 @@ function seedRun(st: LabState, bt: Backtest, seed: number): StoredRun {
   cfg.config_hash = bt.hash;
   const trades = storedTrades(seed + 100, 26 + ((seed * 7) % 30), days);
   const info = { ...runInfo(cfg, 'completed', trades.at(-1)?.exit_ts ?? null, days.length, 900 + seed) };
-  info.created_wall = '2025-01-13T20:00:00.000Z';
+  info.created_wall = bt.created;
   const run = { info, trades, days };
   st.cache.set(id, run);
   return run;
@@ -273,6 +277,7 @@ function createBacktest(s: FixtureSession, st: LabState, r: FixtureRequest, h: L
       expectancy_r: null,
       error: null,
     },
+    created: toTs(s.market.now),
     seeds,
     sessions: Math.min(20, b?.sessions ?? 20),
     done: 0,

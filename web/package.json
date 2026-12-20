@@ -14,7 +14,9 @@
     "check": "biome check . && tsc --noEmit && vitest run",
     "test": "vitest run",
     "contracts": "node scripts/contracts.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:real": "AS_E2E_TARGET=real playwright test",
+    "e2e:all": "AS_E2E_TARGET=all playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",

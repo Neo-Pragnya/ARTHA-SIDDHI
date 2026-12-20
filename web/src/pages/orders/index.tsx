@@ -62,7 +62,7 @@ const columns: Column<Row>[] = [
     sortValue: (r) => r.o.id,
     filterText: (r) => `#${r.o.id}`,
     cell: (r) => r.o.id,
-    className: 'w-10',
+    className: 'w-12',
   },
   {
     id: 'ticker',

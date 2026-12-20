@@ -1,7 +1,8 @@
 /**
  * Play / pause / step and speed, bound to `POST /runs/{id}/clock` and the `clock` channel (docs/12 §4). Disabled when
- * viewing a stored run.
+ * viewing a stored run and once the run no longer steps (the engine answers `409` to clock commands then).
  */
+import { acceptsClock, endedText } from '../../lib/adapt/clock.ts';
 import { CLOCK_SPEEDS, type ClockSpeed } from '../../lib/types.ts';
 import { Button } from '../kit.tsx';
 import { useClock, useClockCommand, useReadOnly } from './queries.ts';
@@ -11,9 +12,11 @@ export function TransportControls() {
   const cmd = useClockCommand();
   const readOnly = useReadOnly();
   const paused = clock?.paused ?? true;
-  const disabled = readOnly || !clock;
+  const ended = endedText(clock?.status);
+  const disabled = readOnly || !clock || !acceptsClock(clock.status);
+  const speed = (clock?.speed ?? 60) as ClockSpeed;
   return (
-    <fieldset className="m-0 flex items-center gap-1 border-0 p-0">
+    <fieldset className="m-0 flex items-center gap-1 border-0 p-0" title={ended ?? undefined}>
       <legend className="sr-only">Clock controls</legend>
       <Button
         variant="ghost"
@@ -22,7 +25,7 @@ export function TransportControls() {
         title={paused ? 'Play (Space)' : 'Pause (Space)'}
         disabled={disabled}
         data-testid="clock-play"
-        onClick={() => cmd.mutate({ action: paused ? 'play' : 'pause', speed: clock?.speed || 60 })}
+        onClick={() => cmd.mutate({ action: paused ? 'play' : 'pause', speed })}
       />
       <Button
         variant="ghost"
@@ -47,7 +50,7 @@ export function TransportControls() {
       <select
         id="clock-speed"
         className="as-input h-control w-auto tabular"
-        value={clock?.speed ?? 60}
+        value={speed}
         disabled={disabled}
         data-testid="clock-speed"
         onChange={(e) => cmd.mutate({ action: paused ? 'pause' : 'play', speed: Number(e.target.value) as ClockSpeed })}
@@ -57,6 +60,7 @@ export function TransportControls() {
             {s}×
           </option>
         ))}
+        <option value={0}>Unpaced</option>
       </select>
     </fieldset>
   );

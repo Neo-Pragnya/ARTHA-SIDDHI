@@ -154,8 +154,8 @@ export function DataTable<R>(p: DataTableProps<R>) {
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {(p.filterable || frozen) && (
-        <div className="flex flex-wrap items-center gap-2">
+      {(p.filterable || p.live) && (
+        <div className="flex min-h-control flex-wrap items-center gap-2">
           {p.filterable && (
             <label className="flex items-center gap-1 text-meta text-muted">
               <Icon name="search" />
@@ -169,8 +169,13 @@ export function DataTable<R>(p: DataTableProps<R>) {
               />
             </label>
           )}
-          {frozen && (
-            <span className="text-meta text-muted" data-testid="sort-paused">
+          {/* Live tables keep the line's space, so pointing at the table never moves its rows under the pointer. */}
+          {p.live && (
+            <span
+              className={`text-meta text-muted ${frozen ? '' : 'invisible'}`}
+              data-testid={frozen ? 'sort-paused' : undefined}
+              aria-hidden={!frozen}
+            >
               Sort paused while you point at the table
             </span>
           )}

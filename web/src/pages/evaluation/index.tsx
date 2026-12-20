@@ -3,7 +3,9 @@
  * distributions, abstention coverage and the trades behind them, for the active run or `?run=` (a stored run).
  * Grouping (`by`), table sort/filter/selection live in the URL.
  */
+
 import { Link, useSearchParams } from 'react-router';
+import { sessionBars } from '../../lib/adapt/evaluation.ts';
 import { ApiError, useRunId } from '../../lib/api.ts';
 import { int, moneySigned } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
@@ -20,7 +22,15 @@ import { CalibrationPanel } from './Calibration.tsx';
 import { CoveragePanel } from './Coverage.tsx';
 import { Excursions, RHistogram } from './Distributions.tsx';
 import { calibrationNote, dailyBars, parseGroupBy } from './model.ts';
-import { useCalibration, useEquity, useEvalSummary, useEvaluationLive, useGroups, useRun } from './queries.ts';
+import {
+  useCalibration,
+  useEquity,
+  useEvalSummary,
+  useEvaluationLive,
+  useGroups,
+  useRun,
+  useSessionEquity,
+} from './queries.ts';
 import { HeadlineTiles } from './Tiles.tsx';
 import { TradesTable } from './Trades.tsx';
 
@@ -28,10 +38,15 @@ const SUB = 'Results, attribution and calibration on the synthetic market.';
 
 function DailyResults({ run }: { run: string }) {
   const q = useGroups(run, 'day');
+  const sessions = useSessionEquity(run);
+  const summary = useEvalSummary(run);
   if (q.error) return <ErrorBox error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <Skeleton rows={4} />;
-  const bars = dailyBars(q.data);
-  if (bars.length === 0) return <Empty title="No session has closed trades yet." />;
+  // Every session, from the equity at each close; the day groups alone only know days with closed trades.
+  const fromSessions =
+    sessions.data && summary.data ? sessionBars(sessions.data, summary.data.start_equity, q.data) : [];
+  const bars = fromSessions.length > 0 ? fromSessions : dailyBars(q.data);
+  if (bars.length === 0) return <Empty title="No session has closed yet." />;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <SignedBars values={bars} label="Net result per session" height={180} format={(x) => moneySigned(x)} />

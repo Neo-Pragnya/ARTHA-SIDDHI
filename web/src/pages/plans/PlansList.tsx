@@ -40,7 +40,7 @@ const columns: Column<PlanRow>[] = [
     sortValue: (r) => r.plan.id,
     filterText: (r) => String(r.plan.id),
     cell: (r) => r.plan.id,
-    className: 'hidden w-9 min-[90rem]:table-cell',
+    className: 'hidden w-12 min-[90rem]:table-cell',
   },
   {
     id: 'ticker',
@@ -68,7 +68,7 @@ const columns: Column<PlanRow>[] = [
     sortValue: (r) => r.plan.bucket,
     filterText: (r) => r.plan.bucket,
     cell: (r) => <BucketMark bucket={r.plan.bucket} short />,
-    className: 'hidden w-9 min-[90rem]:table-cell',
+    className: 'hidden w-12 min-[90rem]:table-cell',
   },
   {
     id: 'thesis',

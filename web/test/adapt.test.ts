@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { backtestProgress, isStillRunning, listOrder } from '../src/lib/adapt/backtests.ts';
 import { acceptsClock, endedText } from '../src/lib/adapt/clock.ts';
 import { appliesAfter } from '../src/lib/adapt/commands.ts';
+import { sessionBars, sessionCloses } from '../src/lib/adapt/evaluation.ts';
 import { barsOf } from '../src/lib/adapt/live.ts';
 import { ApiError } from '../src/lib/api.ts';
 import type { BacktestListItem, Bar, ChannelFrame } from '../src/lib/types.ts';
@@ -72,5 +73,31 @@ describe('live frames', () => {
     expect(barsOf(one).map((b) => b.ts)).toEqual(['a']);
     expect(barsOf(snap).map((b) => b.ts)).toEqual(['a', 'b']);
     expect(barsOf({ ch: 'clock', type: 'state', seq: 1, data: {} } as unknown as ChannelFrame)).toEqual([]);
+  });
+});
+
+describe('session bars', () => {
+  const pt = (ts: string, equity: number) => ({ ts, equity, cash: equity, gross_exposure: 0, drawdown: 0 });
+  it('gives every session a bar, trades from the day groups', () => {
+    const points = [
+      pt('2025-01-02T21:00:00.000Z', 100_000),
+      pt('2025-01-03T21:00:00.000Z', 100_000),
+      pt('2025-01-06T20:55:00.000Z', 100_100),
+      pt('2025-01-06T21:00:00.000Z', 100_216.59),
+    ];
+    const groups = [
+      { key: 'all', trades: 2 },
+      { key: '2025-01-06', trades: 2 },
+    ] as unknown as Parameters<typeof sessionBars>[2];
+    expect(sessionBars(points, 100_000, groups)).toEqual([
+      { key: '2025-01-02', day: '2025-01-02', value: 0, trades: 0 },
+      { key: '2025-01-03', day: '2025-01-03', value: 0, trades: 0 },
+      { key: '2025-01-06', day: '2025-01-06', value: 216.59, trades: 2 },
+    ]);
+  });
+  it('takes the last point of each ET day and ignores bad times', () => {
+    expect(sessionCloses([pt('bad', 1), pt('2025-01-02T15:00:00.000Z', 5), pt('2025-01-02T14:00:00.000Z', 4)])).toEqual(
+      [{ day: '2025-01-02', equity: 5 }],
+    );
   });
 });

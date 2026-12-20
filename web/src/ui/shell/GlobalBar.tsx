@@ -3,6 +3,7 @@
  * portfolio figures from the `portfolio` channel, kill switch (confirmed), theme and command menu.
  */
 import { useState } from 'react';
+import { acceptsClock } from '../../lib/adapt/clock.ts';
 import { change, money, moneySigned, pct } from '../../lib/format.ts';
 import { toggleTheme, useTheme } from '../../lib/theme.ts';
 import { formatClock } from '../../lib/time.ts';
@@ -15,7 +16,8 @@ import { TransportControls } from './TransportControls.tsx';
 
 function KillSwitch() {
   const { portfolio } = usePortfolio();
-  const readOnly = useReadOnly();
+  const { clock } = useClock();
+  const readOnly = useReadOnly() || !acceptsClock(clock?.status);
   const kill = useKillSwitch();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -116,6 +118,7 @@ export function GlobalBar() {
         <span className="sr-only xl:not-sr-only">ARTHA SIDDHI</span>
       </span>
       <RunBadge />
+      {clock && !acceptsClock(clock.status) && <StateBadge state={clock.status} />}
       <TransportControls />
       <span className="flex items-baseline gap-1 whitespace-nowrap">
         <span className="sr-only text-meta text-muted xl:not-sr-only">Virtual</span>

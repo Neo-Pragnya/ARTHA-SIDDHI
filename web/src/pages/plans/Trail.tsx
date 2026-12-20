@@ -365,6 +365,35 @@ function TradeSection({ t, sym }: { t: PlanTrailResponse; sym: SymbolInfo | unde
   );
 }
 
+/** docs/10 §6: every proposed plan is also resolved in the shadow, entered or not, so the evaluation is not biased. */
+function ResolutionSection({ t }: { t: PlanTrailResponse }) {
+  const r = t.resolution;
+  return (
+    <Section title="7 · Shadow resolution" id="trail-resolution">
+      {r ? (
+        <Facts
+          cols={2}
+          items={[
+            { label: 'Outcome', value: codeText(r.outcome) },
+            { label: 'Resolved', value: formatTime(r.resolved), numeric: true },
+            { label: 'Entered', value: r.entered ? formatTime(r.entered) : 'no', numeric: true },
+            { label: 'R', value: rMultiple(r.r), numeric: true },
+            { label: 'MAE', value: rMultiple(-Math.abs(r.mae_r)), numeric: true },
+            { label: 'MFE', value: rMultiple(r.mfe_r), numeric: true },
+          ]}
+        />
+      ) : (
+        <p className="m-0 text-muted">
+          Not resolved yet: the plan is resolved in the shadow when its time stop passes.
+        </p>
+      )}
+      <p className="m-0 mt-1 text-meta text-muted">
+        What the plan would have done as proposed, whether or not it was funded; used for calibration.
+      </p>
+    </Section>
+  );
+}
+
 export const TrailPanel = forwardRef<
   HTMLHeadingElement,
   {
@@ -423,6 +452,7 @@ export const TrailPanel = forwardRef<
       <OrdersSection t={trail} sym={sym} />
       <FillsSection t={trail} sym={sym} />
       <TradeSection t={trail} sym={sym} />
+      <ResolutionSection t={trail} />
     </div>
   );
 });
