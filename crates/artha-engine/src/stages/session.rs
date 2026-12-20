@@ -30,7 +30,7 @@ impl Kernel {
         self.refit_models();
         self.open_symbols(day);
         self.scan.invalidation_due = false;
-        self.on_bucket_tick(ts, out);
+        let _ = self.on_bucket_tick(ts, out);
     }
 
     /// Scheduled refits at the open, fitted only on sessions closed before it.
@@ -107,11 +107,13 @@ impl Kernel {
         self.models.features[s].set_halted(halted);
     }
 
-    /// Emits `BucketChanged` when the bucket at `ts` differs from the current one.
-    pub(crate) fn on_bucket_tick(&mut self, ts: Ts, out: &mut Vec<OutputEvent>) {
-        if let Some((from, to)) = self.clock.update_bucket(ts, &self.inputs.cfg.policy) {
-            self.emit.push(out, ts, OutputBody::BucketChanged { from, to });
-        }
+    /// Emits `BucketChanged` when the bucket at `ts` differs from the current one; true when a bucket started.
+    pub(crate) fn on_bucket_tick(&mut self, ts: Ts, out: &mut Vec<OutputEvent>) -> bool {
+        let Some((from, to)) = self.clock.update_bucket(ts, &self.inputs.cfg.policy) else {
+            return false;
+        };
+        self.emit.push(out, ts, OutputBody::BucketChanged { from, to });
+        to.is_some()
     }
 
     /// The bars of a minute batch that are usable: known symbol, this minute, valid, one per
@@ -226,7 +228,7 @@ impl Kernel {
         // 11. Evaluation.
         self.clock.close();
         self.close_evaluation(day, ts, out);
-        self.on_bucket_tick(ts, out);
+        let _ = self.on_bucket_tick(ts, out);
     }
 
     fn close_models(&mut self, day: TradingDay, ts: Ts, out: &mut Vec<OutputEvent>) {

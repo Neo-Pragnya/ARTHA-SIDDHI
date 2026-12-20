@@ -111,9 +111,9 @@ A minute bar close for the whole universe is delivered as one `InputEvent::Minut
 |---|---|---|---|---|
 | 1 | Broker simulation | every minute close | bars, quotes, halts, working orders | `OrderUpdated`, `Fill` |
 | 2 | Ledger and positions | on each fill; settlement at session open | fills | `LedgerEntry`, `PositionUpdated`, `PortfolioSnapshot` |
-| 3 | Position management | every minute close | open positions, features | exit `OrderIntent` (time stop, bucket end, invalidation) |
+| 3 | Position management | every minute close | open positions, features | exit `OrderIntent` (time stop, session end at `flat_by`, invalidation one minute after the scan that saw it; `BucketEnd` is unused in Phase 1, see [08 §2](08-strategies-and-plans.md) rule 2) |
 | 4 | Features | every minute close; 5- and 15-minute aggregates on their boundaries; daily at session close | bars | `FeaturesUpdated` (to subscribers only) |
-| 5 | Screener | focused scan every `scan_interval` (default 5 min) and at each bucket start; daily ranking at close | features | `ScreenerUpdated` |
+| 5 | Screener | focused scan every 5 completed regular minutes (`artha_engine::SCAN_INTERVAL_MIN`, not configurable) and at each bucket start inside the regular session; daily ranking at close | features | `ScreenerUpdated` |
 | 6 | Inference | on scan, for candidates and held symbols; market regime daily and at each scan | features, model state | `InferenceUpdated` |
 | 7 | Strategies | on scan, per candidate and eligible strategy | features, inference, bucket | `PlanProposed` or `Abstained` |
 | 8 | Allocation and sizing | on scan, over all live proposals | plans, portfolio | `AllocationDecided` |

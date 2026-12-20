@@ -89,15 +89,18 @@ impl Kernel {
     ) {
         let bars = self.clean_bars(ts, bars, out);
         self.market.on_quotes(quotes);
-        self.on_bucket_tick(ts, out);
+        let bucket_started = self.on_bucket_tick(ts, out);
         // 1. Broker simulation, 2. ledger and positions (and 11. trades closed by fills).
         self.stage_broker(ts, &bars, quotes, out);
         // 3. Position management.
         self.stage_manage(ts, out);
         // 4. Features.
         self.stage_features(ts, &bars, quotes);
-        if self.clock.scan_due(ts) {
+        let interval = self.clock.scan_due(ts);
+        if interval {
             self.stage_sample(ts);
+        }
+        if interval || (bucket_started && self.clock.minute(ts).is_some()) {
             // 5. Screener, 6. inference, 7. strategies, 8. allocation, 9. risk gate, 10. order manager.
             self.stage_screen(ts, out);
             self.stage_infer(ts, out);

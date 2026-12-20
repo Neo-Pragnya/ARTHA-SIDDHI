@@ -420,9 +420,137 @@ Test modules and macro bodies are skipped.
 - struct `TruthSymbolDay` — The hidden labels of one symbol on one day.
 - struct `TruthSession` — The hidden labels of one session.
 
-## artha-engine (`crates/artha-engine`, 0 items)
+## artha-engine (`crates/artha-engine`, 78 items)
+
+### `src/commands.rs` — Console commands, applied as input events at a step boundary (docs/02 §6, docs/03 §8).
+
+### `src/drivers/backtest.rs` — The blocking backtest driver: one run of the synthetic market through the kernel, unpaced.
+- struct `RunOutcome` — Everything one finished run produced, for reports and stores. Truth was kept beside the kernel.
+- fn `RunOutcome::into_seed_run(self) -> SeedRun` — The per-seed input of `artha_eval::aggregate`.
+- fn `market_for(cfg: &RunConfig) -> Result<SyntheticMarket, CoreError>` — Builds the synthetic market of a run configuration.
+- fn `run_backtest(cfg: &RunConfig) -> Result<RunOutcome, CoreError>` — Runs `cfg` to the end on its synthetic market (blocking, unpaced).
+- fn `run_backtest_with(cfg: &RunConfig, sink: impl FnMut(&[OutputEvent])) -> Result<RunOutcome, CoreErro…` — Runs `cfg` to the end and hands the output events of every step to `sink` (e.g. a store writer).
+- fn `run_market(cfg: &RunConfig, mut market: SyntheticMarket, mut sink: impl FnMut(&[OutputEvent])) -> R…` — Runs `cfg` on a given market (tests switch its truth off or splice its future).
+
+### `src/drivers/mod.rs` — Run drivers (docs/02 §5): they own the market provider, keep its truth aside and hand the
+- mod `backtest`
+- mod `paper`
+
+### `src/drivers/paper.rs` — The steppable paper-session driver: the shell paces it; commands are applied at step boundaries.
+- enum `StepUnit` — How far one call to [`PaperSession::advance`] goes.
+- struct `PaperSession` — A paper run: market, kernel, queued commands and the truth kept aside for the shell.
+- fn `PaperSession::new(cfg: &RunConfig) -> Result<Self, CoreError>` — A session on the configuration's synthetic market, warmed up and ready before its first event.
+- fn `PaperSession::from_market(cfg: &RunConfig, mut market: SyntheticMarket) -> Result<Self, CoreError>` — A session on a given market.
+- fn `PaperSession::queue_command(&mut self, cmd: Command)` — Queues a command; it is applied before the next input event.
+- fn `PaperSession::peek_ts(&mut self) -> Option<Ts>` — Time of the next input event, if any (loads the next session when needed).
+- fn `PaperSession::is_finished(&mut self) -> bool` — True when every session has been stepped.
+- fn `PaperSession::advance(&mut self, unit: StepUnit, out: &mut Vec<OutputEvent>) -> bool` — Advances by `unit`; returns false when nothing was left to step.
+- fn `PaperSession::run_to_end(&mut self, out: &mut Vec<OutputEvent>)` — Steps every remaining event.
+- fn `PaperSession::view(&self) -> KernelView<'_>` — Read-only view of the kernel.
+- fn `PaperSession::output_hash(&self) -> String` — Hex SHA-256 of every output event emitted so far.
+- fn `PaperSession::events_emitted(&self) -> u64` — Output events emitted so far.
+- fn `PaperSession::take_truth(&mut self) -> Vec<TruthSession>` — Takes the truth of the sessions generated so far (for the store; never for the kernel).
+
+### `src/emit.rs` — Numbering of output events: every body the kernel emits gets the next per-run sequence number.
+
+### `src/hasher.rs` — The output-stream hasher of the determinism tests (docs/13 §3): SHA-256 over the serialised events.
+- struct `OutputHasher` — SHA-256 over the JSON of every output event, one line each (`json ‖ '\n'`), in stream order.
+- fn `OutputHasher::new() -> Self` — An empty hasher.
+- fn `OutputHasher::update(&mut self, ev: &OutputEvent)` — Adds one event.
+- fn `OutputHasher::update_all(&mut self, evs: &[OutputEvent])` — Adds every event of a slice, in order.
+- fn `OutputHasher::count(&self) -> u64` — Events hashed so far.
+- fn `OutputHasher::errors(&self) -> u64` — Events that could not be serialised.
+- fn `OutputHasher::hex(&self) -> String` — The hex digest of everything hashed so far (the hasher keeps going).
+- fn `hash_events(evs: &[OutputEvent]) -> String` — The hex SHA-256 of a whole event stream.
+
+### `src/kernel/mod.rs` — The kernel: all run state and `step`, which runs the stages of docs/02 §4 in pipeline order.
+- struct `Kernel` — The deterministic kernel of one run (docs/02 §3): no I/O, no clock, no unseeded randomness.
+- fn `Kernel::new(cfg: RunConfig, universe: Universe, warmup: WarmupData) -> Result<Self, CoreError>` — Builds the kernel from the run configuration, the universe and the warm-up history.
+- fn `Kernel::step(&mut self, input: &InputEvent, out: &mut Vec<OutputEvent>)` — Advances by one input event; output events are appended to `out` in a fixed order.
+- fn `Kernel::view(&self) -> KernelView<'_>` — Read-only view for queries (API snapshots, tests).
+
+### `src/kernel/state.rs` — The kernel's run state, grouped by the stage that owns it. Every collection that reaches an
+- fn `Inputs::n(&self) -> usize` — Number of symbols, benchmark included.
+- fn `MarketMemory::new(n: usize) -> Self` — Empty memory for `n` symbols.
+- fn `MarketMemory::add_catalyst(&mut self, item: CatalystItem)` — Records a catalyst item (unknown symbols are ignored).
+- fn `MarketMemory::on_quotes(&mut self, quotes: &[(SymbolId, Quote)])` — Records the quotes of a minute close.
+- fn `MarketMemory::start_day(&mut self, since: Ts, session_len: usize)` — Clears today's per-session values and forgets catalysts published before `since`.
+- fn `ScanCache::new(n: usize) -> Self` — An empty cache for `n` symbols.
+
+### `src/kernel/warm.rs` — Building a kernel: models warmed up on the history delivered before the first session.
 
 ### `src/lib.rs` — `artha-engine` — the kernel: wiring of the pipeline stages, scheduling by virtual time, run and backtest drivers.
+- mod `drivers`
+- mod `hasher`
+- mod `schedule`
+- mod `stages`
+- mod `view`
+
+### `src/limits.rs` — Loss limits and the kill switch after every step (docs/09 §5), and the invariant checks of
+
+### `src/schedule.rs` — Scheduling by virtual time: the session in progress, the minute, the bucket, `flat_by` and when
+- const `SCAN_INTERVAL_MIN: u16` — Minutes between focused scans (docs/02 §4: `scan_interval`, default 5 min). Not configurable in
+
+### `src/stages/allocate.rs` — Stage 8 — allocation and sizing (docs/09 §4): the scan's proposed plans are sized together
+
+### `src/stages/broker.rs` — Stage 1 — broker simulation: the paper broker and the shadow tracker advance by one minute close.
+
+### `src/stages/evaluate.rs` — Stage 11 — evaluation (docs/11): closed trades, the 5-minute equity and exposure samples, the
+
+### `src/stages/features.rs` — Stage 4 — features (docs/06): every symbol's state takes its one-minute bar; the kernel also
+
+### `src/stages/gate.rs` — Stage 9 — risk gate (docs/09 §5): every sized plan, every exit and every manual order is
+
+### `src/stages/infer.rs` — Stage 6 — inference (docs/07): at each scan, the regime nowcast and, for the eligible candidates
+
+### `src/stages/ledger.rs` — Stage 2 — ledger and positions: every fill is booked on the portfolio; order updates close
+
+### `src/stages/manage.rs` — Stage 3 — position management (docs/08 §5): time stop, flat by, and invalidation after each
+
+### `src/stages/mod.rs` — The pipeline stages of docs/02 §4, one module each, as `impl Kernel` blocks.
+
+### `src/stages/orders.rs` — Stage 10 — order manager: approved plans become brackets (entry, stop child, target child,
+
+### `src/stages/propose.rs` — Stage 7 — strategies (docs/08 §1, §3): every eligible strategy on every eligible candidate;
+
+### `src/stages/screen.rs` — Stage 5 — screener (docs/06 §6): a focused scan every five minutes of the regular session and a
+
+### `src/stages/session.rs` — Session open and close, halts, bucket changes, cleaning of minute batches and the day-type
+
+### `src/view.rs` — `KernelView`: read-only queries on the kernel for API snapshots and tests.
+- struct `KernelView<'a>` — A borrowed, read-only view of the kernel's state.
+- fn `KernelView::config(&self) -> &'a RunConfig` — The run configuration.
+- fn `KernelView::universe(&self) -> &'a Universe` — The universe.
+- fn `KernelView::clock(&self) -> Option<Ts>` — Time of the last input event stepped.
+- fn `KernelView::day(&self) -> Option<TradingDay>` — The session in progress (or the last one).
+- fn `KernelView::in_session(&self) -> bool` — True between `SessionOpen` and `SessionClose`.
+- fn `KernelView::sessions_done(&self) -> u32` — Sessions closed so far.
+- fn `KernelView::bucket(&self) -> Option<BucketId>` — The current bucket.
+- fn `KernelView::last_scan(&self) -> Option<Ts>` — Time of the latest focused scan.
+- fn `KernelView::status(&self) -> RunStatus` — `Running`, or `Halted` after an invariant failure.
+- fn `KernelView::invariant_failures(&self) -> &'a [String]` — Invariant failures detected so far (debug builds check after every step).
+- fn `KernelView::last_seq(&self) -> u64` — Sequence number of the last output event (0 before the first).
+- fn `KernelView::features(&self, s: SymbolId) -> Option<&'a FeatureSet>` — Current features of a symbol.
+- fn `KernelView::bars(&self, s: SymbolId, tf: Timeframe) -> &'a [Bar]` — Retained completed bars of a symbol, oldest first.
+- fn `KernelView::indicator_series(&self, s: SymbolId, tf: Timeframe, set: IndicatorSet) -> Option<Indica…` — Indicator series aligned to `bars(s, tf)`.
+- fn `KernelView::inference(&self, s: SymbolId) -> Option<&'a InferenceResult>` — Latest inference of a symbol (from the latest scan that covered it).
+- fn `KernelView::day_type(&self, s: SymbolId) -> Option<&'a DayTypePosterior>` — Latest day-type posterior of a symbol.
+- fn `KernelView::regime(&self) -> &'a MarketRegime` — Latest market regime: the nowcast of the latest scan, else the filtered regime at the close.
+- fn `KernelView::candidates(&self) -> &'a [ScreenerCandidate]` — The latest scan's candidates.
+- fn `KernelView::portfolio(&self) -> PortfolioSnapshot` — The portfolio now.
+- fn `KernelView::positions(&self) -> &'a [Position]` — Open positions, by symbol.
+- fn `KernelView::equity(&self) -> Money` — Current equity.
+- fn `KernelView::working_orders(&self) -> &'a [Order]` — Working orders (`Held`, `New`, `PartiallyFilled`), by order id.
+- fn `KernelView::order(&self, id: artha_core::ids::OrderId) -> Option<&'a Order>` — Any order the broker has seen.
+- fn `KernelView::live_plans(&self) -> impl Iterator<Item = &'a TradePlan> + 'a` — Plans not yet in a terminal status, by plan id.
+- fn `KernelView::kill(&self) -> &'a KillState` — The kill switch.
+- fn `KernelView::trades(&self) -> &'a [Trade]` — Closed trades.
+- fn `KernelView::equity_daily(&self) -> &'a [(TradingDay, Money)]` — Session-close equity `E_1..E_D`.
+- fn `KernelView::equity_intraday(&self) -> &'a [(Ts, Money)]` — Equity at each scan minute.
+- fn `KernelView::resolutions(&self) -> &'a [(TradePlan, PlanResolution)]` — Every resolved plan with its shadow resolution.
+- fn `KernelView::inference_record(&self) -> &'a InferenceRecord` — What inference said each session (scored later against the generator by artha-eval).
+- fn `KernelView::counts(&self) -> &'a RunCounts` — Run counters.
+- fn `KernelView::summary(&self) -> Option<&'a EvalSummary>` — The latest session summary.
 
 ## artha-eval (`crates/artha-eval`, 61 items)
 

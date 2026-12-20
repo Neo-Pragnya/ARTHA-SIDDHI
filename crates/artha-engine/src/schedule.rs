@@ -84,7 +84,7 @@ impl DayClock {
     }
 
     /// True when a focused scan is due at `ts`: every `SCAN_INTERVAL_MIN` completed regular minutes.
-    /// Bucket starts fall on these boundaries with the shipped windows.
+    /// The kernel also scans at a bucket start inside the regular session.
     pub(crate) fn scan_due(&self, ts: Ts) -> bool {
         self.minute(ts)
             .is_some_and(|m| m >= SCAN_INTERVAL_MIN && m.is_multiple_of(SCAN_INTERVAL_MIN))
