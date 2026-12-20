@@ -1348,7 +1348,7 @@ export interface components {
         CreateBacktestBody: {
             /**
              * Format: int32
-             * @description Burn-in sessions per seed (default 5; 0 = none).
+             * @description Burn-in sessions per seed (default 20; 0 = none).
              */
             burn_in_sessions?: number | null;
             /** @description Label (reports with the same label form a family for the deflated Sharpe). */
@@ -1379,7 +1379,7 @@ export interface components {
         CreateRunBody: {
             /**
              * Format: int32
-             * @description Burn-in sessions stepped before `start_day` to fit the calibration maps (default 5; 0 = none).
+             * @description Burn-in sessions stepped before `start_day` to fit the calibration maps (default 20; 0 = none).
              */
             burn_in_sessions?: number | null;
             /** @description Optional label. */
