@@ -38,7 +38,7 @@ function QuoteCell({ ticker, index, fallback }: { ticker: string; index: 1 | 2 |
 function ScoreCell({ score }: { score: number }) {
   return (
     <span className="inline-flex items-center justify-end gap-1">
-      <span className="relative inline-block h-2 w-10 rounded-1 bg-inset" aria-hidden="true">
+      <span className="relative inline-block h-2 w-6 rounded-1 bg-inset" aria-hidden="true">
         <span className="absolute inset-y-0 left-0 rounded-1 bg-p-3" style={{ width: `${scoreFrac(score) * 100}%` }} />
       </span>
       <span className="tabular">{score.toFixed(1)}</span>
@@ -47,6 +47,8 @@ function ScoreCell({ score }: { score: number }) {
 }
 
 const missing = (why: string) => <Missing why={why} />;
+/** Cells that size to their content instead of truncating. */
+const FIT = 'max-w-none';
 
 function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
   const cols: (Column<ScreenerRow> | false)[] = [
@@ -56,16 +58,32 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
       numeric: true,
       sortValue: (r) => r.rank,
       cell: (r) => r.rank ?? missing('Not ranked: not eligible'),
-      className: 'w-8',
+      className: FIT,
     },
     {
       id: 'ticker',
       header: 'Ticker',
       sortValue: (r) => r.ticker,
-      cell: (r) => <span className="mono font-semibold">{r.ticker}</span>,
+      className: FIT,
+      cell: (r) => (
+        <span className="inline-flex items-center gap-1">
+          <span className="mono font-semibold">{r.ticker}</span>
+          {r.has_plan && (
+            <span className="rounded-1 border border-accent px-0.5 text-meta" title="Has an active plan">
+              P<span className="sr-only">lan</span>
+            </span>
+          )}
+          {r.has_position && (
+            <span className="rounded-1 border border-ok px-0.5 text-meta text-ok" title="Position held">
+              H<span className="sr-only">eld</span>
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       id: 'score',
+      className: FIT,
       header: 'Score',
       numeric: true,
       firstDir: 'desc',
@@ -75,6 +93,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'last',
+      className: FIT,
       header: 'Last',
       numeric: true,
       sortValue: (r) => r.last,
@@ -82,6 +101,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'chg',
+      className: FIT,
       header: 'Chg',
       numeric: true,
       firstDir: 'desc',
@@ -90,6 +110,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'gap',
+      className: FIT,
       header: 'Gap',
       numeric: true,
       firstDir: 'desc',
@@ -99,6 +120,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'rvol',
+      className: FIT,
       header: 'RVOL',
       numeric: true,
       firstDir: 'desc',
@@ -107,6 +129,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'atr',
+      className: FIT,
       header: 'ATR%',
       numeric: true,
       firstDir: 'desc',
@@ -116,6 +139,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'dv',
+      className: FIT,
       header: '$Vol',
       numeric: true,
       firstDir: 'desc',
@@ -125,6 +149,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'spread',
+      className: FIT,
       header: 'Sprd',
       numeric: true,
       sortValue: (r) => r.spread_bps,
@@ -134,6 +159,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     {
       id: 'pattern',
       header: 'Top pattern',
+      className: 'max-w-32',
       sortValue: (r) => r.top_pattern_p,
       firstDir: 'desc',
       cell: (r) =>
@@ -149,6 +175,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
       ? {
           id: 'rejections',
           header: 'Rejected for',
+          className: FIT,
           filterText: (r) => r.rejections.join(' '),
           cell: (r) => (
             <span className="inline-flex gap-1">
@@ -163,6 +190,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
       : {
           id: 'tags',
           header: 'Tags',
+          className: 'max-w-36',
           cell: (r) =>
             r.tags.length ? (
               <span title={r.tags.map(tagText).join(', ')}>{r.tags.map(tagText).join(', ')}</span>
@@ -171,28 +199,11 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
             ),
         },
     {
-      id: 'marks',
-      header: 'P/H',
-      cell: (r) => (
-        <span className="inline-flex gap-1 text-meta">
-          {r.has_plan && (
-            <span className="rounded-1 border border-accent px-0.5" title="Has an active plan">
-              P<span className="sr-only">lan</span>
-            </span>
-          )}
-          {r.has_position && (
-            <span className="rounded-1 border border-ok px-0.5 text-ok" title="Position held">
-              H<span className="sr-only">eld</span>
-            </span>
-          )}
-        </span>
-      ),
-    },
-    {
       id: 'spark',
       header: 'Trend',
+      className: FIT,
       cell: (r) => (
-        <Sparkline values={r.spark} width={48} height={16} label={`${r.ticker} trend, ${r.spark.length} closes`} />
+        <Sparkline values={r.spark} width={40} height={16} label={`${r.ticker} trend, ${r.spark.length} closes`} />
       ),
     },
   ];
@@ -312,7 +323,7 @@ export function Screener({
           )}
         </fieldset>
       </div>
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="screener-table">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto [&_td]:px-1 [&_th]:px-1" data-testid="screener-table">
         <DataTable
           caption={`Screener ${tab}`}
           rows={rows}

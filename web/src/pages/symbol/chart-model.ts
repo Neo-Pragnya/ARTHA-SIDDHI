@@ -66,9 +66,13 @@ export function alignToBars(bars: readonly Bar[], ts: Ts, tf: Timeframe): Ts | n
 
 // ─────────────────────────── overlays ───────────────────────────
 
-/** VWAP, EMA 9 and EMA 20 from the indicators response (series that are absent are skipped). */
-export function indicatorOverlays(ind: IndicatorSeries | undefined, tf: Timeframe): Overlay[] {
+/**
+ * VWAP, EMA 9 and EMA 20 from the indicators response (series that are absent are skipped); points before `from`
+ * (the first bar drawn) are dropped so the overlays never widen the time axis.
+ */
+export function indicatorOverlays(ind: IndicatorSeries | undefined, tf: Timeframe, from?: Ts): Overlay[] {
   if (!ind) return [];
+  const start = from ? (parseTs(from) ?? 0) : Number.NEGATIVE_INFINITY;
   const defs: { key: string; label: string; tone: Overlay['tone']; dashed?: boolean }[] = [
     { key: 'vwap', label: 'VWAP', tone: 'accent' },
     { key: 'ema9', label: 'EMA 9', tone: 'p-2' },
@@ -84,7 +88,9 @@ export function indicatorOverlays(ind: IndicatorSeries | undefined, tf: Timefram
       label: d.label,
       tone: d.tone,
       dashed: d.dashed,
-      points: ind.ts.map((ts, i) => ({ ts, value: values[i] ?? null })),
+      points: ind.ts
+        .map((ts, i) => ({ ts, value: values[i] ?? null }))
+        .filter((p) => (parseTs(p.ts) ?? 0) >= start),
     });
   }
   return out;

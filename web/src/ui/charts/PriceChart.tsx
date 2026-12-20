@@ -121,6 +121,10 @@ export function PriceChart(p: PriceChartProps) {
   const colours = useRef<ChartColours | null>(null);
   const { theme } = useTheme();
   const height = p.height ?? 360;
+  // Series and price lines that belong to the current chart instance; cleared when the chart is removed (StrictMode
+  // mounts effects twice, and a height change recreates the chart).
+  const overlaySeries = useRef(new Map<string, ISeriesApi<'Line'>>());
+  const lines = useRef<IPriceLine[]>([]);
 
   // Create once.
   useEffect(() => {
@@ -162,6 +166,8 @@ export function PriceChart(p: PriceChartProps) {
       ch.remove();
       chart.current = null;
       series.current = null;
+      overlaySeries.current.clear();
+      lines.current = [];
     };
   }, [height]);
 
@@ -206,7 +212,6 @@ export function PriceChart(p: PriceChartProps) {
   useImperativeHandle(p.ref, () => ({ update, setBars, fit: () => chart.current?.timeScale().fitContent() }));
 
   // Overlays.
-  const overlaySeries = useRef(new Map<string, ISeriesApi<'Line'>>());
   // biome-ignore lint/correctness/useExhaustiveDependencies: theme is a trigger to recolour from the tokens
   useEffect(() => {
     const ch = chart.current;
@@ -240,7 +245,6 @@ export function PriceChart(p: PriceChartProps) {
   }, [p.overlays, theme]);
 
   // Price lines.
-  const lines = useRef<IPriceLine[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: theme is a trigger to recolour from the tokens
   useEffect(() => {
     const s = series.current;

@@ -109,11 +109,11 @@ function Hypotheses({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onPick(id)}
-                className={`grid w-full grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 rounded-1 px-1 py-0.5 text-left text-row hover:bg-surface-2 ${on ? 'bg-accent-bg font-semibold' : ''}`}
+                className={`grid w-full grid-cols-[6rem_minmax(0,1fr)] items-center gap-2 rounded-1 px-1 py-0.5 text-left text-row hover:bg-surface-2 ${on ? 'bg-accent-bg font-semibold' : ''}`}
                 title="Show this hypothesis's evidence"
               >
                 <span className="truncate">{codeText(h.kind)}</span>
-                <ProbBar prob={h.prob} width={64} label={codeText(h.kind)} />
+                <ProbBar prob={h.prob} width={40} label={codeText(h.kind)} />
               </button>
             </li>
           );

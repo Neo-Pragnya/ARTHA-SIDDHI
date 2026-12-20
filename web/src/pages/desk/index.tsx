@@ -23,6 +23,7 @@ import { useRegime, useScreener, useSymbolState } from './queries.ts';
 import { Screener } from './Screener.tsx';
 
 const DESK_TFS = ['1m', '5m', '15m'] as const;
+const DESK_START: [number, number] = [9, 0];
 
 function LiveLast({ ticker, fallback }: { ticker: string; fallback: number | null }) {
   const last = useLive<QuoteRow, number | undefined>(quoteKey(ticker), (q) => q?.[1]);
@@ -74,7 +75,7 @@ export default function DeskPage() {
           open with Enter, filter with /.
         </p>
       </header>
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)_minmax(22.5rem,26rem)]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)_22.5rem] min-[112.5rem]:grid-cols-[minmax(0,44%)_minmax(0,1fr)_26rem]">
         <div className="flex min-h-0 min-w-0 flex-col p-3">
           <Screener
             snapshot={snapshot}
@@ -123,6 +124,7 @@ export default function DeskPage() {
                 height={420}
                 levels={levels}
                 version={snapshot?.as_of}
+                startAt={DESK_START}
                 showEvents
               />
               {drawn && (

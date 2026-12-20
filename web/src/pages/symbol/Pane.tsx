@@ -9,7 +9,7 @@ import { linear } from '../../ui/charts/geometry.ts';
 import { type PanePoint, paneSummary } from './chart-model.ts';
 
 const W = 1000;
-const H = 64;
+const H = 48;
 
 export function Pane({
   title,
@@ -53,12 +53,12 @@ export function Pane({
     pen = true;
   }
   return (
-    <figure className="m-0 grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-3 border-t border-border py-1">
-      <figcaption className="flex min-w-0 flex-col text-meta">
+    <figure className="m-0 flex flex-col gap-0.5 border-t border-border py-1 pr-14">
+      <figcaption className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-meta">
         <span className="font-semibold text-text">{title}</span>
         {s.n > 0 ? (
           <span className="tabular text-muted">
-            last {s.last} · {s.min}–{s.max}
+            last <span className="text-text">{s.last}</span> · range {s.min}–{s.max} · {s.n} points
           </span>
         ) : (
           <span className="text-muted">{empty}</span>

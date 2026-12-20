@@ -9,7 +9,7 @@ import { useSearchParams } from 'react-router';
 import { useRunId } from '../../lib/api.ts';
 import { price } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
-import { formatTime, parseTs, tradingDayOf } from '../../lib/time.ts';
+import { etInstant, formatTime, parseTs, tradingDayOf } from '../../lib/time.ts';
 import type { Timeframe } from '../../lib/types.ts';
 import { type ChartPriceLine, PriceChart } from '../../ui/charts/PriceChart.tsx';
 import { Button, ErrorBox, Skeleton } from '../../ui/kit.tsx';
@@ -46,9 +46,19 @@ export interface SymbolChartProps {
   version?: string;
   /** Show the list of chart events under the legend. */
   showEvents?: boolean;
+  /** On 1m and 5m, start the chart at this ET wall time of the latest day (keeps a little pre-market). */
+  startAt?: [number, number];
 }
 
-export function SymbolChart({ ticker, timeframes, height, levels = [], version, showEvents }: SymbolChartProps) {
+export function SymbolChart({
+  ticker,
+  timeframes,
+  height,
+  levels = [],
+  version,
+  showEvents,
+  startAt,
+}: SymbolChartProps) {
   const [sp, setSp] = useSearchParams();
   const tf = parseTf(sp.get('tf'), timeframes[0]);
   const run = useRunId();
@@ -69,12 +79,17 @@ export function SymbolChart({ ticker, timeframes, height, levels = [], version, 
   const catalysts = useCatalysts(ticker);
   const symbolId = detail.data?.info.id;
   const tick = detail.data?.info.tick;
-  const data = bars.data;
-  const lastBar = data?.[data.length - 1];
+  const allBars = bars.data;
+  const lastBar = allBars?.[allBars.length - 1];
   const day = lastBar ? tradingDayOf(parseTs(lastBar.ts) ?? 0) : null;
+  const data = useMemo(() => {
+    if (!allBars || !startAt || !day || (tf !== '1m' && tf !== '5m')) return allBars;
+    const from = etInstant(day, startAt[0], startAt[1]);
+    return allBars.filter((b) => (parseTs(b.ts) ?? 0) >= from);
+  }, [allBars, startAt, day, tf]);
 
   const overlays = useMemo(
-    () => [...indicatorOverlays(ind.data, tf), ...openingRangeOverlays(data ?? [], features.data?.intraday, day, tf)],
+    () => [...indicatorOverlays(ind.data, tf, data?.[0]?.ts), ...openingRangeOverlays(data ?? [], features.data?.intraday, day, tf)],
     [ind.data, features.data, data, day, tf],
   );
   const events = useMemo(
@@ -118,7 +133,14 @@ export function SymbolChart({ ticker, timeframes, height, levels = [], version, 
         <fieldset className="m-0 flex items-center gap-1 border-0 p-0">
           <legend className="sr-only">Timeframe</legend>
           {timeframes.map((t) => (
-            <Button key={t} variant="ghost" pressed={t === tf} onClick={() => setTf(t)} data-testid={`tf-${t}`}>
+            <Button
+              key={t}
+              variant="ghost"
+              pressed={t === tf}
+              busyLabel={TIMEFRAME_LABEL[t]}
+              onClick={() => setTf(t)}
+              data-testid={`tf-${t}`}
+            >
               {TIMEFRAME_LABEL[t]}
             </Button>
           ))}
