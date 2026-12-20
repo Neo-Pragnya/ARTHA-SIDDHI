@@ -130,7 +130,7 @@ curl -s "$V/plans?shadow=only&limit=2" | jq '.data[] | {id, ticker, status, shad
 
 An abstention whose setup was kept as a shadow plan has `plan` set (the console links it); one that was not chosen (the per-scan cap) has `plan: null`. An exercise run has almost no shadow plans, because its edge floor of −1 R lets nearly every setup through.
 
-**Burn-in.** The first `burn_in_sessions` (5) sessions before `start_day` are stepped during `POST /runs` (about 1.8 s for 200 symbols), so calibration starts with data. They are never stored or streamed; their summary is in `GET /runs/{id}`:
+**Burn-in.** The first `burn_in_sessions` (20 since WP-47; 5 before) sessions before `start_day` are stepped during `POST /runs` (about 1.8 s for 200 symbols on top of the warm-up), so calibration starts with data. They are never stored or streamed; their summary is in `GET /runs/{id}` (this example is from a 5-session burn-in):
 
 ```json
 "burn_in": {"sessions": 5, "plans": 19, "entered": 8, "resolved": 19,
@@ -140,11 +140,29 @@ An abstention whose setup was kept as a shadow plan has `plan` set (the console 
 
 `GET /runs/{id}/evaluation/calibration` says how many of its cases came from burn-in (`from_burn_in`) and from shadow plans of the reported sessions (`from_shadow`). `"burn_in_sessions": 0` gives a cold start.
 
+**Few cases.** While the pooled calibration set has fewer than 20 cases, a plan's `P(target)` is `uncalibrated` but moved towards the observed target rate; its evidence carries `calibration.level_delta` (the gap between the observed rate and the mean raw probability), `calibration.level_weight` (`n / (n + 20)`) and `calibration.level_n`. Under `siddhi.outcome_entry_model = "conditional"` a plan whose entry was reached by fewer than 256 simulated paths carries `outcome.low_entry_support = 1`, and its outcome estimate is the `immediate` one ([07 §6.2](../07-siddhi-inference.md)).
+
+**Regime probabilities** are never below 0.01 (the `regime_prob_floor` of 0.04 mixed with uniform), and each fitted state is named with a soft membership row, so two states sharing a name no longer leave another regime at zero ([07 §3](../07-siddhi-inference.md)).
+
 ## 5. The exercise preset, and what it does not tell you
 
 `"preset": "exercise"` (or `artha serve --preset exercise`, `artha backtest --preset exercise`) sets the edge floor to −1 R, turns Kelly sizing off and risks a fixed 0.25 % per trade. Nothing else changes. Its run labels start `exercise: ` and every report carries a notice.
 
 It tells you that the machinery works: plans are sized, the gate decides, orders work and fill on the tick, brackets cancel each other, the ledger adds up and sales settle on the next day. It does **not** tell you anything about a strategy: it trades setups the model itself expects to lose on, so its returns, expectancy and Sharpe ratio are meaningless as measures of edge. Use a default run, and held-out seeds 1001–1100 only for a final report, for that.
+
+### The null market and the hard market
+
+`"market_preset": "null"` (or `artha serve --market-preset null`, `artha backtest --market-preset null`) sets `market.drift_scale = 0`: the generator keeps its volatility, regimes, day types, volume and timing but loses every directional term ([05 §4.1](../05-mock-market.md)). No rule can have an edge there, so it is the place to look for platform defects: a positive result before costs on the null market points at look-ahead, optimistic fills or a counting error, not at a strategy. `make null-market` runs the two checks of [13 §5](../13-testing-and-gates.md) rule 9 (about 90 s after the build on a many-core machine):
+
+```bash
+make null-market
+# prints, per check: trades, trades per session, mean R before costs (at quote mids) with its 90 % bootstrap
+# interval, mean R after costs, the cases' mean R at mids with its clustered SE and z, then PASS or the failure
+```
+
+How to read a failure: compare R at mids with R after costs trade by trade. A fill outside its bar, an entry at or before the plan's own bar, or a resolution that exits better than the broker would are the defects found so far (the shadow timeout exit, fixed in WP-44). Few trades make check 1 noisy: the exercise preset gives about 0.04 trades per seed-session on the null market, so 10 seeds × 60 sessions give some 20–25 trades.
+
+`"hard"` (0.35) keeps a weak drift; results there show how much of a playbook's result depends on the strength of the generator's edges.
 
 ## 6. Debug logging and per-stage timing
 
@@ -220,7 +238,7 @@ Built from problems actually met while building and accepting Phase 1.
 | You see | Look at |
 |---|---|
 | A run with no plans at all | `GET …/abstentions?code=no_setup`: if every abstention is `no_setup`, the market had no setups (seed 7 has none on its first two days). Run more sessions or another seed. If the codes are `costs_exceed_edge` or `negative_edge`, the model sees no edge: look at `plans?shadow=only`, or use the exercise preset to test the machinery |
-| `POST /runs` takes about two seconds | burn-in (5 sessions) runs inside the request; `"burn_in_sessions": 0` for a cold start |
+| `POST /runs` takes about three seconds | burn-in (20 sessions) runs inside the request; `"burn_in_sessions": 0` for a cold start |
 | A debug build stops with "… fill … above its stop" or "… below its limit" | the kernel's fill-rule check (`artha-engine/src/limits.rs`, `check_fill_rules`). A stop that triggers inside a bar may fill at a worse price in that bar ([10 §3.6](../10-paper-execution.md)); the check allows that only for the bar that triggered it. Any other case is a broker defect |
 | A cancelled order showing `0 / 0` | an OCO member cancelled because its sibling filled (`reason: oco`) or a child whose parent never filled; the Orders screen adds "sibling filled" or "parent not filled" |
 | Cash that does not reconcile by exactly `starting_cash` | the opening deposit is the first ledger entry; replay from 0, not from `starting_cash` |
@@ -233,7 +251,9 @@ Built from problems actually met while building and accepting Phase 1.
 | `make e2e` fails before any test | port 8797 in use, or a stale `e2e-data` folder under the build directory |
 | The console's clock frames arrive about ten per second at 600× | the `clock` channel is throttled to 10 per second by design; bar, plan and order frames go out right after each step |
 | Lists that stop at 500 rows | the server's page size; the console says so but cannot page yet (open defect) |
-| Peak memory over 400 MB on a 200-symbol run | known: about 470–500 MB, over the budget (open defect) |
+| Peak memory over 400 MB on a 200-symbol run | one backtest worker of 200 × 60 peaks at about 195 MB footprint since WP-44 (streamed warm-up); the budget is per worker, so `--workers 5` needs about 950 MB. `artha backtest` prints its expectation first |
+| An edge on the null market (`null market:` label, `NULL` mark) | a platform defect: look-ahead, optimistic fills or a counting error; run `make null-market` and see §5 |
+| A young playbook never trades although its `p` looks fine | its offset is not yet trusted: the interval is widened by `(1 − w)·|δ|` ([07 §7.2](../07-siddhi-inference.md)), so `exp_r_net_lo` is low and Kelly gives zero; the report's `offset_delta` and `offset_weight` show it |
 | Brier score above the base-rate baseline in a report | calibration has too few cases: most `p_target` values are `uncalibrated` or `shrunk` (open, acceptance item A9) |
 | The disk fills during builds | every clone and worktree has its own build directory of tens of gigabytes; share one `CARGO_TARGET_DIR` |
 
@@ -241,8 +261,8 @@ Built from problems actually met while building and accepting Phase 1.
 
 From the acceptance pass, the builders' reports and [14 — Roadmap](../14-roadmap.md):
 
-- **Calibration** of `P(target)` does not beat the base rate on held-out seeds (A9): stated probabilities are lower than observed ones (about 0.26 stated against 0.44–0.49 observed), and few cases reach `calibrated`. The regime filter's accuracy beats a uniform guess, but its log loss is far worse than uniform (overconfident).
-- **Memory**: a 200-symbol run peaks at about 470–500 MB against the 400 MB budget.
+- **Calibration** of `P(target)`: acceptance (WP-42) found it no better than the base rate on held-out seeds (A9). After WP-47 (20 burn-in sessions, the level correction) the held-out Brier score is 0.2463 against the base rate's 0.2497 (skill +0.014, one run of seeds 1001–1020): a small improvement, not a large one. The regime filter's log loss is now 1.340, below uniform (1.386) but above the climatology reference (1.222), and its Brier score (0.769) is still above uniform (0.75).
+- **Memory**: fixed in WP-44 (streamed warm-up): one 200-symbol backtest worker peaks at about 195 MB footprint, 280 MB resident.
 - **Paging**: the console stops at the server's 500-row page.
 - **`rv_pace`** is `null` for stored runs; only the active run has the day's forecast.
 - **`breakeven_at_r`** is not implemented (off by default).

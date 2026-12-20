@@ -62,6 +62,22 @@ impl Kernel {
         warm::build(cfg, universe, &warmup)
     }
 
+    /// Builds the kernel on a streamed warm-up (docs/02 §10): `warm_up` is handed a sink, calls it
+    /// with each warm-up session's minute rows (`rows[i]`: symbol `i`'s bars, oldest session first)
+    /// and returns the daily part of the warm-up. The models consume each session at once, so its
+    /// bars can be dropped before the next is generated. Gives the same kernel as `Kernel::new` on the
+    /// whole warm-up. `Environment::Live` is refused.
+    pub fn from_streamed_warmup(
+        cfg: RunConfig,
+        universe: Universe,
+        warm_up: impl FnOnce(&mut dyn FnMut(&[Vec<artha_core::market::Bar>])) -> WarmupData,
+    ) -> Result<Self, CoreError> {
+        cfg.env.ensure_allowed()?;
+        let mut feed = warm::WarmFeed::new(&cfg, &universe);
+        let warmup = warm_up(&mut |rows| feed.rows(rows));
+        warm::build_fed(cfg, universe, &warmup, feed)
+    }
+
     /// Advances by one input event; output events are appended to `out` in a fixed order.
     ///
     /// Events must arrive in non-decreasing `order_key` order; an event older than the last one is

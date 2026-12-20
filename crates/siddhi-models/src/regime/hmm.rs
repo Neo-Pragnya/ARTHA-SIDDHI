@@ -52,6 +52,8 @@ pub struct GaussianHmm {
 pub struct HmmFit {
     /// Fitted parameters, states ordered by `mu_v` ascending.
     pub hmm: GaussianHmm,
+    /// Effective count per state, `n_s = Σ_t γ_t(s)`, from the E-step of the returned parameters (same order).
+    pub occupancy: Vec<f64>,
     /// Log posterior at the end.
     pub log_post: f64,
     /// EM iterations run.
@@ -115,9 +117,19 @@ impl GaussianHmm {
     /// Reorders states by `mu_v` ascending (ties by index), permuting every parameter.
     #[must_use]
     pub fn sorted_by_mu_v(&self) -> Self {
-        let k = self.k();
-        let mut ord: Vec<usize> = (0..k).collect();
+        self.permuted(&self.mu_v_order())
+    }
+
+    /// The state order by `mu_v` ascending (ties by index): `ord[new] = old`.
+    fn mu_v_order(&self) -> Vec<usize> {
+        let mut ord: Vec<usize> = (0..self.k()).collect();
         ord.sort_by(|&i, &j| self.mu_v[i].total_cmp(&self.mu_v[j]).then(i.cmp(&j)));
+        ord
+    }
+
+    /// Parameters with the states reordered, `ord[new] = old`.
+    fn permuted(&self, ord: &[usize]) -> Self {
+        let k = self.k();
         let pick = |v: &[f64]| ord.iter().map(|&i| v[i]).collect::<Vec<f64>>();
         let mut a = vec![0.0; k * k];
         for (ni, &oi) in ord.iter().enumerate() {
@@ -214,8 +226,11 @@ impl GaussianHmm {
             let ll = ws.e_step(&h, obs);
             last = ll + h.ln_prior(prior, pool);
         }
+        let ord = h.mu_v_order();
+        let occ = ws.occupancy();
         Some(HmmFit {
-            hmm: h.sorted_by_mu_v(),
+            hmm: h.permuted(&ord),
+            occupancy: ord.iter().map(|&i| occ[i]).collect(),
             log_post: last,
             iterations,
             converged,
@@ -336,6 +351,15 @@ impl Workspace {
             }
         }
         ll
+    }
+
+    /// `Σ_t γ_t(s)` per state from the last E-step (`γ_t(s) = α̂_t(s)·β̂_t(s)`, which sums to one over `s`).
+    fn occupancy(&self) -> Vec<f64> {
+        let k = self.k;
+        let n = self.c.len();
+        (0..k)
+            .map(|s| (0..n).map(|t| self.alpha[t * k + s] * self.beta[t * k + s]).sum())
+            .collect()
     }
 
     /// The M-step with the Dirichlet transition prior and the shrunk, floored variances.

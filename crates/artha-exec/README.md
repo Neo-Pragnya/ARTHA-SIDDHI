@@ -10,7 +10,7 @@ Broker trait, order state machine, the paper broker and its fill model ([docs/10
 | `BrokerEvent` | `Updated(Order)` or `Filled(Fill)`; a fill is always followed by its order's `Updated` |
 | `LiquidityLookup`, `LiquidityTable`, `NoImpact` | `sigma_day` and `adv20` per symbol for the impact law; missing → zero impact |
 | `PaperBroker` | The simulator: `new(ExecConfig)`, `position`, `set_position`, `finished` (terminal orders), `triggered_stops` (working stop orders already triggered, for the kernel's debug fill check) |
-| `ShadowTracker` | One-share shadow of every long plan: `track`, `on_minute`, `on_halt`, `on_session_close` → `PlanResolution` |
+| `ShadowTracker` | One-share shadow of every long plan: `track`, `on_minute`, `on_halt`, `on_session_close` → `PlanResolution`. A timeout (time stop or session close) sells at `max(c − half spread, min(l, c))` on the tick, as the broker's market exit would (WP-44, docs/10 §6) |
 | `rules` | The §3 fill rules as pure functions of one bar (`market`, `limit`, `stop_sell`, `stop_limit_buy`, …) and `to_tick` (buy up, sell down) |
 | `HaltBook` | Which symbols are halted during a minute bar |
 

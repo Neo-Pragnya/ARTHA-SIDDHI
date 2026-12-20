@@ -11,6 +11,11 @@
 //! stream). It also restated the `DailyLossLimit` check as a positive loss against a positive limit
 //! (docs/09 §5): `value` and `limit` are the exact negatives of the earlier ones, so they are negated back
 //! before hashing (`-x + 0.0`, which also maps `-0.0` to the earlier `0.0`).
+//!
+//! WP-44 changed the exit of a timed-out shadow resolution to the bid of the close (docs/10 §6), so
+//! the `r` of `timeout` resolutions is dropped before hashing too; see `PINNED`. WP-44 also added the
+//! per-playbook calibration offsets (docs/07 §7.2), which change the stated probabilities and so the
+//! stream; the pins were re-measured for that, see `PINNED`.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod common;
@@ -20,8 +25,9 @@ use artha_engine::run_backtest_with;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// Removes object keys named `plan`, `shadow_reason` or `client_ref` whose value is `null` and every
-/// `pending_settlements` key, and restates `daily_loss_limit` checks in the earlier sign, at any depth.
+/// Removes object keys named `plan`, `shadow_reason` or `client_ref` whose value is `null`, every
+/// `pending_settlements` key and the `r` of timed-out resolutions, and restates `daily_loss_limit`
+/// checks in the earlier sign, at any depth.
 fn strip(v: &mut Value) {
     match v {
         Value::Object(m) => {
@@ -29,6 +35,11 @@ fn strip(v: &mut Value) {
                 !((k == "plan" || k == "shadow_reason" || k == "client_ref") && x.is_null())
                     && k != "pending_settlements"
             });
+            // WP-44: a timed-out shadow resolution now sells at the bid of the close instead of
+            // the close itself, so its `r` differs; nothing else in the stream does.
+            if m.get("outcome").and_then(Value::as_str) == Some("timeout") {
+                m.remove("r");
+            }
             if m.get("code").and_then(Value::as_str) == Some("daily_loss_limit") {
                 for key in ["value", "limit"] {
                     if let Some(x) = m.get(key).and_then(Value::as_f64) {
@@ -75,21 +86,41 @@ fn base(seed: u64) -> RunConfig {
 /// cherry-picked onto it, so that only shadow plans and burn-in differ. The Student-t table fix (no
 /// `sin_cos`, so debug and release builds agree) was applied on both sides; the digests are the same in
 /// debug and release.
+///
+/// WP-44 re-pinned them with the `r` of timed-out resolutions dropped (see `strip`): on `phase-1` at
+/// f876171, where the unstripped digests were the earlier pins (7 → 78170d08…, 11 → 4bea1ae6…,
+/// 23 → 4248092d…), the stripped digests are the values below, and the WP-44 code gives the same
+/// values, so its stream differs from the earlier one only in those `r` fields. Those stripped pins were
+/// 7 → 4d5eb07c… (6964 events), 11 → 7e561229… (7094), 23 → 2537294e… (7061).
+///
+/// The playbook offsets of WP-44 then changed the stated `P(target)` of plans whose strategy has fewer than
+/// `cal_full_cases` cases, and with it sizing and the stream. With the offsets switched off in
+/// `Calibrator::calibrate` (a one-line local change, not committed) the WP-44 code gave the three stripped
+/// pins above exactly; with them on it gave 7 → d851a1d7… (6940), 11 → 41b721da… (7094), 23 → fb67a18b… (7019).
+///
+/// WP-47 Part 3 (soft regime labels, the probability floor, `siddhi.version` 2) changed the regime probabilities
+/// in the stream and nothing that trades: the event counts stayed 6940, 7094 and 7019. The values below are the
+/// pins from WP-47 Part 3 on: 7 → d49577e9… (6940), 11 → 4a65a04e… (7094), 23 → 4485a1bd… (7019).
+///
+/// WP-47 Part 1 (the level correction below 20 pooled cases, and its three evidence items on the plan) then
+/// changed the stated probabilities of seeds 7 and 23. With the correction and its evidence switched off (a
+/// local change, not committed) the Part 1 code gave the Part 3 pins exactly; with them on it gives the values
+/// below (seed 11 has no uncalibrated plan with a case behind it, so its digest is unchanged).
 const PINNED: [(u64, &str, u64); 3] = [
     (
         7,
-        "78170d08f37c75a8d5ce07e4d01a5ba94054878a62b509e032f573f139826900",
-        6964,
+        "2538596f6699df0d725fe095044ee3c57f2cee2e981e8a6a2fc2ab970e990e43",
+        6940,
     ),
     (
         11,
-        "4bea1ae6330242be33b57785257cccfd72611928b565e5c92f0157384bf65b93",
+        "4a65a04e976ec9916377218bd9c6a1a3893c4b5b967ba61cee5b46a939600ac7",
         7094,
     ),
     (
         23,
-        "4248092dd16ebab911a60d505a60313ea1ff138a2c13784b88ed4f95b09a38e4",
-        7061,
+        "aea742e8a114a78e946384913982b962dea5c105f42aeb51c9c0445c378d3d95",
+        7019,
     ),
 ];
 

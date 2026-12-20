@@ -2,21 +2,21 @@
 
 pub use crate::calendar::{Calendar, Clock, FixedClock, SessionBounds, UsEquityCalendar};
 pub use crate::config::{
-    ArthaConfig, BucketWindow, FutureSplice, MARKET_MODEL_VERSION, MarketConfig, Policy, Script,
-    SiddhiConfig, StrategiesConfig, StrategyConfig,
+    ArthaConfig, BucketWindow, FutureSplice, MARKET_MODEL_VERSION, MarketConfig, MarketPreset, Policy,
+    Script, SiddhiConfig, StrategiesConfig, StrategyConfig,
 };
 pub use crate::cost::{ExecConfig, estimate_round_trip, fill_fees, impact};
 pub use crate::error::CoreError;
 pub use crate::eval::{
-    BacktestReport, CalibrationReport, EXERCISE_NOTICE, EvalSummary, GroupStats, Interval, SYNTHETIC_NOTICE,
-    TruthReport,
+    BacktestReport, CalibrationReport, EXERCISE_NOTICE, EvalSummary, GroupStats, Interval,
+    NULL_MARKET_NOTICE, SYNTHETIC_NOTICE, TruthReport,
 };
 pub use crate::events::{Command, InputEvent, OutputBody, OutputEvent};
 pub use crate::features::{DailyFeatures, DataQuality, FEATURE_SCHEMA, FeatureSet, IntradayFeatures};
 pub use crate::ids::{DecisionId, EventSeq, FillId, IntentId, OrderId, PlanId, RunId, SymbolId, TradeId};
 pub use crate::inference::{
-    CalibrationStatus, DayTypePosterior, InferenceResult, MarketRegime, OutcomeEstimate, OutcomeMethod,
-    PatternHypothesis, PatternKind, Prob, RegimeState, TemplateFit, VolForecast, VolMethod,
+    CalibrationStatus, DayTypePosterior, InferenceResult, MarketRegime, OutcomeEntryModel, OutcomeEstimate,
+    OutcomeMethod, PatternHypothesis, PatternKind, Prob, RegimeState, TemplateFit, VolForecast, VolMethod,
 };
 pub use crate::ledger::{
     BucketState, CashState, KillState, LedgerEntry, LedgerKind, PortfolioSnapshot, Position,

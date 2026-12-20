@@ -19,7 +19,7 @@ Three causes, each a gap in the design and not a coding fault.
 2. **The raw probability answers a different question from the one that is scored.** The simulation starts at the entry price at plan time. A case only enters the calibration set if price later reached the entry. On a day whose drift is unknown, reaching a stop-entry above the market is itself evidence about the day, and the model ignores it.
 3. **Regime labels are hard.** Each fitted state gets exactly one label from thresholds on its estimated drift and volatility ([07 §3](../07-siddhi-inference.md)). The drift of a state is estimated from a few hundred days and its standard error is about 10 % a year, the same size as the band that separates Bull from Chop. When two fitted states get the same label, another label is left with probability zero.
 
-Held-out seeds 1001–1020 stay held out. Everything below is developed and chosen on seeds 1–20 and reported once on the held-out seeds at the end. No threshold of [13](../13-testing-and-acceptance.md) changes.
+Held-out seeds 1001–1020 stay held out. Everything below is developed and chosen on seeds 1–20 and reported once on the held-out seeds at the end. No threshold of [13](../13-testing-and-gates.md) changes.
 
 ---
 
@@ -100,7 +100,7 @@ Measurement on seeds 1–20: regime accuracy, log loss and Brier against uniform
 
 | Question from acceptance | Decision |
 |---|---|
-| A3 says 2 sessions but seed 7 has no setup before the third | A3 in [13](../13-testing-and-acceptance.md) reads "3 sessions". The item is about the chain running end to end, not about which day it starts |
+| A3 says 2 sessions but seed 7 has no setup before the third | A3 in [13](../13-testing-and-gates.md) reads "3 sessions". The item is about the chain running end to end, not about which day it starts |
 | Lists stop at 500 rows | List endpoints take `offset` beside `limit` and return `total`; the console loads further pages (WP-46a for the API, WP-46c for the console) |
 | A backtest from the API cannot keep events | `keep_events` on `POST /backtests` (WP-46a; the case runner needs it) |
 | Regime probabilities | Still a model posterior, not a calibrated probability; the console wording stays |

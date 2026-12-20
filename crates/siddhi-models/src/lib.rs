@@ -16,13 +16,15 @@ pub mod stream;
 pub mod vol;
 
 pub use calibration::{
-    CalCase, Calibrator, IsotonicBlock, IsotonicMap, TemperatureFit, fit_day_temperature, golden_section_min,
+    CalCase, Calibrator, IsotonicBlock, IsotonicMap, LEVEL_PRIOR_CASES, LevelCorrection, OFFSET_CLIP,
+    OFFSET_PRIOR_CASES, PlaybookOffset, TemperatureFit, fit_day_temperature, golden_section_min,
     isotonic_fit, wilson,
 };
 pub use error::ModelError;
 pub use outcome::{
-    DriftInput, OutcomeRequest, RawOutcome, Shocks, VolInput, barrier_prob_analytic, estimate_outcome,
-    expected_r, finish_estimate, outcome_analytic, second_moment_r, simulate_outcome,
+    DriftInput, EntryKind, EntryStage, MIN_ENTERED_PATHS, OutcomeRequest, RawOutcome, Shocks, VolInput,
+    allocate_pairs, barrier_prob_analytic, estimate_outcome, expected_r, finish_estimate, outcome_analytic,
+    second_moment_r, simulate_outcome,
 };
 pub use regime::{GaussianHmm, HmmFit, HmmPrior, RegimeModel};
 pub use scores::{

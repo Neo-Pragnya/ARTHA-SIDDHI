@@ -62,9 +62,24 @@ A four-state hidden Markov model on the benchmark's daily observations `y_d = (r
 - Initialisation: sort sessions by `v`, cut into four equal groups, start each state from its group's moments; `A` from the prior mean. Later refits start from the previous parameters.
 - Stop when the log posterior improves by less than `1e-6` or after 200 iterations.
 - Window: all available benchmark history up to 750 sessions. Refit every 5 sessions.
-- **State identity.** After each fit, states are ordered by `m_k` ascending and mapped to labels by their parameters, with `vol_k = exp(m_k/2)·√252` and `drift_k = 252·μ_k`: `Stress` if `vol_k ≥ 0.30`; otherwise `Bear` if `drift_k ≤ −0.08`; otherwise `Bull` if `drift_k ≥ +0.08` and `vol_k < 0.18`; otherwise `Chop`. Several states may share a label; label probabilities are sums.
+- **State identity — soft labels (WP-47).** After each fit, states are ordered by `m_k` ascending. Each fitted state *s* gets a **membership row** `W[s]` over the four labels, built from how well its drift and volatility are known, instead of one label. With `μ_r = μ_s`, `var_r = s²_s`, `μ_v = m_s` and the effective count `n_s = Σ_t γ_t(s)` of the last E-step (floor 1):
 
-**Filtering** (Hamilton 1989). At each session close: `α_d(k) ∝ b_k(y_d)·Σ_j α_{d−1}(j)·A_jk`, normalised. `MarketRegime.probs` is the label-summed `α_d`.
+```
+D     = 252·μ_r                     se_D  = 252·√(var_r / n_s)
+lv    = μ_v/2 + ln√252              se_lv = regime_label_vol_se          (default 0.10, log units)
+
+p_stress = Φ((lv − ln regime_stress_vol) / se_lv)      p_calm = Φ((ln 0.18 − lv) / se_lv)
+p_bear   = Φ((−regime_drift_band − D) / se_D)          p_bull = Φ((D − regime_drift_band) / se_D)
+
+W[s][Stress] = p_stress
+W[s][Bear]   = (1 − p_stress)·p_bear
+W[s][Bull]   = (1 − p_stress)·p_bull·p_calm
+W[s][Chop]   = 1 − the three above
+```
+
+  `Φ` is the standard normal distribution function (Abramowitz and Stegun 7.1.26, error < 1.5e-7). Rows lie in `[0, 1]` and sum to one. A zero standard error gives the earlier hard rule exactly (`Stress` if `vol ≥ 0.30`; otherwise `Bear` if `drift ≤ −0.08`; otherwise `Bull` if `drift ≥ +0.08` and `vol < 0.18` strictly; otherwise `Chop`), and so does `n_s → ∞` with parameters away from the thresholds. Why: a state's drift is estimated from a few hundred days with a standard error near 10 % a year, the same size as the band between Bull and Chop, and under hard labels two states sharing a label left another label at probability zero (log loss 6.97 on seeds 1–20). `W` is recomputed at each refit; `RegimeModel::labels()` returns each state's highest-membership label (first in Bull, Chop, Bear, Stress order on a tie) for display and `RegimeModel::membership()` the rows. Example: a calm state whose drift is one standard error above the band has Bull 0.841, Chop 0.157 and Bear 0.001.
+
+**Filtering** (Hamilton 1989). At each session close: `α_d(k) ∝ b_k(y_d)·Σ_j α_{d−1}(j)·A_jk`, normalised. `MarketRegime.probs[l] = Σ_s α_d(s)·W[s][l]`, normalised, then mixed with the uniform distribution: `probs ← (1 − ε)·probs + ε/4`, `ε = regime_prob_floor` (default 0.04), so no label is ever stated below `ε/4 = 0.01`. `state` is the label with the highest probability. The same rule serves the close, the one-step prediction and the intraday nowcast. The floor is a fixed setting, not fitted: the truth labels are not available to the model, so no temperature is fitted either. `MarketRegime.probs` is a filtered model posterior, not a calibrated probability.
 
 **Intraday nowcast.** At a scan at session fraction `τ ≥ 0.1` the prior is the one-step prediction `α_{d−1}·A`, updated with a partial-day observation: `r_sofar ~ N(μ_k·τ, s²_k·τ)` and `v_proj = ln(RV_sofar/U_t) ~ N(m_k, q²_k/τ)`. Before `τ = 0.1` the prediction alone is reported. This is an approximation and is labelled as a nowcast in the evidence.
 
@@ -172,7 +187,17 @@ P = (1 − e^{2μb/σ²}) / (e^{−2μa/σ²} − e^{2μb/σ²})          and  P
 - **Outcome in R.** Target: `(G − E)/(E − S)`. Stop: `−1 − slip`, with `slip` the stop slippage of the cost model in R. Timeout: `(P_H − E)/(E − S)`.
 - **Random stream.** `rng(seed, OUTCOME, symbol, as_of ⊕ strategy hash)` — the derivation of `artha_core::rng` (tag `rng::tag::OUTCOME` = 7), so the estimate is reproducible and independent of evaluation order.
 
-Returned: `p_target` (raw), `p_stop`, `p_timeout`, mean and quantiles of R, median and 95th percentile of adverse excursion in R, `drift_used = Σμ_s`, `sigma_used = √Σσ²_s`.
+Returned: `p_target` (raw), `p_stop`, `p_timeout`, mean and quantiles of R, median and 95th percentile of adverse excursion in R, `drift_used = Σμ_s`, `sigma_used = √Σσ²_s`, and `p_entry` (below; absent under `immediate`).
+
+**Entry model (WP-47).** `siddhi.outcome_entry_model` selects how the paths meet the entry. **`immediate` (the default)** is everything above: the paths start at the entry price at plan time, so the estimate answers "what happens if the plan is in now". **`conditional`** answers the question the calibration set scores — what happens *given that* the entry fills:
+
+1. **Day type per path.** The pairs are split among the five intraday day types in proportion to the day-type posterior at `as_of` by largest remainder (ties to the lower type index, so no random draw is spent). Both paths of a pair share a type. A path of type *k* uses that type's own drift path `m_k′(s)` (`DayTypePosterior.type_drift_paths`, the within-type template mix of §4.3; their posterior-weighted sum is `drift_path`), with `μ_s = η·σ_day·m_k′(s)/390` and the cap applied **per type**. `drift_used` is the pair-weighted mean of the per-type sums. If the type paths are missing the paths all use the request's own drift.
+2. **Stage one, entry.** Paths start at the last close at `as_of` (`ref_px` of the plan). A path enters when it reaches the entry from the side the price is on — a rise for a stop-limit buy (`EntryKind::Rise`), a fall for a limit buy (`Fall`) — checked at each minute end and inside the minute by the same Brownian-bridge rule, during the first `expiry − created` minutes. A path still waiting when the window closes is `NotEntered`. A market entry, or a price already at or through the entry, makes every path enter at step 0: the model is then `immediate` exactly, with `p_entry = 1`.
+3. **Stage two, outcome.** From the entry the barriers apply in log distance from the entry price. **Horizon:** the paths run to the same end as under `immediate` — `H` minutes from `as_of` or the plan's time stop, both clock times counted from plan time as the plan counts them ([08](08-strategies-and-plans.md)), so a late entry has less time left. **Entry bar:** as the paper broker treats it ([10 §3.5](10-paper-execution.md) rules 2 and 3), within the minute the entry fills the stop can still be hit after the entry (bridge from the entry level to the minute's close), the target cannot.
+4. **Result.** `p_entry` is the fraction of paths that entered. `p_target`, `p_stop`, `p_timeout` and every R statistic are conditional on entry and sum to one over entered paths; `se` is the ratio-estimator standard error over pairs.
+5. **Thin support.** Below 256 entered paths (`MIN_ENTERED_PATHS`) the estimate falls back to `immediate`, still reports the measured `p_entry`, and the plan's evidence carries `outcome.low_entry_support = 1`.
+
+The propose stage builds the entry stage only when `outcome_method = MonteCarlo`; the closed form ignores the setting (`p_entry` absent). **Adoption rule, written before the measurement:** `conditional` becomes the default if and only if the raw Brier score of `P(target)` over entered cases is lower on both the `standard` and the `hard` market (seeds 1–20 × 60 sessions × 200 symbols) and the timing rows of §6.3 hold. Measured: standard 0.280541 (immediate, 1,366 cases) against 0.279805 (conditional, 1,370); hard 0.213397 against 0.213803 (254 each). Conditional is not lower on the hard market, so **`immediate` stays the default** and `conditional` stays available. Mean `p_entry` was about 0.97 (standard) and 0.96 (hard): most entries are close to the price at plan time, which is why the two models differ little ([WP-47 record](plan/reports/wp-47.md)). `η` and the cap are unchanged: they express doubt about drift estimates on real data and are not fitted to the generator.
 
 `exp_r_net = exp_r_gross − est_cost_per_share/(E − S)`. `exp_r_net_lo` is recomputed with `p_target.lo` in place of `p_target.p`, moving the difference in probability mass to the stop outcome. `r2_net_lo` is the second moment `E[R_net²]` of the same reweighted distribution, costs subtracted from every outcome: `lo·(R_target − c)² + (p_stop + raw − lo)·(R_stop − c)² + p_timeout·E[(R_timeout − c)²]`, the last term from the timed-out paths (zero for the closed form, which has no timeouts). Sizing uses the ratio of the two ([09 §4.1](09-portfolio-and-risk.md)).
 
@@ -181,7 +206,8 @@ Returned: `p_target` (raw), `p_stop`, `p_timeout`, mean and quantiles of R, medi
 - Simulation with Gaussian shocks, constant `σ`, constant `μ`, long horizon agrees with §6.1 within three standard errors over a grid of `(μ, a, b)`.
 - Monotonicity: `p_target` falls as the target moves away, rises as the stop moves away, rises with `μ`.
 - `p_target + p_stop + p_timeout = 1`.
-- Same inputs → same output; the per-plan cost is under 4 ms for horizons up to 120 minutes and under 8 ms for a full session (390 minutes). The scan budget of [02 §10](02-architecture.md) is what binds.
+- Same inputs → same output; the per-plan cost is under 4 ms for horizons up to 120 minutes and under 8 ms for a full session (390 minutes), for both entry models with the entry window included. The scan budget of [02 §10](02-architecture.md) is what binds.
+- Conditional entry model (WP-47): price at the entry gives the `immediate` numbers; with Gaussian shocks, zero drift and one type, `p_entry` agrees with the reflection-principle value `2·(1 − Φ(c/(σ√T)))` within three standard errors; with two opposite day types and a long stop-entry, `P(target | entry)` is above the value with the posterior-mean drift; `p_entry` falls as the entry moves away; thin support falls back with `low_entry_support`.
 
 ## 7. Calibration
 
@@ -191,11 +217,11 @@ Every plan, real or shadow ([08 §3.1](08-strategies-and-plans.md)), is tracked 
 
 ### 7.2 Map for P(target)
 
-Isotonic regression of the outcome (1 for `Target`, else 0) on `p_raw` by the pool-adjacent-violators algorithm, giving a non-decreasing step function. One map per strategy with at least `n_cal` cases, otherwise the pooled map.
+Isotonic regression of the outcome (1 for `Target`, else 0) on `p_raw` by the pool-adjacent-violators algorithm, giving a non-decreasing step function. One map per strategy with at least `n_cal` cases, otherwise the pooled map, moved by the strategy's offset (below).
 
 | Resolved cases `n` | Status | Probability used |
 |---|---|---|
-| `n < 20` | `Uncalibrated` | `p = p_raw`; `lo = p − 0.15`, `hi = p + 0.15`, clipped to `[0.01, 0.99]` |
+| `n < 20` | `Uncalibrated` | `p = clip(p_raw + w₀·δ₀, 0.01, 0.99)` (level correction below; `p = p_raw` at `n = 0`); `lo = p − 0.15`, `hi = p + 0.15`, clipped to `[0.01, 0.99]` |
 | `20 ≤ n < n_cal` (default 100) | `Shrunk` | `p = (n·iso(p_raw) + k·p̄) / (n + k)`, `k = 50`, `p̄` the overall frequency; interval as below, then widened by `√(n_cal/n)` |
 | `n ≥ n_cal` | `Calibrated` | `p = iso(p_raw)`; `lo`/`hi` the 90% Wilson interval of the frequency in the isotonic block containing `p_raw`, with blocks merged until each holds at least 20 cases |
 
@@ -205,7 +231,34 @@ Wilson interval for `x` successes in `m` trials at `z = 1.645`:
 centre = (x + z²/2) / (m + z²)        half = z·√( x(m−x)/m + z²/4 ) / (m + z²)
 ```
 
-Maps are fitted at session open and frozen for the session.
+**Level correction below 20 cases (WP-47).** The raw probability is low by design (drift halved and capped), so passing it through unchanged stated about 0.26 for events that happened about 0.47 of the time. While the pooled map has `0 < n < cal_min_cases` cases:
+
+```
+δ₀ = ȳ − mean_i clamp(p_raw_i, 0.01, 0.99)      over the n pooled resolved cases (ȳ their target rate)
+w₀ = n / (n + k₀),  k₀ = 20                        (LEVEL_PRIOR_CASES)
+p  = clip(p_raw + w₀·δ₀, 0.01, 0.99)             lo = p − 0.15, hi = p + 0.15, clipped to [0.01, 0.99]
+```
+
+The status stays `Uncalibrated` and `Prob.n` is the pooled count. `Calibrator::level()` returns `LevelCorrection { n, delta, weight }`, and a plan whose probability used it carries the evidence `calibration.level_delta`, `calibration.level_weight` and `calibration.level_n`. The correction is fitted at session open with the maps and frozen for the session. It is not continuous at `n = 20`: with the test's cases (`p_raw = 0.25`, true rate 0.5) `n = 19` states 0.3846 and `n = 20` (`Shrunk`) states 0.5000, a jump of +0.1154; the `Shrunk` map pulls towards `p̄` with `k = 50`, which the level correction does not imitate. With `p_raw` equal to the true rate the measured mean shift over many samples is −0.0008.
+
+**Playbook offsets (WP-44).** A strategy with `0 < n_s < n_cal` cases of its own does not get its own map, but what is known about it is used through an empirical-Bayes offset on the pooled map:
+
+```
+δ_s = ȳ_s − mean over the strategy's cases of p_pool(p_raw_i)     (ȳ_s: its observed target rate)
+w_s = n_s / (n_s + k),  k = 50                                     (OFFSET_PRIOR_CASES)
+p   = clip( p_pool(p_raw) + w_s·δ_s , 0.01, 0.99 )                 (OFFSET_CLIP)
+```
+
+- `p_pool` is the pooled probability as the table above states it: `iso(p_raw)` when the pooled map is `Calibrated`, the shrunk value when it is `Shrunk`. Against the shrunk value a lone strategy's offset is exactly 0, because the shrunk map keeps the mean of its cases.
+- The interval is the pooled one (Wilson, with the `Shrunk` widening where it applies), shifted by the same amount as `p` and widened by `(1 − w_s)·|δ_s|` on each side, then clipped to `[0, 1]` and to contain `p`: an offset that is not yet trusted is uncertainty. With few cases this widening dominates: at `n_s = 5` and `|δ_s| = 0.4` it is 0.36 on each side, so `exp_r_net_lo` falls and Kelly sizing gives zero until the strategy has more cases.
+- The status and `Prob.n` stay the pooled ones.
+- No offset is fitted while the pooled map is `Uncalibrated` (fewer than 20 pooled cases), for a strategy with no case, or for one with `n_s ≥ n_cal` (its own map is used).
+- Offsets are fitted at session open with the maps (`Calibrator::fit`, the same cases) and frozen for the session; `Calibrator::offsets()` lists them.
+- The calibration report of a run ([11 §6](11-evaluation-and-backtest.md)) shows `n`, `offset_delta` and `offset_weight` per strategy: the end-of-run offsets against an isotonic map of the outcome on `p_raw` fitted to all the report's cases (no shrinkage), i.e. what a calibrator fitted on those cases would use.
+
+Measured on the default backtest (5 seeds × 60 sessions × 200 symbols, standard market, report over every entered case including burn-in), Brier skill per playbook before → after: `orb_long` (18 cases) −0.198 → −0.198; `plunge_reclaim_long` (12) −0.083 → −0.098; `power_hour_long` (180 → 178) +0.025 → +0.020; `range_break_long` (113) −0.202 → −0.170; all cases −0.028 → −0.021 ([WP-44 record](plan/reports/wp-44.md)).
+
+Maps and offsets are fitted at session open and frozen for the session.
 
 ### 7.3 Scores
 
@@ -215,6 +268,8 @@ For a set of resolved cases with stated `p_i` and outcomes `y_i`:
 - Log loss `−mean(y·ln p + (1−y)·ln(1−p))` with `p` clipped to `[1e-6, 1−1e-6]`; baseline with `p̄`.
 - Reliability table over ten equal-width bins: count, mean stated, observed frequency, Wilson interval; expected calibration error `Σ (n_b/n)·|stated_b − observed_b|`.
 - For multi-class posteriors: multi-class log loss and top-1 accuracy against the retrospective labels, at 10:00, 11:00, 13:00 and 15:00.
+- Multi-class Brier score `mean Σ_l (p_l − 1[l = truth])²` (uniform over four classes: 0.75), used for the regime beside log loss (WP-47).
+- **Climatology reference (WP-47):** the constant forecast equal to the run's own truth frequencies, scored with the same accuracy, log loss and Brier. It is a reference line only — the model never sees it — because "beats uniform" is a weak bar when one regime holds for almost half the days.
 
 ## 8. Public surface
 
@@ -238,16 +293,30 @@ impl RegimeModel {
     pub fn on_session_open(&mut self, sessions_done: u32);                     // scheduled refit
     pub fn on_session_close(&mut self, ret: f64, ln_rv: f64, as_of: Ts) -> MarketRegime;
     pub fn nowcast(&self, ret_sofar: f64, rv_sofar: f64, frac: f64, cum_share: f64, as_of: Ts) -> MarketRegime;
+    pub fn labels(&self) -> &[RegimeState];                                  // top label per state
+    pub fn membership(&self) -> &[[f64; 4]];                                 // W, §3 (WP-47)
 }
+pub mod regime { pub fn membership(s: StateParams, rule: LabelRule) -> [f64; 4]; pub fn label_probs(alpha: &[f64], w: &[[f64; 4]], floor: f64) -> [f64; 4]; pub fn norm_cdf(x: f64) -> f64; }
 pub fn barrier_prob_analytic(mu: f64, sigma: f64, a: f64, b: f64) -> f64;
 pub fn simulate_outcome(req: &OutcomeRequest, key: &RngKey) -> Result<RawOutcome, ModelError>;
+pub struct EntryStage<'a> { pub last_px: f64, pub kind: EntryKind, pub window_min: u32, pub weights: [f64; 5], pub type_paths: &'a [Vec<f64>] } // §6.2, WP-47
+pub enum EntryKind { Rise, Fall, AtMarket }
+pub const MIN_ENTERED_PATHS: u32 = 256;
+pub fn allocate_pairs(weights: &[f64], pairs: u32) -> Vec<u32>;              // largest remainder
 pub fn estimate_outcome(req: &OutcomeRequest, method: OutcomeMethod, key: &RngKey) -> Result<RawOutcome, ModelError>;
 pub fn finish_estimate(raw: &RawOutcome, p_target: Prob, est_cost_per_share: f64, risk_per_share: f64) -> OutcomeEstimate;
-pub struct Calibrator;     // isotonic maps per strategy + pooled; temperature for day types
+pub struct Calibrator;     // isotonic maps per strategy + pooled, playbook offsets; temperature for day types
 impl Calibrator {
     pub fn fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self;
     pub fn calibrate(&self, strategy: &str, p_raw: f64) -> Prob;
+    pub fn offsets(&self) -> &BTreeMap<String, PlaybookOffset>;   // WP-44
+    pub fn level(&self) -> Option<LevelCorrection>;               // WP-47, below 20 pooled cases
 }
+pub struct LevelCorrection { pub n: u32, pub delta: f64, pub weight: f64 }  // §7.2
+pub const LEVEL_PRIOR_CASES: f64 = 20.0;
+pub struct PlaybookOffset { pub n: u32, pub delta: f64, pub weight: f64 }   // §7.2
+pub const OFFSET_PRIOR_CASES: f64 = 50.0;
+pub const OFFSET_CLIP: (f64, f64) = (0.01, 0.99);
 pub fn isotonic_fit(pairs: &mut [(f64, f64)]) -> IsotonicMap;
 pub fn wilson(x: u32, m: u32, z: f64) -> (f64, f64);
 pub fn fit_day_temperature(n_labelled: u32, default_t: f64, loss: impl Fn(f64) -> f64) -> TemperatureFit;
@@ -271,7 +340,7 @@ Exact signatures may be refined by the package builder; the names and responsibi
 **How `siddhi-models` reads this page** (WP-12):
 
 - *Volatility.* Per-symbol windows hold the last 250 sessions (EWMA open-to-close share and HAR). `ȳ_i` is the mean of the symbol's current window. HAR enters the blend when the pooled fit has ≥ 2,000 rows and the symbol contributed ≥ 30 rows. Sessions with `RV ≤ 0` are left out of the HAR history; only full 390-minute sessions of symbols with a seeded EWMA enter the seasonal profile. `pace` is clamped to `[0.1, 10]` before `pace^κ` (a guard against a zero or huge early `RV_sofar`).
-- *Regime.* Refits run in `RegimeModel::on_session_open` and start once 120 sessions exist. Before the first fit the probabilities are uniform and the state is `Chop`.
+- *Regime.* Refits run in `RegimeModel::on_session_open` and start once 120 sessions exist. Before the first fit the probabilities are uniform and the state is `Chop`. `HmmFit.occupancy` holds `n_s` (Σγ of the final E-step, in the sorted state order) for the soft labels; if the forward pass and the membership rows ever disagree in length the probabilities are uniform.
 - *Outcome.* `OutcomeRequest` carries side, prices, horizon, the minute of `as_of`, the seasonal profile and `σ²_day,post`, and the drift path of `DayTypePosterior.drift_path` (one value per remaining five-minute step in units of the session-open `σ_day`, spread evenly over its minutes). Shorts are simulated as mirrored longs. The horizon is cut at the regular close. Student-t(ν) shocks with integer ν ≤ 30 come from an inverse-CDF table (exact tails, interpolation error < 1e-6); bridge uniforms are 32-bit and drawn only when `2d₀d₁/σ² < 30`. `exp_r_gross` uses the calibrated `p_target.p` with the difference to the raw probability moved to the stop outcome, exactly as `exp_r_net_lo` does with `p_target.lo`. The analytic method has no horizon (`p_timeout = 0`) and does not estimate adverse excursion (reported as 0).
 - *Calibration.* A strategy uses its own map once it has `n_cal` cases, otherwise the pooled map. In `Shrunk`, the Wilson half-widths are moved to the shrunk `p` and multiplied by `√(n_cal/n)`. In every status the interval is widened where needed so that `lo ≤ p ≤ hi`.
 
@@ -279,7 +348,7 @@ Exact signatures may be refined by the package builder; the names and responsibi
 
 ```rust
 pub struct SiddhiConfig {
-    pub version: u32,                 // 1 — also reported as model_version
+    pub version: u32,                 // 2 (WP-47) — also reported as model_version
     pub ewma_lambda: f64,             // 0.94
     pub har_weight: f64,              // 0.7
     pub har_refit_every: u32,         // 5
@@ -289,10 +358,13 @@ pub struct SiddhiConfig {
     pub regime_sticky_alpha: f64,     // 20.0
     pub regime_stress_vol: f64,       // 0.30
     pub regime_drift_band: f64,       // 0.08
+    pub regime_label_vol_se: f64,     // 0.10  (se of log vol for soft labels, §3; WP-47)
+    pub regime_prob_floor: f64,       // 0.04  (ε, §3; WP-47)
     pub day_noise: f64,               // 0.85  (ν)
     pub day_temperature: f64,         // 1.5   (default T)
     pub day_prior_sessions: u32,      // 60
     pub outcome_method: OutcomeMethod,// MonteCarlo
+    pub outcome_entry_model: OutcomeEntryModel, // Immediate ("immediate" | "conditional", §6.2; WP-47)
     pub outcome_pairs: u32,           // 2048
     pub outcome_t_dof: f64,           // 5.0
     pub drift_shrink: f64,            // 0.5   (η)

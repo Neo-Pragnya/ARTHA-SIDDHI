@@ -139,8 +139,15 @@ export function calibrationReport(_s: FixtureSession): CalibrationReport {
     ece: 0.034,
     bins: reliabilityBins(),
     by_strategy: [
-      { id: 'orb_long', n: 120, brier: 0.215, brier_baseline: 0.24 },
-      { id: 'vwap_pullback_long', n: 92, brier: 0.229, brier_baseline: 0.244 },
+      { id: 'orb_long', n: 120, brier: 0.215, brier_baseline: 0.24, offset_delta: 0.03, offset_weight: 120 / 170 },
+      {
+        id: 'vwap_pullback_long',
+        n: 92,
+        brier: 0.229,
+        brier_baseline: 0.244,
+        offset_delta: -0.03,
+        offset_weight: 92 / 142,
+      },
     ],
     status_counts: [
       { status: 'calibrated', count: 140 },
@@ -166,6 +173,11 @@ export function truthReport(s: FixtureSession): TruthReport {
     regime_accuracy: 0.71,
     regime_log_loss: 0.82,
     regime_log_loss_uniform: 1.386,
+    regime_log_loss_climatology: 1.13,
+    regime_accuracy_climatology: 0.43,
+    regime_brier: 0.71,
+    regime_brier_uniform: 0.75,
+    regime_brier_climatology: 0.64,
     regime_persistence_accuracy: 0.66,
     regime_mean_delay: 2.4,
     labeller: {
@@ -186,6 +198,7 @@ export function truthReport(s: FixtureSession): TruthReport {
       log_loss_uniform: 1.609,
       log_loss_freq: 1.45,
       top1: 0.32 + i * 0.08,
+      top1_climatology: 0.31,
     })),
     episode_top1: 0.41,
     episode_log_loss: 1.52,

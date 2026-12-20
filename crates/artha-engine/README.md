@@ -5,12 +5,17 @@ Phase 1 runs on the synthetic market only; results are statements about the code
 
 ## Public surface
 
+- `Kernel::from_streamed_warmup(cfg, universe, |sink| market.warmup_streamed(sink))` (WP-44): the kernel feeds each
+  warm-up session's minute bars to the features and models as the market generates them, so a worker never holds
+  22 sessions of minute bars; output identical to `Kernel::new` with the whole warm-up. The backtest driver uses it.
+  `expected_worker_memory_mb(symbols) = 60 + symbols·4/5`, printed by `artha backtest`.
 - `Kernel::new(cfg, universe, warmup)` refuses `Environment::Live`; `step(&InputEvent, &mut Vec<OutputEvent>)`; `view() -> KernelView`.
 - `KernelView`: read-only accessors (clock, bucket, features, inference, candidates, portfolio, orders, live plans, kill, trades, equity, resolutions, inference record, counts, summary, and the session's volatility context `sigma_open(s)` and `cum_share()` used by the API's `rv_pace` series). A manual order's `client_ref` is copied onto its `RiskDecision` and intents.
 - `run_backtest(&cfg) -> RunOutcome`, `run_backtest_with(&cfg, sink)`, `run_market(&cfg, market, sink)`, `market_for(&cfg)`. `RunOutcome` carries the output hash, the truth kept beside the kernel, and `into_seed_run()` for `artha-eval`.
 - `PaperSession::new(&cfg)`, `advance(StepUnit::{Event, Minute, Scan, Bucket, Session}, &mut out)`, `run_to_end`, `queue_command` (applied at the next step boundary), `view`, `output_hash`, `take_truth`.
 - `OutputHasher`, `hash_events`: SHA-256 over the JSON of each output event followed by `\n`.
 - `STAGE_TARGET` (`artha_engine::stage`) and `EVENT_TARGET` (`artha_engine::event`): every stage of a step runs in a debug span named after it (`session_open`, `broker`, `manage`, `features`, `screen`, `infer`, `propose`, `allocate`, `gate`, `checkpoints`, `limits`, `session_close`), and the emitter logs decision-chain output events at debug, the others at trace. `artha_api::stage_times` times the spans. Logging never changes output.
+- Propose stage (WP-47): under `siddhi.outcome_entry_model = "conditional"` and `outcome_method = MonteCarlo` it builds the outcome's `EntryStage` from the plan (`ref_px`, entry order kind: market → `AtMarket`, limit → `Fall`, stop-limit → `Rise`, window `expiry − created`, day-type weights and per-type drift paths) and adds `outcome.low_entry_support` when the estimate fell back; an `Uncalibrated` probability that used the level correction adds `calibration.level_delta`, `calibration.level_weight`, `calibration.level_n`.
 - `SCAN_INTERVAL_MIN` (5). See [CODEMAP.md](../../CODEMAP.md) for the generated list.
 
 Stages live one per module in `src/stages/` (table in `stages/mod.rs`). Within a minute close: broker →
@@ -48,7 +53,13 @@ risk gate → order manager; evaluation runs on fills and at session close.
   uses the `exercise` preset (`tests/common::exercise_config`); other trading tests keep `trading_config`
   (forced trend, `min_edge_r = −2`) and run without burn-in unless they test it (`common::with_burn_in`).
 - `tests/additive.rs` pins the output of `shadow_enabled = false`, `burn_in_sessions = 0` to the code before
-  shadow plans and burn-in (measured with the market model 2 change cherry-picked onto it).
+  shadow plans and burn-in (measured with the market model 2 change cherry-picked onto it). WP-44 re-pinned it
+  twice, each step proved: the `r` of timeout resolutions is dropped (shadow timeout exit), and the pins were
+  re-measured with the playbook offsets, which with the offsets switched off reproduce the previous pins.
+- `tests/limits.rs` runs the kill and daily-loss scenarios under the `exercise` preset since WP-44: the playbook
+  offsets widen young playbooks' intervals, so under Kelly sizing seed 7 first trades in session 5.
+- `tests/null_market.rs` (ignored; `make null-market`): the null-market checks of docs/13 §5 rule 9 on seeds
+  1–10 × 60 × 200, trades and cases valued at quote mids regenerated from the seed.
 
 ## How to test
 

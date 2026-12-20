@@ -76,6 +76,8 @@ pub struct Generator {
     pub catalyst_rate: f64,
     /// Generate halts.
     pub halts: bool,
+    /// Multiplier on every directional term (`MarketConfig::drift_scale`, 1 by default).
+    pub drift_scale: f64,
     lat_a: Vec<MinuteLatent>,
     lat_b: Vec<MinuteLatent>,
     row: Vec<Bar>,
@@ -99,6 +101,7 @@ impl Generator {
             base_seed,
             catalyst_rate,
             halts,
+            drift_scale: 1.0,
             lat_a: Vec::new(),
             lat_b: Vec::new(),
             row: Vec::new(),
@@ -132,10 +135,12 @@ impl Generator {
         let shape = ctx.shape;
         let n = shape.len();
         let mo = self.scripts.market(ctx.offset);
-        let m = regime::draw_day(ctx.seed, ctx.key, &self.chain, *market_state, mo);
+        let m = regime::draw_day(ctx.seed, ctx.key, &self.chain, *market_state, mo)
+            .with_drift_scale(self.drift_scale);
         let f = FactorPaths::generate(ctx.seed, ctx.key, &m, shape);
         let alt = ctx.splice.map(|(s, minute)| {
-            let m2 = regime::draw_day(s, ctx.key, &self.chain, *market_state, mo);
+            let m2 = regime::draw_day(s, ctx.key, &self.chain, *market_state, mo)
+                .with_drift_scale(self.drift_scale);
             let f2 = FactorPaths::generate(s, ctx.key, &m2, shape);
             (s, minute, m2, f2)
         });

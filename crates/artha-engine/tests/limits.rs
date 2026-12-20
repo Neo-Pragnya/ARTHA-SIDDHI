@@ -16,9 +16,17 @@ fn entry_intents_after(evs: &[OutputEvent], seq: u64) -> usize {
         .count()
 }
 
+/// The two scenarios that need positions run under the `exercise` preset (fixed-fraction sizing, edge
+/// floor −1 R). Since WP-44 the playbook offsets widen the interval of a playbook with few cases of its own
+/// (docs/07 §7.2), so under Kelly sizing seed 7 opens its first position only in session 5; the preset
+/// exists to exercise orders, fills and the limits whatever calibration concludes.
+fn machinery_config(sessions: u32) -> artha_core::run::RunConfig {
+    common::exercise_config(7, 50, sessions, 0)
+}
+
 #[test]
 fn kill_command_blocks_entries_and_flattens() {
-    let cfg = common::trading_config(7, 50, 3);
+    let cfg = machinery_config(3);
     let mut s = PaperSession::new(&cfg).expect("session");
     let mut out = Vec::new();
     // Step by minute until a position is held.
@@ -80,7 +88,7 @@ fn kill_can_be_disarmed_by_command() {
 }
 
 fn stress_run(daily: f64, drawdown: f64) -> Vec<OutputEvent> {
-    let mut cfg = common::trading_config(7, 50, 4);
+    let mut cfg = machinery_config(4);
     cfg.market.scripts.push(Script::StressGap { day_offset: 2 });
     cfg.policy.max_daily_loss = daily;
     cfg.policy.max_drawdown = drawdown;

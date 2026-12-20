@@ -102,6 +102,19 @@ Each day type has a **drift profile** `m(τ)`: the expected cumulative idiosyncr
 
 The idiosyncratic shock is scaled by `ν` so that drift and noise together give a realistic open-to-close dispersion. Signal-to-noise is deliberately moderate: a day type is not identifiable in the first minutes.
 
+### 4.1 Drift scale and the null market (WP-44, [ADR 017](adr/README.md))
+
+`market.drift_scale` (default 1, range 0–2, refused outside it, part of the config hash) multiplies every directional term of the generator, and nothing else:
+
+- the drift profile `m(τ)` of every symbol's day type and of the market factor's day (the drawn knots are multiplied, so the truth's profile knots are the scaled ones);
+- the regime's factor drift per minute and the episode's daily drift (`row.drift · σ_day`);
+- the Range pull `κ` (predictable reversion is a directional term too);
+- the catalyst gap and the BlowOff and breakout gaps.
+
+Volatility, regime switching, the day-type and episode draws, volume, jumps, halts, spreads and correlation are untouched, and every random draw is made exactly as on the standard market, so a null-market day has the volatility, volume and timing of the standard day with the same seed; only the direction is gone. The unscripted overnight gap is symmetric noise and is not scaled; a `stress_gap` script's forced gap and a script's `planned_move` total are scripted shocks and keep their size. `drift_scale = 1` changes no bit of any output. At 0 every log-price is a martingale within the session: no rule can have an edge, which is what the null-market check ([13 §5](13-testing-and-gates.md) rule 9) uses. Presets: `standard` 1, `hard` 0.35, `null` 0 ([11 §8](11-evaluation-and-backtest.md)).
+
+Generator test (`crates/artha-market/tests/null_market.rs`, ignored, run by `make market-stats`; development seeds 21–23 × 50 sessions × 200 symbols, standard errors clustered by day): on the null market, for each day type, the mean open-to-close log return and the mean 30-minute return after a new 30-minute high are each within 3 SE of zero, over at least 2,000 symbol-sessions. Measured: TrendUp 5,632 symbol-sessions, z −0.22 (open-to-close) and −0.33 (after a high); TrendDown 3,854, +0.97 and +0.56; SpikeFade 2,736, +0.59 and +0.25; PlungeRecover 3,239, +0.30 and −0.29; Range 14,389, +0.45 and −0.38. The standard market as a control gives TrendUp z +13.7 and TrendDown −15.2, so the test has power. Two fast tests check that `drift_scale` outside 0–2 is refused and that the null market draws the same regimes, day types and volatility as the standard one.
+
 ## 5. Volatility and seasonality
 
 **Seasonal shape.** For session fraction `τ`:
@@ -299,6 +312,7 @@ pub struct MarketConfig {
     pub halts: bool,                       // true
     pub scripts: Vec<Script>,              // empty
     pub future_splice: Option<FutureSplice>,
+    pub drift_scale: f64,                  // 1.0; 0–2; §4.1 (WP-44)
 }
 ```
 

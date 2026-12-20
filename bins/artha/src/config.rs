@@ -59,6 +59,7 @@ pub fn load(dir: &Path) -> Result<Loaded> {
         siddhi: section(dir, "siddhi.toml", "siddhi")?,
         screener: section(dir, "screener.toml", "screener")?,
         preset: None,
+        market_preset: None,
     };
     Ok(Loaded { app, defaults })
 }

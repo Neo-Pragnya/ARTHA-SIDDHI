@@ -10,11 +10,64 @@ use std::collections::BTreeMap;
 /// Number of equal-width bins of the reliability table.
 pub const RELIABILITY_BINS: usize = 10;
 
-/// One scored case: stated probability and outcome.
+/// Prior weight of a playbook offset (siddhi-models `OFFSET_PRIOR_CASES`, docs/07 §7.2).
+pub const OFFSET_PRIOR_CASES: f64 = 50.0;
+
+/// One scored case: stated probability, raw probability and outcome.
 #[derive(Debug, Clone, Copy)]
 struct Case {
     p: f64,
+    raw: f64,
     y: bool,
+}
+
+/// Isotonic (pool-adjacent-violators) fit of `y` on `raw`: blocks `(raw_lo, value)` ascending; equal raw values
+/// share a block (the same fit as siddhi-models `isotonic_fit`, which this crate may not depend on).
+fn isotonic(cases: &[Case]) -> Vec<(f64, f64)> {
+    let mut pts: Vec<(f64, f64)> = cases.iter().map(|c| (c.raw, f64::from(u8::from(c.y)))).collect();
+    pts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    // (x_lo, x_hi, n, sum_y)
+    let mut st: Vec<(f64, f64, f64, f64)> = Vec::with_capacity(pts.len());
+    for (x, y) in pts {
+        match st.last_mut() {
+            Some(l) if l.1.total_cmp(&x).is_eq() => {
+                l.2 += 1.0;
+                l.3 += y;
+            }
+            _ => st.push((x, x, 1.0, y)),
+        }
+        while st.len() >= 2 {
+            let k = st.len();
+            let (a, b) = (st[k - 2], st[k - 1]);
+            if a.3 / a.2 > b.3 / b.2 {
+                st.pop();
+                let l = &mut st[k - 2];
+                l.1 = b.1;
+                l.2 += b.2;
+                l.3 += b.3;
+            } else {
+                break;
+            }
+        }
+    }
+    st.into_iter().map(|b| (b.0, b.3 / b.2)).collect()
+}
+
+/// Value of an isotonic fit at `x` (step function, flat beyond the ends).
+fn iso_eval(map: &[(f64, f64)], x: f64) -> f64 {
+    let i = map.partition_point(|b| b.0 <= x).saturating_sub(1);
+    map.get(i).map_or(x, |b| b.1)
+}
+
+/// End-of-run offset `(δ_s, w_s)` of one strategy's cases against the pooled map (zeros when empty).
+fn offset(map: &[(f64, f64)], cs: &[Case]) -> (f64, f64) {
+    if cs.is_empty() {
+        return (0.0, 0.0);
+    }
+    let n = cs.len() as f64;
+    let y_bar = cs.iter().filter(|c| c.y).count() as f64 / n;
+    let pooled = cs.iter().map(|c| iso_eval(map, c.raw)).sum::<f64>() / n;
+    (y_bar - pooled, n / (n + OFFSET_PRIOR_CASES))
 }
 
 /// Brier score, base-rate Brier score and base rate of a set of cases (zeros when empty).
@@ -82,7 +135,9 @@ fn reliability(cases: &[Case]) -> (Vec<ReliabilityBin>, f64) {
 /// outcome (1 for `Target`, else 0); `from_burn_in` and `from_shadow` say how many cases came from burn-in shadow
 /// plans and from shadow plans of the reported sessions (the rest came from real plans). Plans that never entered are not scored. Bins are listed only when non-empty;
 /// status counts list all three statuses in enum order. All scores are 0 for an empty set, and the skill
-/// is 0 when the base-rate Brier score is 0.
+/// is 0 when the base-rate Brier score is 0. Each strategy's row carries its end-of-run offset `(δ_s, w_s)`
+/// against an isotonic map of the outcome on `p_raw` fitted to all the report's cases (docs/07 §7.2): the
+/// offsets a calibrator fitted on these cases would use, before shrinkage.
 pub fn calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationReport {
     let mut cases = Vec::new();
     let mut by_strategy: BTreeMap<&str, Vec<Case>> = BTreeMap::new();
@@ -104,8 +159,10 @@ pub fn calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationRe
             Some(_) => from_shadow += 1,
             None => {}
         }
+        let raw = plan.outcome.p_target.raw;
         let c = Case {
             p: plan.outcome.p_target.p.clamp(0.0, 1.0),
+            raw: if raw.is_finite() { raw.clamp(0.0, 1.0) } else { 0.0 },
             y: res.outcome == ShadowOutcome::Target,
         };
         cases.push(c);
@@ -114,6 +171,7 @@ pub fn calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationRe
     }
     let (b, b0, base) = brier(&cases);
     let (bins, ece) = reliability(&cases);
+    let pooled_map = isotonic(&cases);
     CalibrationReport {
         n: cases.len() as u32,
         base_rate: base,
@@ -128,11 +186,14 @@ pub fn calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationRe
             .iter()
             .map(|(id, cs)| {
                 let (b, b0, _) = brier(cs);
+                let (offset_delta, offset_weight) = offset(&pooled_map, cs);
                 StrategyBrier {
                     id: (*id).to_owned(),
                     n: cs.len() as u32,
                     brier: b,
                     brier_baseline: b0,
+                    offset_delta,
+                    offset_weight,
                 }
             })
             .collect(),

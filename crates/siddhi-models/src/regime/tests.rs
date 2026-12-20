@@ -196,22 +196,21 @@ fn simulate_blocks(t: &Truth, n: usize, rng: &mut ChaCha8Rng) -> (Vec<(f64, f64)
 
 #[test]
 fn warm_up_then_nowcast() {
-    // The Bull/Chop/Bear labels rest on small mean-return gaps (≈ 1.5 standard errors over 720 sessions), so
-    // the labelling of this truth varies by seed; seed 11 is one whose fit recovers all four labels.
+    // The Bull/Chop/Bear labels rest on small mean-return gaps (≈ 1.5 standard errors over 720 sessions). Under
+    // the hard thresholds seed 11's fit recovered all four labels; the soft labels (WP-47) say how little the
+    // middle two states' drifts are known: their rows spread over Bull, Chop and Bear, and the display label
+    // of the zero-drift state is Bear (its drift came out slightly negative, with se_D ≈ 0.19).
     let mut rng = rng_for(&RngKey::new(11, artha_core::rng::tag::TEST + 5, 0, 0));
     let (obs, states) = simulate_blocks(&four_state(), 720, &mut rng);
     let mut m = RegimeModel::new(&SiddhiConfig::default());
     m.warm_up(&obs);
     assert!(m.is_warm());
-    assert_eq!(
-        m.labels(),
-        &[
-            RegimeState::Bull,
-            RegimeState::Chop,
-            RegimeState::Bear,
-            RegimeState::Stress
-        ]
-    );
+    println!("labels {:?} membership {:?}", m.labels(), m.membership());
+    assert_eq!(m.labels()[0], RegimeState::Bull);
+    assert_eq!(m.labels()[3], RegimeState::Stress);
+    let w = m.membership();
+    assert!(w[0][0] > 0.5 && w[3][3] > 0.9, "{w:?}");
+    assert!(w[1][1] > 0.2 && w[2][2] > w[2][0], "{w:?}");
     let cur = m.current();
     assert_eq!(cur.state, RegimeState::Bull);
     // before τ = 0.1 the nowcast is the one-step prediction
@@ -250,4 +249,133 @@ fn cold_model_is_uniform() {
     assert_eq!(r.probs, [0.25; 4]);
     assert!(!r.warm);
     assert_eq!(r.state, RegimeState::Chop);
+}
+
+const RULE: LabelRule = LabelRule {
+    stress_vol: 0.30,
+    drift_band: 0.08,
+    vol_se: 0.10,
+};
+
+/// Parameters of a state with annualised drift `drift`, annualised volatility `vol` and `n` effective sessions.
+fn state(drift: f64, vol: f64, n: f64) -> StateParams {
+    let s = vol / 252f64.sqrt();
+    StateParams {
+        mu_r: drift / 252.0,
+        var_r: s * s,
+        mu_v: 2.0 * s.ln(),
+        n,
+    }
+}
+
+#[test]
+fn drift_one_standard_error_above_the_band_is_bull_about_0_84() {
+    let (vol, n): (f64, f64) = (0.10, 400.0);
+    let se_d = 252.0 * (vol * vol / 252.0 / n).sqrt();
+    let w = membership(state(0.08 + se_d, vol, n), RULE);
+    println!("se_D {se_d:.4} W {w:?}");
+    // calm: vol 0.10 is ln(0.18/0.10)/0.10 ≈ 5.9 standard errors below the Bull ceiling and far from Stress
+    assert!((w[0] - 0.8413).abs() < 0.005, "Bull {}", w[0]);
+    assert!((w[1] - 0.1587).abs() < 0.005, "Chop {}", w[1]);
+    // Bear keeps the tail Φ((−0.08 − D)/se_D) ≈ Φ(−3.0); Stress is negligible.
+    assert!(w[2] < 0.002 && w[3] < 1e-6, "{w:?}");
+}
+
+#[test]
+fn membership_rows_are_distributions() {
+    for drift in [-0.6, -0.2, -0.08, -0.03, 0.0, 0.05, 0.08, 0.12, 0.4] {
+        for vol in [0.05, 0.12, 0.17, 0.18, 0.2, 0.29, 0.3, 0.45] {
+            for n in [0.0, 1.0, 5.0, 60.0, 750.0] {
+                let w = membership(state(drift, vol, n), RULE);
+                assert!(w.iter().all(|x| (0.0..=1.0).contains(x)), "{w:?}");
+                assert!((w.iter().sum::<f64>() - 1.0).abs() < 1e-12, "{w:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn many_sessions_away_from_thresholds_give_the_hard_label() {
+    let rule = LabelRule { vol_se: 1e-4, ..RULE };
+    for (drift, vol) in [
+        (0.35, 0.40),
+        (-0.30, 0.20),
+        (0.30, 0.10),
+        (0.30, 0.22),
+        (0.0, 0.12),
+        (-0.02, 0.25),
+    ] {
+        let s = state(drift, vol, 1e9);
+        let hard = label_state(s.mu_r, s.mu_v, 0.30, 0.08);
+        let w = membership(s, rule);
+        assert_eq!(top_label(&w), hard, "drift {drift} vol {vol}");
+        let i = RegimeState::ALL.iter().position(|x| *x == hard).unwrap();
+        assert!(w[i] > 1.0 - 1e-9, "drift {drift} vol {vol}: {w:?}");
+    }
+}
+
+#[test]
+fn no_stated_regime_probability_is_below_the_floor() {
+    let mut rng = rng_for(&RngKey::new(6, artha_core::rng::tag::TEST + 5, 1, 0));
+    let (obs, _) = simulate(&four_state(), 400, &mut rng);
+    let cfg = SiddhiConfig::default();
+    let floor = cfg.regime_prob_floor / 4.0;
+    let mut m = RegimeModel::new(&cfg);
+    for (d, &(r, v)) in obs.iter().enumerate() {
+        m.on_session_open(d as u32);
+        let out = m.on_session_close(r, v, Ts(d as i64));
+        let now = m.nowcast(r * 0.5, v.exp() * 0.5, 0.5, 0.5, Ts(d as i64));
+        for p in out.probs.iter().chain(now.probs.iter()) {
+            assert!(*p >= floor - 1e-15, "d={d}: {p} < {floor}");
+        }
+        assert!((out.probs.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+    }
+    assert!(
+        m.membership()
+            .iter()
+            .all(|w| (w.iter().sum::<f64>() - 1.0).abs() < 1e-12)
+    );
+}
+
+/// Hard-label probabilities of a filtered state distribution: each state's mass on its threshold label.
+fn hard_probs(fit: &HmmFit, alpha: &[f64]) -> [f64; 4] {
+    let mut p = [0.0; 4];
+    for (s, a) in alpha.iter().enumerate() {
+        let l = label_state(fit.hmm.mu_r[s], fit.hmm.mu_v[s], 0.30, 0.08);
+        p[RegimeState::ALL.iter().position(|x| *x == l).unwrap()] += a;
+    }
+    p
+}
+
+#[test]
+fn soft_labels_lower_the_regime_log_loss_on_the_recovery_chain() {
+    // The chain of `hmm_recovers_four_state_chain`; its true labels by the thresholds are Bull, Chop, Bear, Stress.
+    let t = four_state();
+    let truth_label = [0usize, 1, 2, 3];
+    let mut rng = rng_for(&RngKey::new(1, artha_core::rng::tag::TEST + 5, 4, 0));
+    let (obs, states) = simulate(&t, 1200, &mut rng);
+    let mut m = RegimeModel::new(&SiddhiConfig::default());
+    m.warm_up(&obs[..750]);
+    let (mut soft, mut hard, mut n) = (0.0, 0.0, 0.0);
+    let mut alpha = m.fit().unwrap().hmm.filter(&obs[..750]).pop().unwrap();
+    for d in 750..obs.len() {
+        m.on_session_open(d as u32);
+        let (r, v) = obs[d];
+        let out = m.on_session_close(r, v, Ts(d as i64));
+        let fit = m.fit().unwrap();
+        let h = &fit.hmm;
+        let ll: Vec<f64> = (0..4).map(|s| h.ln_emission(s, r, v)).collect();
+        alpha = GaussianHmm::update(&h.predict(&alpha), &ll);
+        let y = truth_label[states[d]];
+        soft -= out.probs[y].max(1e-6).ln();
+        hard -= hard_probs(fit, &alpha)[y].max(1e-6).ln();
+        n += 1.0;
+    }
+    let (soft, hard) = (soft / n, hard / n);
+    println!(
+        "regime log loss over {n} sessions: soft {soft:.4}, hard {hard:.4}, uniform {:.4}",
+        4f64.ln()
+    );
+    assert!(soft < hard, "soft {soft} hard {hard}");
+    assert!(soft < 4f64.ln(), "soft {soft}");
 }

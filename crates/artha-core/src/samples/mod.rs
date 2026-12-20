@@ -235,6 +235,7 @@ pub fn outcome() -> OutcomeEstimate {
         n_paths: 0,
         drift_used: 0.0,
         sigma_used: 0.001,
+        p_entry: None,
     }
 }
 

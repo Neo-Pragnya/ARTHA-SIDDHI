@@ -201,10 +201,12 @@ pub struct DayTypePosterior {
     pub probs: [Prob; 5],            // SpikeFade, TrendUp, PlungeRecover, TrendDown, Range
     pub best: Vec<TemplateFit>,      // the best-fitting template of each day type
     pub drift_path: Vec<f64>,        // posterior-mean drift per remaining 5-minute step, in units of sigma_day
+    #[serde(skip)] pub type_drift_paths: Vec<Vec<f64>>, // each day type's own drift path (same units); not serialised (WP-47, doc 07 §6.2)
     pub temperature: f64,
 }
 
 pub enum OutcomeMethod { Analytic, MonteCarlo }
+pub enum OutcomeEntryModel { Immediate, Conditional }   // siddhi.outcome_entry_model, snake_case; default Immediate (WP-47)
 pub struct OutcomeEstimate {
     pub horizon_min: u32,
     pub p_target: Prob,              // first target reached before the stop, within the horizon
@@ -217,6 +219,7 @@ pub struct OutcomeEstimate {
     pub mae_r_q50: f64, pub mae_r_q95: f64,  // adverse excursion in R
     pub method: OutcomeMethod, pub n_paths: u32,
     pub drift_used: f64, pub sigma_used: f64,
+    pub p_entry: Option<f64>,        // conditional entry model only: share of paths that entered; omitted from JSON when None (WP-47)
 }
 ```
 
@@ -449,7 +452,7 @@ pub struct RunConfig {
     pub screener: ScreenerConfig,    // doc 06 §6 (added in I-1)
     pub start_day: TradingDay,       // first reported session
     pub sessions: u32,               // reported sessions from start_day
-    pub burn_in_sessions: u32,       // learning-only sessions before start_day (default 5; doc 11 §8)
+    pub burn_in_sessions: u32,       // learning-only sessions before start_day (default 20 since WP-47; doc 11 §8)
     pub starting_cash: Money,
     pub config_hash: String,         // hex SHA-256 of the canonical JSON of everything above except id
     pub label: Option<String>,

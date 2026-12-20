@@ -9,7 +9,9 @@ use crate::regen::RegenCache;
 use crate::store::{ReaderPool, StoreHandle};
 use arc_swap::ArcSwapOption;
 use artha_core::calendar::{Calendar, UsEquityCalendar};
-use artha_core::config::{MarketConfig, Policy, ScreenerConfig, SiddhiConfig, StrategiesConfig};
+use artha_core::config::{
+    MarketConfig, MarketPreset, Policy, ScreenerConfig, SiddhiConfig, StrategiesConfig,
+};
 use artha_core::eval::TruthReport;
 use artha_core::ids::RunId;
 use artha_core::money::Money;
@@ -46,6 +48,8 @@ pub struct RunDefaults {
     pub screener: ScreenerConfig,
     /// Preset applied to every new run that does not name one (`artha serve --preset`).
     pub preset: Option<Preset>,
+    /// Market preset applied to every new run that does not name one (`artha serve --market-preset`).
+    pub market_preset: Option<MarketPreset>,
 }
 
 /// Overrides of one run, each merged over the defaults.
@@ -65,6 +69,9 @@ pub struct RunOverrides {
     pub burn_in_sessions: Option<u32>,
     /// Preset applied over the defaults before the overrides (default: the server's).
     pub preset: Option<Preset>,
+    /// Market preset (`standard`, `hard`, `null`) applied to the market section before its
+    /// overrides (default: the server's).
+    pub market_preset: Option<MarketPreset>,
 }
 
 impl RunDefaults {
@@ -78,6 +85,7 @@ impl RunDefaults {
             screener: self.screener.clone(),
             burn_in_sessions: artha_core::run::DEFAULT_BURN_IN_SESSIONS,
             preset: self.preset,
+            market_preset: self.market_preset,
         }
     }
 
@@ -124,6 +132,18 @@ impl RunDefaults {
             }
             None => label,
         };
+        let mut market = self.market.clone();
+        if let Some(mp) = o.market_preset.or(self.market_preset) {
+            mp.apply(&mut market);
+        }
+        let market: MarketConfig = merge(&market, o.market.as_ref(), "market")?;
+        if !(0.0..=2.0).contains(&market.drift_scale) {
+            return Err(ApiError::unprocessable(format!(
+                "market.drift_scale {} outside [0, 2]",
+                market.drift_scale
+            )));
+        }
+        let label = artha_core::config::market_label(market.drift_scale, label);
         let cfg = RunConfig {
             id,
             mode,
@@ -132,7 +152,7 @@ impl RunDefaults {
                 RunMode::Backtest => Environment::Backtest,
             },
             seed,
-            market: merge(&self.market, o.market.as_ref(), "market")?,
+            market,
             policy: merge(&policy, o.policy.as_ref(), "policy")?,
             strategies: merge(&strategies, o.strategies.as_ref(), "strategies")?,
             siddhi: merge(&self.siddhi, o.siddhi.as_ref(), "siddhi")?,
@@ -402,5 +422,63 @@ mod tests {
         assert!(c.is_exercise());
         assert_eq!(c.policy.risk_per_trade, 0.001);
         assert_eq!(c.label.as_deref(), Some("exercise:"));
+    }
+
+    #[test]
+    fn market_presets_set_the_drift_scale_and_label_the_null_market() {
+        let d = RunDefaults::default();
+        let with = |mp: MarketPreset, market: Option<serde_json::Value>| RunOverrides {
+            market_preset: Some(mp),
+            market,
+            ..RunOverrides::default()
+        };
+        let std_c = make(&d, &with(MarketPreset::Standard, None), Some("a"));
+        assert_eq!(std_c.market.drift_scale, 1.0);
+        assert_eq!(std_c.label.as_deref(), Some("a"));
+        let hard = make(&d, &with(MarketPreset::Hard, None), Some("a"));
+        assert_eq!(hard.market.drift_scale, 0.35);
+        assert_eq!(hard.label.as_deref(), Some("a"));
+        assert_ne!(hard.config_hash, std_c.config_hash);
+        let null = make(&d, &with(MarketPreset::Null, None), Some("a"));
+        assert!(null.is_null_market());
+        assert_eq!(null.label.as_deref(), Some("null market: a"));
+        // With the exercise preset both prefixes appear, the market's outermost.
+        let o = RunOverrides {
+            preset: Some(Preset::Exercise),
+            ..with(MarketPreset::Null, None)
+        };
+        assert_eq!(
+            make(&d, &o, None).label.as_deref(),
+            Some("null market: exercise:")
+        );
+        // A market override is merged after the preset; drift_scale 0 by override is the null market too.
+        let o = with(
+            MarketPreset::Null,
+            Some(serde_json::json!({ "drift_scale": 0.5 })),
+        );
+        assert_eq!(make(&d, &o, None).market.drift_scale, 0.5);
+        let o = RunOverrides {
+            market: Some(serde_json::json!({ "drift_scale": 0.0 })),
+            ..RunOverrides::default()
+        };
+        assert_eq!(make(&d, &o, None).label.as_deref(), Some("null market:"));
+        // The server's market preset applies when the request names none.
+        let served = RunDefaults {
+            market_preset: Some(MarketPreset::Hard),
+            ..RunDefaults::default()
+        };
+        assert_eq!(
+            make(&served, &RunOverrides::default(), None).market.drift_scale,
+            0.35
+        );
+        // Out of range is refused.
+        let o = RunOverrides {
+            market: Some(serde_json::json!({ "drift_scale": 2.5 })),
+            ..RunOverrides::default()
+        };
+        let err = d
+            .config(RunId::from_u64(1), RunMode::Backtest, 7, 2, None, None, None, &o)
+            .unwrap_err();
+        assert!(err.to_string().contains("drift_scale"), "{err}");
     }
 }

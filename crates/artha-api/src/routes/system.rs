@@ -48,6 +48,13 @@ pub async fn meta(State(state): State<AppState>) -> Ok200<MetaInfo> {
         state.0.defaults.preset == Some(artha_core::run::Preset::Exercise),
         |a| a.config.is_exercise(),
     );
+    let null_market = active.as_ref().map_or(
+        state.0.defaults.market_preset.map_or(
+            state.0.defaults.market.drift_scale,
+            artha_core::config::MarketPreset::drift_scale,
+        ) == 0.0,
+        |a| a.config.is_null_market(),
+    );
     let universe_size = active
         .as_ref()
         .map_or(state.0.defaults.market.universe_size, |a| a.universe.len() as u32);
@@ -73,7 +80,7 @@ pub async fn meta(State(state): State<AppState>) -> Ok200<MetaInfo> {
             active_run,
             universe_size,
             calendar,
-            notice: artha_core::eval::notice(exercise),
+            notice: artha_core::eval::notice_for(exercise, null_market),
             exercise,
         },
         meta,

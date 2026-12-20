@@ -189,10 +189,11 @@ export const MARKET_DEFAULTS: MarketConfig = {
   halts: true,
   scripts: [],
   future_splice: null,
+  drift_scale: 1,
 };
 
 export const SIDDHI_DEFAULTS: SiddhiConfig = {
-  version: 1,
+  version: 2,
   ewma_lambda: 0.94,
   har_weight: 0.7,
   har_refit_every: 5,
@@ -202,10 +203,13 @@ export const SIDDHI_DEFAULTS: SiddhiConfig = {
   regime_sticky_alpha: 20,
   regime_stress_vol: 0.3,
   regime_drift_band: 0.08,
+  regime_label_vol_se: 0.1,
+  regime_prob_floor: 0.04,
   day_noise: 0.85,
   day_temperature: 1.5,
   day_prior_sessions: 60,
   outcome_method: 'monte_carlo',
+  outcome_entry_model: 'immediate',
   outcome_pairs: 2048,
   outcome_t_dof: 5,
   drift_shrink: 0.5,
@@ -277,6 +281,7 @@ export const CONFIG_DEFAULTS: ConfigDefaults = {
   screener: SCREENER_DEFAULTS,
   burn_in_sessions: 5,
   preset: null,
+  market_preset: null,
 };
 
 /** Every risk code in the gate's fixed order (docs/03 §6), with the default limit of docs/09 §5. */

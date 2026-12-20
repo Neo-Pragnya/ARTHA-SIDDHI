@@ -4012,6 +4012,17 @@
             "$ref": "#/components/schemas/MarketConfig",
             "description": "Synthetic market."
           },
+          "market_preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketPreset",
+                "description": "The server's market preset (`artha serve --market-preset`), applied to a run that names none;\n`null` without (the market of `market.toml`)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "policy": {
             "$ref": "#/components/schemas/Policy",
             "description": "Policy."
@@ -4084,7 +4095,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Burn-in sessions per seed (default 5; 0 = none).",
+            "description": "Burn-in sessions per seed (default 20; 0 = none).",
             "minimum": 0
           },
           "label": {
@@ -4100,6 +4111,17 @@
               "null"
             ],
             "description": "Market overrides."
+          },
+          "market_preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketPreset",
+                "description": "Market preset applied to the market section before its overrides: `standard`\n(`drift_scale` 1), `hard` (0.35) or `null` (0: no directional term, labelled `null market: `;\nADR 017). Default: the server's."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "policy": {
             "type": [
@@ -4190,7 +4212,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Burn-in sessions stepped before `start_day` to fit the calibration maps (default 5; 0 = none).",
+            "description": "Burn-in sessions stepped before `start_day` to fit the calibration maps (default 20; 0 = none).",
             "minimum": 0
           },
           "label": {
@@ -4206,6 +4228,17 @@
               "null"
             ],
             "description": "Market overrides (partial `MarketConfig`)."
+          },
+          "market_preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketPreset",
+                "description": "Market preset applied to the market section before its overrides: `standard`\n(`drift_scale` 1), `hard` (0.35) or `null` (0: no directional term, labelled `null market: `;\nADR 017). Default: the server's."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "mode": {
             "$ref": "#/components/schemas/RunMode",
@@ -5171,6 +5204,17 @@
               "market": {
                 "$ref": "#/components/schemas/MarketConfig",
                 "description": "Synthetic market."
+              },
+              "market_preset": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MarketPreset",
+                    "description": "The server's market preset (`artha serve --market-preset`), applied to a run that names none;\n`null` without (the market of `market.toml`)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "policy": {
                 "$ref": "#/components/schemas/Policy",
@@ -6729,10 +6773,35 @@
                 "format": "double",
                 "description": "Accuracy of the arg-max regime."
               },
+              "regime_accuracy_climatology": {
+                "type": "number",
+                "format": "double",
+                "description": "Accuracy of the climatology reference (always the most frequent true regime)."
+              },
+              "regime_brier": {
+                "type": "number",
+                "format": "double",
+                "description": "Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst)."
+              },
+              "regime_brier_climatology": {
+                "type": "number",
+                "format": "double",
+                "description": "Regime Brier score of the climatology reference, `1 − Σ_l f_l²`."
+              },
+              "regime_brier_uniform": {
+                "type": "number",
+                "format": "double",
+                "description": "Regime Brier score of the uniform forecast (0.75)."
+              },
               "regime_log_loss": {
                 "type": "number",
                 "format": "double",
                 "description": "Regime log loss."
+              },
+              "regime_log_loss_climatology": {
+                "type": "number",
+                "format": "double",
+                "description": "Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own\ntrue-regime frequencies (a reference line only; the model never sees the truth)."
               },
               "regime_log_loss_uniform": {
                 "type": "number",
@@ -9749,6 +9818,12 @@
             "description": "Catalyst items per symbol-session (0.015).",
             "default": 0.015
           },
+          "drift_scale": {
+            "type": "number",
+            "format": "double",
+            "description": "Multiplier on every directional term of the generator (1.0; range 0–2; ADR 017): day-type\ndrift profiles of the symbols and the market factor, the regime's factor drift, episode drift,\nthe Range pull, the catalyst gap and the BlowOff and breakout gaps. Volatility, regime\nswitching, volume, jumps, halts, spreads and correlation are untouched. 0 is the null market,\non which every log-price is a martingale; 0.35 the `hard` market.",
+            "default": 1.0
+          },
           "future_splice": {
             "oneOf": [
               {
@@ -9834,6 +9909,15 @@
           }
         },
         "additionalProperties": false
+      },
+      "MarketPreset": {
+        "type": "string",
+        "description": "A named market (ADR 017), usable wherever the `exercise` preset is: it sets\n[`MarketConfig::drift_scale`] before any market override.",
+        "enum": [
+          "standard",
+          "hard",
+          "null"
+        ]
       },
       "MarketRegime": {
         "type": "object",
@@ -10397,6 +10481,14 @@
           "expired"
         ]
       },
+      "OutcomeEntryModel": {
+        "type": "string",
+        "description": "Where the simulated paths of an outcome estimate start (docs/07 §6.2, `siddhi.outcome_entry_model`).",
+        "enum": [
+          "immediate",
+          "conditional"
+        ]
+      },
       "OutcomeEstimate": {
         "type": "object",
         "description": "Probabilities and expected result of a plan's barriers.",
@@ -10463,6 +10555,14 @@
             "format": "int32",
             "description": "Simulated paths (0 for analytic).",
             "minimum": 0
+          },
+          "p_entry": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Share of simulated paths that reached the entry before its expiry, under the `conditional` entry model\n(docs/07 §6.2); absent under `immediate`. `p_target`, `p_stop`, `p_timeout` and the R statistics are then\nconditional on entry."
           },
           "p_stop": {
             "type": "number",
@@ -13238,6 +13338,11 @@
             "description": "Weight of HAR in the blended forecast (0.7).",
             "default": 0.7
           },
+          "outcome_entry_model": {
+            "$ref": "#/components/schemas/OutcomeEntryModel",
+            "description": "Where simulated paths start: `immediate` (at the entry) or `conditional` (at the last close, entered only\nif they reach the entry; docs/07 §6.2). The default was chosen by the WP-47 adoption rule.",
+            "default": "immediate"
+          },
           "outcome_method": {
             "$ref": "#/components/schemas/OutcomeMethod",
             "description": "Outcome estimate method (MonteCarlo).",
@@ -13268,6 +13373,18 @@
             "description": "Annualised drift band separating Bull/Chop/Bear (0.08).",
             "default": 0.08
           },
+          "regime_label_vol_se": {
+            "type": "number",
+            "format": "double",
+            "description": "Standard error of a fitted state's log annualised volatility used by the soft labels (0.10, log units).",
+            "default": 0.1
+          },
+          "regime_prob_floor": {
+            "type": "number",
+            "format": "double",
+            "description": "Weight `ε` of the uniform distribution mixed into the regime probabilities (0.04; none below `ε/4`).",
+            "default": 0.04
+          },
           "regime_refit_every": {
             "type": "integer",
             "format": "int32",
@@ -13297,8 +13414,8 @@
           "version": {
             "type": "integer",
             "format": "int32",
-            "description": "Version (1); also reported as `model_version`.",
-            "default": 1,
+            "description": "Version (2 since WP-47's soft regime labels); also reported as `model_version`.",
+            "default": 2,
             "minimum": 0
           }
         },
@@ -13638,6 +13755,16 @@
             "format": "int32",
             "description": "Cases.",
             "minimum": 0
+          },
+          "offset_delta": {
+            "type": "number",
+            "format": "double",
+            "description": "End-of-run playbook offset `δ_s` (docs/07 §7.2): the strategy's observed target rate minus the mean, over\nits cases, of an isotonic map of the outcome on `p_raw` fitted to all the report's cases. `n` is `n_s`."
+          },
+          "offset_weight": {
+            "type": "number",
+            "format": "double",
+            "description": "Weight of that offset, `n_s / (n_s + 50)`."
           }
         }
       },
@@ -14048,6 +14175,11 @@
             "type": "number",
             "format": "double",
             "description": "Top-1 accuracy."
+          },
+          "top1_climatology": {
+            "type": "number",
+            "format": "double",
+            "description": "Top-1 accuracy of the climatology reference: always the most frequent true class of the scored cases\n(its log loss is `log_loss_freq`). A reference line only; the model never sees it."
           }
         }
       },
@@ -14467,10 +14599,35 @@
             "format": "double",
             "description": "Accuracy of the arg-max regime."
           },
+          "regime_accuracy_climatology": {
+            "type": "number",
+            "format": "double",
+            "description": "Accuracy of the climatology reference (always the most frequent true regime)."
+          },
+          "regime_brier": {
+            "type": "number",
+            "format": "double",
+            "description": "Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst)."
+          },
+          "regime_brier_climatology": {
+            "type": "number",
+            "format": "double",
+            "description": "Regime Brier score of the climatology reference, `1 − Σ_l f_l²`."
+          },
+          "regime_brier_uniform": {
+            "type": "number",
+            "format": "double",
+            "description": "Regime Brier score of the uniform forecast (0.75)."
+          },
           "regime_log_loss": {
             "type": "number",
             "format": "double",
             "description": "Regime log loss."
+          },
+          "regime_log_loss_climatology": {
+            "type": "number",
+            "format": "double",
+            "description": "Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own\ntrue-regime frequencies (a reference line only; the model never sees the truth)."
           },
           "regime_log_loss_uniform": {
             "type": "number",

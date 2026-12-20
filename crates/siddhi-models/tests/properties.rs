@@ -48,6 +48,7 @@ proptest! {
             shocks: Shocks::StudentT(5.0),
             pairs: 128,
             stop_slip_r: 0.02,
+            entry_stage: None,
         };
         let r = simulate_outcome(&req, &RngKey::new(seed, artha_core::rng::tag::OUTCOME, 1, 2)).unwrap();
         prop_assert!(valid(&[r.p_target, r.p_stop, r.p_timeout]), "{r:?}");

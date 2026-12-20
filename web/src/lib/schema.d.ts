@@ -1326,6 +1326,7 @@ export interface components {
             burn_in_sessions: number;
             /** @description Synthetic market. */
             market: components["schemas"]["MarketConfig"];
+            market_preset?: components["schemas"]["MarketPreset"] | null;
             /** @description Policy. */
             policy: components["schemas"]["Policy"];
             preset?: components["schemas"]["Preset"] | null;
@@ -1347,13 +1348,14 @@ export interface components {
         CreateBacktestBody: {
             /**
              * Format: int32
-             * @description Burn-in sessions per seed (default 5; 0 = none).
+             * @description Burn-in sessions per seed (default 20; 0 = none).
              */
             burn_in_sessions?: number | null;
             /** @description Label (reports with the same label form a family for the deflated Sharpe). */
             label?: string | null;
             /** @description Market overrides. */
             market?: Record<string, never> | null;
+            market_preset?: components["schemas"]["MarketPreset"] | null;
             /** @description Policy overrides. */
             policy?: Record<string, never> | null;
             preset?: components["schemas"]["Preset"] | null;
@@ -1377,13 +1379,14 @@ export interface components {
         CreateRunBody: {
             /**
              * Format: int32
-             * @description Burn-in sessions stepped before `start_day` to fit the calibration maps (default 5; 0 = none).
+             * @description Burn-in sessions stepped before `start_day` to fit the calibration maps (default 20; 0 = none).
              */
             burn_in_sessions?: number | null;
             /** @description Optional label. */
             label?: string | null;
             /** @description Market overrides (partial `MarketConfig`). */
             market?: Record<string, never> | null;
+            market_preset?: components["schemas"]["MarketPreset"] | null;
             /** @description `paper` (becomes the active run) or `backtest` (runs headless on the worker pool). */
             mode: components["schemas"]["RunMode"];
             /** @description Policy overrides (partial `Policy`). */
@@ -1838,6 +1841,7 @@ export interface components {
                 burn_in_sessions: number;
                 /** @description Synthetic market. */
                 market: components["schemas"]["MarketConfig"];
+                market_preset?: components["schemas"]["MarketPreset"] | null;
                 /** @description Policy. */
                 policy: components["schemas"]["Policy"];
                 preset?: components["schemas"]["Preset"] | null;
@@ -2682,9 +2686,35 @@ export interface components {
                 regime_accuracy: number;
                 /**
                  * Format: double
+                 * @description Accuracy of the climatology reference (always the most frequent true regime).
+                 */
+                regime_accuracy_climatology?: number;
+                /**
+                 * Format: double
+                 * @description Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst).
+                 */
+                regime_brier?: number;
+                /**
+                 * Format: double
+                 * @description Regime Brier score of the climatology reference, `1 − Σ_l f_l²`.
+                 */
+                regime_brier_climatology?: number;
+                /**
+                 * Format: double
+                 * @description Regime Brier score of the uniform forecast (0.75).
+                 */
+                regime_brier_uniform?: number;
+                /**
+                 * Format: double
                  * @description Regime log loss.
                  */
                 regime_log_loss: number;
+                /**
+                 * Format: double
+                 * @description Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own
+                 *     true-regime frequencies (a reference line only; the model never sees the truth).
+                 */
+                regime_log_loss_climatology?: number;
                 /**
                  * Format: double
                  * @description Regime log loss of the uniform baseline.
@@ -4086,6 +4116,16 @@ export interface components {
              * @default 0.015
              */
             catalyst_rate: number;
+            /**
+             * Format: double
+             * @description Multiplier on every directional term of the generator (1.0; range 0–2; ADR 017): day-type
+             *     drift profiles of the symbols and the market factor, the regime's factor drift, episode drift,
+             *     the Range pull, the catalyst gap and the BlowOff and breakout gaps. Volatility, regime
+             *     switching, volume, jumps, halts, spreads and correlation are untouched. 0 is the null market,
+             *     on which every log-price is a martingale; 0.35 the `hard` market.
+             * @default 1
+             */
+            drift_scale: number;
             /** @default null */
             future_splice: components["schemas"]["FutureSplice"] | null;
             /**
@@ -4142,6 +4182,12 @@ export interface components {
              */
             warmup_days: number;
         };
+        /**
+         * @description A named market (ADR 017), usable wherever the `exercise` preset is: it sets
+         *     [`MarketConfig::drift_scale`] before any market override.
+         * @enum {string}
+         */
+        MarketPreset: "standard" | "hard" | "null";
         /** @description Filtered market regime probabilities. */
         MarketRegime: {
             /** @description Time of the inputs used. */
@@ -4393,6 +4439,11 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "held" | "new" | "partially_filled" | "filled" | "cancelled" | "rejected" | "expired";
+        /**
+         * @description Where the simulated paths of an outcome estimate start (docs/07 §6.2, `siddhi.outcome_entry_model`).
+         * @enum {string}
+         */
+        OutcomeEntryModel: "immediate" | "conditional";
         /** @description Probabilities and expected result of a plan's barriers. */
         OutcomeEstimate: {
             /**
@@ -4437,6 +4488,13 @@ export interface components {
              * @description Simulated paths (0 for analytic).
              */
             n_paths: number;
+            /**
+             * Format: double
+             * @description Share of simulated paths that reached the entry before its expiry, under the `conditional` entry model
+             *     (docs/07 §6.2); absent under `immediate`. `p_target`, `p_stop`, `p_timeout` and the R statistics are then
+             *     conditional on entry.
+             */
+            p_entry?: number | null;
             /**
              * Format: double
              * @description Stop reached first.
@@ -5771,6 +5829,12 @@ export interface components {
              */
             har_weight: number;
             /**
+             * @description Where simulated paths start: `immediate` (at the entry) or `conditional` (at the last close, entered only
+             *     if they reach the entry; docs/07 §6.2). The default was chosen by the WP-47 adoption rule.
+             * @default immediate
+             */
+            outcome_entry_model: components["schemas"]["OutcomeEntryModel"];
+            /**
              * @description Outcome estimate method (MonteCarlo).
              * @default monte_carlo
              */
@@ -5800,6 +5864,18 @@ export interface components {
              */
             regime_drift_band: number;
             /**
+             * Format: double
+             * @description Standard error of a fitted state's log annualised volatility used by the soft labels (0.10, log units).
+             * @default 0.1
+             */
+            regime_label_vol_se: number;
+            /**
+             * Format: double
+             * @description Weight `ε` of the uniform distribution mixed into the regime probabilities (0.04; none below `ε/4`).
+             * @default 0.04
+             */
+            regime_prob_floor: number;
+            /**
              * Format: int32
              * @description Sessions between regime refits (5).
              * @default 5
@@ -5825,8 +5901,8 @@ export interface components {
             regime_window: number;
             /**
              * Format: int32
-             * @description Version (1); also reported as `model_version`.
-             * @default 1
+             * @description Version (2 since WP-47's soft regime labels); also reported as `model_version`.
+             * @default 2
              */
             version: number;
         };
@@ -6100,6 +6176,17 @@ export interface components {
              * @description Cases.
              */
             n: number;
+            /**
+             * Format: double
+             * @description End-of-run playbook offset `δ_s` (docs/07 §7.2): the strategy's observed target rate minus the mean, over
+             *     its cases, of an isotonic map of the outcome on `p_raw` fitted to all the report's cases. `n` is `n_s`.
+             */
+            offset_delta?: number;
+            /**
+             * Format: double
+             * @description Weight of that offset, `n_s / (n_s + 50)`.
+             */
+            offset_weight?: number;
         };
         /** @description Entered burn-in cases of one strategy and how they ended. */
         StrategyCases: {
@@ -6303,6 +6390,12 @@ export interface components {
              * @description Top-1 accuracy.
              */
             top1: number;
+            /**
+             * Format: double
+             * @description Top-1 accuracy of the climatology reference: always the most frequent true class of the scored cases
+             *     (its log loss is `log_loss_freq`). A reference line only; the model never sees it.
+             */
+            top1_climatology?: number;
         };
         /**
          * @description Bar timeframe. Wire form: `"1m"`, `"5m"`, `"15m"`, `"1d"`.
@@ -6501,9 +6594,35 @@ export interface components {
             regime_accuracy: number;
             /**
              * Format: double
+             * @description Accuracy of the climatology reference (always the most frequent true regime).
+             */
+            regime_accuracy_climatology?: number;
+            /**
+             * Format: double
+             * @description Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst).
+             */
+            regime_brier?: number;
+            /**
+             * Format: double
+             * @description Regime Brier score of the climatology reference, `1 − Σ_l f_l²`.
+             */
+            regime_brier_climatology?: number;
+            /**
+             * Format: double
+             * @description Regime Brier score of the uniform forecast (0.75).
+             */
+            regime_brier_uniform?: number;
+            /**
+             * Format: double
              * @description Regime log loss.
              */
             regime_log_loss: number;
+            /**
+             * Format: double
+             * @description Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own
+             *     true-regime frequencies (a reference line only; the model never sees the truth).
+             */
+            regime_log_loss_climatology?: number;
             /**
              * Format: double
              * @description Regime log loss of the uniform baseline.

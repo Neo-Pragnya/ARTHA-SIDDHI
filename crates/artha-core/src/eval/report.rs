@@ -35,6 +35,13 @@ pub struct StrategyBrier {
     pub brier: f64,
     /// Base-rate Brier score.
     pub brier_baseline: f64,
+    /// End-of-run playbook offset `δ_s` (docs/07 §7.2): the strategy's observed target rate minus the mean, over
+    /// its cases, of an isotonic map of the outcome on `p_raw` fitted to all the report's cases. `n` is `n_s`.
+    #[serde(default)]
+    pub offset_delta: f64,
+    /// Weight of that offset, `n_s / (n_s + 50)`.
+    #[serde(default)]
+    pub offset_weight: f64,
 }
 
 /// Count of probabilities with one calibration status.
@@ -107,6 +114,10 @@ pub struct TimedScore {
     pub log_loss_freq: f64,
     /// Top-1 accuracy.
     pub top1: f64,
+    /// Top-1 accuracy of the climatology reference: always the most frequent true class of the scored cases
+    /// (its log loss is `log_loss_freq`). A reference line only; the model never sees it.
+    #[serde(default)]
+    pub top1_climatology: f64,
 }
 
 /// Plans of one strategy on one true day type.
@@ -139,6 +150,22 @@ pub struct TruthReport {
     pub regime_log_loss: f64,
     /// Regime log loss of the uniform baseline.
     pub regime_log_loss_uniform: f64,
+    /// Regime log loss of the climatology reference: the constant forecast equal to the scored sessions' own
+    /// true-regime frequencies (a reference line only; the model never sees the truth).
+    #[serde(default)]
+    pub regime_log_loss_climatology: f64,
+    /// Accuracy of the climatology reference (always the most frequent true regime).
+    #[serde(default)]
+    pub regime_accuracy_climatology: f64,
+    /// Regime Brier score, `mean Σ_l (p_l − y_l)²` over the four labels (0 best, 2 worst).
+    #[serde(default)]
+    pub regime_brier: f64,
+    /// Regime Brier score of the uniform forecast (0.75).
+    #[serde(default)]
+    pub regime_brier_uniform: f64,
+    /// Regime Brier score of the climatology reference, `1 − Σ_l f_l²`.
+    #[serde(default)]
+    pub regime_brier_climatology: f64,
     /// Accuracy of "same as yesterday's fitted state".
     pub regime_persistence_accuracy: f64,
     /// Mean delay in sessions after a true regime change.

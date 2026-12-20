@@ -7,15 +7,18 @@ use crate::kernel::Kernel;
 use crate::stages::shadow::ShadowCand;
 use artha_core::events::{OutputBody, OutputEvent};
 use artha_core::ids::{PlanId, SymbolId};
-use artha_core::inference::{DayTypePosterior, InferenceResult, OutcomeEstimate};
-use artha_core::plan::{AbstainCode, Abstention, StrategyRef, TradePlan};
+use artha_core::inference::{
+    CalibrationStatus, DayTypePosterior, InferenceResult, OutcomeEntryModel, OutcomeEstimate, OutcomeMethod,
+};
+use artha_core::plan::{AbstainCode, Abstention, EntrySpec, StrategyRef, TradePlan};
 use artha_core::screener::{Evidence, ScreenerCandidate};
 use artha_core::time::Ts;
 use artha_strategy::{
     PlanDraft, Proposal, StrategyContext, Verdict, cap_per_scan, common_rules, plan_checks, pre_checks,
 };
 use siddhi_models::{
-    DriftInput, OutcomeRequest, RngKey, Shocks, VolInput, estimate_outcome, finish_estimate, hash_tag,
+    DriftInput, EntryKind, EntryStage, OutcomeRequest, RngKey, Shocks, VolInput, estimate_outcome,
+    finish_estimate, hash_tag,
 };
 
 /// A plan that passed rows 1–7 and waits for the per-scan cap; `pos` is its input position in the scan.
@@ -85,13 +88,14 @@ impl Kernel {
         })
     }
 
-    /// The outcome estimate of a draft: simulation (or closed form), calibration, costs.
+    /// The outcome estimate of a draft: simulation (or closed form), calibration, costs; and the evidence the
+    /// estimate adds to the plan (the level correction of an `Uncalibrated` probability, docs/07 §7.2).
     fn outcome(
         &self,
         ctx: &StrategyContext<'_>,
         draft: &PlanDraft,
         strategy: &StrategyRef,
-    ) -> Result<OutcomeEstimate, String> {
+    ) -> Result<(OutcomeEstimate, Vec<Evidence>), String> {
         let cfg = &self.inputs.cfg.siddhi;
         let s = ctx.symbol.id;
         let entry = draft.entry_px();
@@ -99,6 +103,21 @@ impl Kernel {
         let sigma_open = self.models.sigma_open[s.index()].ok_or("no sigma at the open")?;
         let risk = (entry - draft.stop_px).abs();
         let slip = draft.stop_px * self.inputs.cfg.policy.exec.stop_slippage_bps / 1e4;
+        // The conditional entry model (docs/07 §6.2): paths start at the last close and must reach the entry
+        // before it expires; one day type per antithetic pair, in proportion to the posterior.
+        let entry_stage = (cfg.outcome_entry_model == OutcomeEntryModel::Conditional
+            && cfg.outcome_method == OutcomeMethod::MonteCarlo)
+            .then(|| EntryStage {
+                last_px: draft.ref_px,
+                kind: match draft.entry {
+                    EntrySpec::Market => EntryKind::AtMarket,
+                    EntrySpec::Limit { .. } => EntryKind::Fall,
+                    EntrySpec::StopLimit { .. } => EntryKind::Rise,
+                },
+                window_min: draft.expiry.minutes_since(draft.created).max(0) as u32,
+                weights: ctx.day_type.probs.map(|p| p.p),
+                type_paths: &ctx.day_type.type_drift_paths,
+            });
         let req = OutcomeRequest {
             side: draft.side,
             entry,
@@ -119,17 +138,27 @@ impl Kernel {
             shocks: Shocks::StudentT(cfg.outcome_t_dof),
             pairs: cfg.outcome_pairs,
             stop_slip_r: if risk > 0.0 { slip / risk } else { 0.0 },
+            entry_stage,
         };
         let tag = hash_tag(&format!("{}@{}", strategy.id, strategy.version));
         let key = RngKey::outcome(self.inputs.cfg.seed, s, ctx.as_of, tag);
         let raw = estimate_outcome(&req, cfg.outcome_method, &key).map_err(|e| e.to_string())?;
         let p = self.models.calibrator.calibrate(&strategy.id, raw.p_target);
-        Ok(finish_estimate(
-            &raw,
-            p,
-            draft.est_cost_per_share,
-            draft.r_per_share,
-        ))
+        let mut evidence = Vec::new();
+        if p.status == CalibrationStatus::Uncalibrated
+            && let Some(l) = self.models.calibrator.level()
+        {
+            let note = "level correction below 20 pooled cases: p = p_raw + w0·δ0";
+            evidence.push(Evidence::info("calibration.level_delta", Some(l.delta)).with_note(note));
+            evidence.push(Evidence::info("calibration.level_weight", Some(l.weight)));
+            evidence.push(Evidence::info("calibration.level_n", Some(f64::from(l.n))));
+        }
+        if raw.low_entry_support {
+            let note = "fewer than 256 simulated paths entered: the estimate is the immediate one";
+            evidence.push(Evidence::info("outcome.low_entry_support", raw.p_entry).with_note(note));
+        }
+        let est = finish_estimate(&raw, p, draft.est_cost_per_share, draft.r_per_share);
+        Ok((est, evidence))
     }
 
     /// Runs every eligible strategy on every eligible candidate: setups that passed rows 1–7, the
@@ -176,7 +205,11 @@ impl Kernel {
                                 AbstainCode::NoSetup,
                                 vec![Evidence::info("outcome.error", None).with_note(e)],
                             )),
-                            Ok(outcome) => Ok((draft, outcome)),
+                            Ok((outcome, evidence)) => {
+                                let mut draft = draft;
+                                draft.evidence.extend(evidence);
+                                Ok((draft, outcome))
+                            }
                         },
                     },
                 };

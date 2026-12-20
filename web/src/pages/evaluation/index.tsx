@@ -9,7 +9,7 @@ import { sessionBars } from '../../lib/adapt/evaluation.ts';
 import { ApiError, useRunId } from '../../lib/api.ts';
 import { int, moneySigned } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
-import { isExercise, resultNotice } from '../../lib/notice.ts';
+import { isExercise, isNullMarket, resultNotice } from '../../lib/notice.ts';
 import { useTrades } from '../../lib/queries.ts';
 import { formatDateTime, formatDay } from '../../lib/time.ts';
 import { EquityChart } from '../../ui/charts/EquityChart.tsx';
@@ -126,7 +126,7 @@ export default function EvaluationPage() {
   const notice =
     run === CURRENT && meta.data && meta.data.active_run?.run_id === info.data?.config.id
       ? meta.data.notice
-      : resultNotice(isExercise(info.data?.config));
+      : resultNotice(isExercise(info.data?.config), isNullMarket(info.data?.config));
   const subtitle = (
     <>
       {label ? `${label} · ` : ''}

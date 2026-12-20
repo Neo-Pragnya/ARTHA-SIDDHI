@@ -154,12 +154,14 @@ Calibration needs the outcome of **every** plan, funded or not, real or shadow (
 | `NotEntered` | The entry condition was never met before expiry |
 | `Target` | Entered; the first target was reached before the stop |
 | `Stop` | Entered; the stop was reached first (same-bar rules of §3.5 apply) |
-| `Timeout` | Entered; neither by the time stop; result marked at that minute's close |
+| `Timeout` | Entered; neither by the time stop (or the session close); a one-share market sell at the last close: `max(c − half spread, min(l, c))` on the tick (sell down), with `c` and `l` the last bar's close and low and the half spread from that minute's quote, else the symbol's last valid quote (WP-44) |
 
 ```rust
 pub enum ShadowOutcome { NotEntered, Target, Stop, Timeout }
 pub struct PlanResolution { pub plan: PlanId, pub resolved: Ts, pub outcome: ShadowOutcome, pub r: f64, pub mae_r: f64, pub mfe_r: f64, pub entered: Option<Ts> }
 ```
+
+Before WP-44 a timeout was marked at the close itself, so a shadow case beat the broker's market exit by half a spread on every timeout; the null-market check found it (paired over development seeds 11–90, shadow minus real trade +0.043 R on timeouts against +0.006 R on stops). The exit now pays the spread as the broker's market exit does.
 
 `PlanResolution` is a core type and is emitted as `OutputBody::PlanResolved(PlanResolution)`; resolutions are stored in a `resolutions` table (`run_id, plan_id, json`). The shadow tracker shares no state with the real broker.
 

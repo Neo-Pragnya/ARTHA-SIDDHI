@@ -184,6 +184,32 @@ fn frequency_baseline_by_hand() {
 }
 
 #[test]
+fn regime_brier_and_climatology_by_hand() {
+    // Truth: 4 Bull, 4 Chop, 4 Bear sessions. Climatology is (1/3, 1/3, 1/3, 0).
+    let truth = truth();
+    let oracle = truth_report(&truth, &oracle(&truth));
+    assert!(oracle.regime_brier < 1e-12);
+    assert!((oracle.regime_brier_uniform - 0.75).abs() < 1e-12);
+    assert!((oracle.regime_brier_climatology - (1.0 - 3.0 / 9.0)).abs() < 1e-12);
+    assert!((oracle.regime_log_loss_climatology - 3f64.ln()).abs() < 1e-12);
+    assert!((oracle.regime_accuracy_climatology - 4.0 / 12.0).abs() < 1e-12);
+    // The climatology forecast itself scores exactly the climatology reference.
+    let clim = record_from(
+        &truth,
+        |_, _| [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, 0.0],
+        |t| SymbolInference::new(t.symbol),
+    );
+    let r = truth_report(&truth, &clim);
+    assert!((r.regime_brier - r.regime_brier_climatology).abs() < 1e-12);
+    assert!((r.regime_log_loss - r.regime_log_loss_climatology).abs() < 1e-12);
+    // Uniform: Brier 0.75 whatever the truth.
+    let uni = record_from(&truth, |_, _| [0.25; 4], |t| SymbolInference::new(t.symbol));
+    assert!((truth_report(&truth, &uni).regime_brier - 0.75).abs() < 1e-12);
+    // Day type: counts 8, 7, 7, 7, 7 over 36 symbol-days, so the most frequent class is right 8/36 of the time.
+    assert!((oracle.day_type[0].top1_climatology - 8.0 / 36.0).abs() < 1e-12);
+}
+
+#[test]
 fn sessions_without_record_are_skipped() {
     let truth = truth();
     let mut rec = oracle(&truth);

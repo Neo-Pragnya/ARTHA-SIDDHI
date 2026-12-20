@@ -10,7 +10,9 @@ Streaming indicators, bar aggregation and feature assembly (docs/06 §1–5). Pu
   `HvParkinson`, `HvGarmanKlass`, `HvRogersSatchell`, `HvYangZhang`, `EwmaVar`, `RealizedVar`, `SessionVwap`,
   `RvolTod`, `EfficiencyRatio`, `Pivots`, `OpeningRange`; `Aggregator` (1m → 5m, 15m, 1d).
 - `ring::{Ring, MonoDeque, Window}`: fixed buffers allocated once.
-- `SymbolState`: `new(info, cfg)`, `warm_up(daily, minute_sessions, benchmark_daily)`, `on_session_open(day)`,
+- `SymbolState`: `new(info, cfg)`, `warm_up(daily, minute_sessions, benchmark_daily)` (since WP-44 the same as
+  `warm_up_session` for each minute session, then `warm_up_daily(daily, benchmark_daily)`; the streamed warm-up
+  calls the two halves; a test shows the order does not change any feature), `on_session_open(day)`,
   `set_vol_context(sigma_day, cum_share)`, `set_halted(bool)`, `on_minute(bar, quote, min_of_session)`,
   `on_session_close(day, benchmark_ret)`, `features()`, `bars(tf)`, `indicator_series(tf, set)`.
 - `FeatureConfig` (retention, opening range, rvol days, pivot strength, EWMA λ), `IndicatorSet`, `IndicatorSeries`.

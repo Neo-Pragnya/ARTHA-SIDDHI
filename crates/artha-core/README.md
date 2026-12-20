@@ -14,8 +14,8 @@ See [CODEMAP.md](../../CODEMAP.md) for every item. Modules:
 | `screener`, `inference` | `Evidence`, `ScreenerCandidate`; `MarketRegime`, `Prob`, `DayTypePosterior`, `VolForecast`, `OutcomeEstimate` |
 | `plan`, `risk`, `order`, `ledger`, `trade` | `TradePlan`, `AllocationDecision`, `RiskDecision`, `OrderIntent`, `Fill`, `LedgerEntry`, `PortfolioSnapshot`, `Trade`, `PlanResolution` |
 | `events`, `run` | `InputEvent` (+ `order_key`), `Command`, `OutputEvent`/`OutputBody`; `RunConfig` (+ `compute_hash`), `RunInfo` |
-| `config`, `cost` | `MarketConfig`, `Policy`/`BucketWindow`, `StrategiesConfig`, `SiddhiConfig`, `ArthaConfig`; `ExecConfig`, `impact`, `fill_fees`, `estimate_round_trip` |
-| `eval`, `truth` | `EvalSummary`, `GroupStats`, `CalibrationReport`, `TruthReport`, `BacktestReport`; `TruthSession` |
+| `config`, `cost` | `MarketConfig` (with `drift_scale`), `MarketPreset` (`standard`, `hard`, `null`), `HARD_DRIFT_SCALE`, `market_label`, `Policy`/`BucketWindow`, `StrategiesConfig`, `SiddhiConfig`, `ArthaConfig`; `ExecConfig`, `impact`, `fill_fees`, `estimate_round_trip` |
+| `eval`, `truth` | `EvalSummary`, `GroupStats`, `CalibrationReport`, `TruthReport`, `BacktestReport`; `SYNTHETIC_NOTICE`, `NULL_MARKET_NOTICE`, `EXERCISE_NOTICE`, `notice_for(exercise, null_market)`; `TruthSession` |
 | `rng` | Addressed random streams: `stream_seed`, `stream_rng`, `hash_tag`, tag constants `rng::tag::*` |
 | `num`, `prelude`, `samples` | `NaN` guards; one-line import; builders of every type (feature `samples`) |
 
@@ -23,6 +23,7 @@ Features: `openapi` (default) derives `utoipa::ToSchema`; `samples` exposes the 
 
 ## Invariants
 
+- WP-47 added `OutcomeEntryModel`, `OutcomeEstimate.p_entry` (omitted when `None`), `DayTypePosterior.type_drift_paths` (not serialised), `SiddhiConfig` keys `regime_label_vol_se`, `regime_prob_floor`, `outcome_entry_model` (version 2), the truth report's climatology and Brier fields (`#[serde(default)]`), and `run::DEFAULT_BURN_IN_SESSIONS = 20`.
 - Frozen: changes only through [contract-changes.md](../../docs/plan/contract-changes.md).
 - Wire: snake_case; data-carrying enums tagged `"type"`; `Ts` RFC 3339 UTC with milliseconds; `Money` as dollars (≤ 6 decimals); missing is `null`, never `NaN` (use `num::finite`).
 - `Money` is integer micro-dollars; operators saturate, `checked_*` report overflow.

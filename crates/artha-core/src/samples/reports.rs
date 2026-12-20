@@ -18,6 +18,7 @@ pub fn day_type_posterior() -> DayTypePosterior {
         probs: [prob(); 5],
         best: vec![fit],
         drift_path: vec![0.01, 0.02],
+        type_drift_paths: Vec::new(),
         temperature: 1.5,
     }
 }
@@ -87,6 +88,8 @@ pub fn calibration_report() -> CalibrationReport {
             n: 40,
             brier: 0.22,
             brier_baseline: 0.24,
+            offset_delta: 0.02,
+            offset_weight: 40.0 / 90.0,
         }],
         status_counts: vec![StatusCount {
             status: CalibrationStatus::Shrunk,
@@ -104,6 +107,11 @@ pub fn truth_report() -> TruthReport {
         regime_accuracy: 0.8,
         regime_log_loss: 0.5,
         regime_log_loss_uniform: 1.386,
+        regime_log_loss_climatology: 1.13,
+        regime_accuracy_climatology: 0.6,
+        regime_brier: 0.3,
+        regime_brier_uniform: 0.75,
+        regime_brier_climatology: 0.56,
         regime_persistence_accuracy: 0.75,
         regime_mean_delay: None,
         labeller: Confusion {
@@ -118,6 +126,7 @@ pub fn truth_report() -> TruthReport {
             log_loss_uniform: 1.609,
             log_loss_freq: 1.5,
             top1: 0.4,
+            top1_climatology: 0.4,
         }],
         episode_top1: 0.5,
         episode_log_loss: 1.4,

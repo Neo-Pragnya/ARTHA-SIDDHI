@@ -236,8 +236,28 @@ pub struct DayTypePosterior {
     pub best: Vec<TemplateFit>,
     /// Posterior-mean drift per remaining 5-minute step, in units of `sigma_day`.
     pub drift_path: Vec<f64>,
+    /// Drift per remaining 5-minute step of each day type (in `PatternKind::INTRADAY` order, units of `sigma_day`):
+    /// the within-class template-weighted mean, so `drift_path = Σ_k probs[k].p·type_drift_paths[k]`. Input of the
+    /// entry-conditional outcome simulation (docs/07 §6.2); kept in memory only, never on the wire. Empty for a
+    /// class with zero probability.
+    #[serde(skip)]
+    #[cfg_attr(feature = "openapi", schema(ignore))]
+    pub type_drift_paths: Vec<Vec<f64>>,
     /// Temperature applied to the likelihoods.
     pub temperature: f64,
+}
+
+/// Where the simulated paths of an outcome estimate start (docs/07 §6.2, `siddhi.outcome_entry_model`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum OutcomeEntryModel {
+    /// Paths start at the entry price at plan time, every path entered (the Phase 1 model).
+    #[default]
+    Immediate,
+    /// Paths start at the last close, enter only if they reach the entry before its expiry, with a day type per
+    /// path; probabilities and R statistics are conditional on entry, and `p_entry` is reported.
+    Conditional,
 }
 
 /// How an outcome estimate was computed.
@@ -286,4 +306,9 @@ pub struct OutcomeEstimate {
     pub drift_used: f64,
     /// Volatility used by the estimate.
     pub sigma_used: f64,
+    /// Share of simulated paths that reached the entry before its expiry, under the `conditional` entry model
+    /// (docs/07 §6.2); absent under `immediate`. `p_target`, `p_stop`, `p_timeout` and the R statistics are then
+    /// conditional on entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p_entry: Option<f64>,
 }

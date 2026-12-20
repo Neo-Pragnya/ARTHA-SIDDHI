@@ -26,4 +26,4 @@ pub mod tables;
 pub mod universe;
 
 pub use market::SyntheticMarket;
-pub use provider::{MarketProvider, SessionData, WarmupData};
+pub use provider::{MarketProvider, SessionData, WarmupData, WarmupSink};

@@ -7,9 +7,11 @@ import { defaultRunBody, SEED, SESSIONS, UNIVERSE } from './run-body.ts';
  * market:
  *
  * (a) A default-configuration run, played unpaced to its end. Every screen is checked against what the server
- *     really produced: no real plans with today's uncalibrated defaults, but shadow plans (marked rows, shadow
- *     reason and resolution, no size or gate sections), abstentions linked to them, and the burn-in summary in the
- *     calibration panel. axe checks every screen in both themes.
+ *     really produced: real and shadow plans as the server lists them (a shadow plan shows a marked row, shadow
+ *     reason and resolution, no size or gate sections), abstentions and their links, and the burn-in summary in the
+ *     calibration panel. With 20 burn-in sessions (WP-47) seed 7's three reported sessions have no setup at all:
+ *     no real or shadow plan, every abstention `no_setup`; the screens then show their empty states. axe checks
+ *     every screen in both themes.
  * (b) An exercise-preset run created through the Lab form: commands while it is paused at the first scans (manual
  *     order and its gate decision, cancel, close, kill switch), then played unpaced to its end; every screen shows
  *     orders, fills, a ledger and trades, the EXERCISE mark sits in the global bar and the exercise notice is the
@@ -127,7 +129,7 @@ test('(a) Desk: the last scan by ticker, the run completed, no EXERCISE mark', a
   if (scan.candidates.length > 0) await expect(rows.first()).toContainText(scan.candidates[0]?.ticker ?? '');
 });
 
-test('(a) Plans: no real plans; the Shadow view lists marked shadow plans with reason and resolution, no size or gate', async ({
+test('(a) Plans: real and shadow plans as the server has them; a shadow plan shows reason and resolution, no size or gate', async ({
   page,
 }) => {
   const real = await data<unknown[]>(page.request, `/runs/${runA}/plans?limit=500&shadow=exclude`);
@@ -135,8 +137,9 @@ test('(a) Plans: no real plans; the Shadow view lists marked shadow plans with r
     page.request,
     `/runs/${runA}/plans?limit=500&shadow=only`,
   );
-  expect(shadow.length, 'the default run keeps shadow plans').toBeGreaterThan(0);
-  tickerA = shadow[0]?.ticker ?? '';
+  const scan = await data<{ candidates: { ticker: string }[] }>(page.request, `/runs/${runA}/screener`);
+  tickerA = shadow[0]?.ticker ?? scan.candidates[0]?.ticker ?? '';
+  expect(tickerA, 'a ticker for the Symbol screen').not.toBe('');
   const table = page.getByRole('table', { name: 'Plans', exact: true });
 
   await page.goto('/plans?day=all');
@@ -147,6 +150,10 @@ test('(a) Plans: no real plans; the Shadow view lists marked shadow plans with r
 
   await views.getByRole('button', { name: /^Shadow/ }).click();
   await expect(page).toHaveURL(/shadow=shadow/);
+  if (shadow.length === 0) {
+    await expect(page.getByText('No shadow plans for all sessions.')).toBeVisible();
+    return;
+  }
   await expect(table.locator('tbody tr.as-row-shadow')).toHaveCount(shadow.length);
   const first = table.locator('tbody tr').first();
   await expect(first.getByTestId('shadow-status')).toBeVisible();
@@ -164,7 +171,13 @@ test('(a) Plans: no real plans; the Shadow view lists marked shadow plans with r
 test('(a) Abstentions: an abstention links to its shadow plan', async ({ page }) => {
   const abst = await data<{ plan: number | null; code: string }[]>(page.request, `/runs/${runA}/abstentions?limit=500`);
   const linked = abst.filter((a) => a.plan !== null);
-  expect(linked.length, 'abstentions linked to shadow plans').toBeGreaterThan(0);
+  if (linked.length === 0) {
+    // No setup became a shadow plan (seed 7 after 20 burn-in sessions): no abstention links to one.
+    await page.goto('/plans?day=all&tab=abstentions');
+    await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
+    await expect(page.getByTestId('abstention-plan-link')).toHaveCount(0);
+    return;
+  }
   // Most abstentions are "no setup"; the linked ones carry the shadow reason as their code.
   await page.goto(`/plans?day=all&tab=abstentions&code=${linked[0]?.code}`);
   await page.getByTestId('abstention-plan-link').first().click();
@@ -225,6 +238,10 @@ test('(b) Lab: a new exercise run from the form; the EXERCISE mark sits next to 
   await page.getByRole('button', { name: 'New paper run' }).click();
   const form = page.getByRole('form', { name: 'New paper run' });
   await expect(form.getByTestId('burn-in-input')).toHaveValue(String(defaults.burn_in_sessions));
+  // Seed 7 has no setup in its three reported sessions after the default 20 burn-in sessions (WP-47); this run is
+  // about orders, fills, the ledger and a funded plan's trail, so it keeps 5 burn-in sessions, as the API trading
+  // tests do (docs/plan/contract-changes.md).
+  await form.getByTestId('burn-in-input').fill('5');
   await form.getByLabel('Seed').fill(String(SEED));
   await form.getByLabel('Sessions', { exact: true }).fill(String(SESSIONS));
   await form.getByLabel('Universe size').fill(String(UNIVERSE));

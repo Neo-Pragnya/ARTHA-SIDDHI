@@ -58,6 +58,8 @@ make determinism  # the double-run, speed and shifted-future tests
 make bench        # criterion benchmarks against the stored baselines
 make e2e          # build the console, start the binary at a fixed seed, run Playwright
 make docs-site    # build website/ and run the link checker
+make market-stats # statistical targets of 05 §11 and the null market's generator test (slow, release)
+make null-market  # the null-market checks of §5 rule 9 (slow, release; not part of make check or make gate)
 make gate         # all of the above except bench
 ```
 
@@ -73,6 +75,10 @@ CI (GitHub Actions): `rust` (fmt, clippy, tests, contracts, determinism), `web` 
 6. The number of configurations tried is recorded and used in the deflated Sharpe ([11 §4](11-evaluation-and-backtest.md)).
 7. Same-bar ambiguity is resolved against the strategy.
 8. A result on the synthetic market is a statement about the code and the generator, not about any real market. Reports print this line.
+9. **Nothing may find an edge on the null market** (WP-44, [ADR 017](adr/README.md)). With `market.drift_scale = 0` ([05 §4.1](05-mock-market.md)) every directional term of the generator is off, so an edge reported there comes from look-ahead, optimistic fills or a counting error. `make null-market` (slow, not part of `make check`; `crates/artha-engine/tests/null_market.rs`, seeds 1–10 × 60 sessions × 200 symbols) runs two checks:
+   - **Check 1, the exercise preset on the null market.** R before costs is each trade valued at the quote mids of its entry and exit minutes, in units of its plan's risk per share; R after costs is the trade's own `r`. (C1) The 90 % stationary-bootstrap interval of the mean R before costs contains 0. (C2) The mean R after costs is below 0. (C3) The mean R of entered shadow and real cases (one share, valued at mids) is within 3 clustered standard errors of minus their mean cost in R, i.e. within 3 SE of zero at mids; at least 90 % of trades must be priced at mids.
+   - **Check 2, the default configuration on the null market.** More than 0.05 trades per session, or an expectancy interval wholly above 0, fails.
+   A failure of either check is a defect to find and fix with a test that fails without the fix; the bounds are not moved.
 
 ## 6. Phase 1 acceptance
 
@@ -80,7 +86,7 @@ CI (GitHub Actions): `rust` (fmt, clippy, tests, contracts, determinism), `web` 
 |---|---|---|
 | A1 | `make gate` passes on a clean checkout | Command output |
 | A2 | `artha serve` starts in under 3 s and serves the console | Start log |
-| A3 | A paper run of 2 sessions on seed 7 at 600× completes; candidates, plans, decisions, orders, fills, trades and evaluation are non-empty and consistent with each other | End-to-end test |
+| A3 | A paper run of 3 sessions on seed 7 at 600× completes; candidates, plans, decisions, orders, fills, trades and evaluation are non-empty and consistent with each other | End-to-end test |
 | A4 | Pause, step by minute, scan and bucket, and speed changes work and do not change the run hash | Determinism test |
 | A5 | Every plan in A3 has a trail: allocation, decision with all checks, and either orders or a rejection reason | API test |
 | A6 | Ledger properties 1–8 hold over 20 seeds × 20 sessions | Property/backtest test |
@@ -90,5 +96,6 @@ CI (GitHub Actions): `rust` (fmt, clippy, tests, contracts, determinism), `web` 
 | A10 | Each of the eight console screens renders with typical, empty and error data, passes axe, and works by keyboard | Playwright |
 | A11 | The documentation site builds with zero broken links | Link checker |
 | A12 | No outbound network call occurs during any test | Test run with the network denied where the platform allows; code search for clients |
+| A13 | On the null market nothing finds an edge: `make null-market` passes both checks of §5 rule 9 (WP-44) | `make null-market` output |
 
 A8 and A9 are statements about the pipeline on synthetic data. They show that inference carries information and that calibration works; they are not evidence of an edge.

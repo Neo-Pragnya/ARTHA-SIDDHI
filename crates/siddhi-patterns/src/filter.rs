@@ -183,22 +183,29 @@ impl DayTypeFilter {
 
         let best = self.best_templates();
 
-        // Template weights: class posterior times the within-class tempered share.
+        // Template weights: class posterior times the within-class tempered share. Each class's own drift path
+        // (the within-class share alone) is kept beside it for the entry-conditional outcome (docs/07 §6.2).
         let mut drift_path = vec![0.0; STEPS - self.step];
+        let mut type_drift_paths: Vec<Vec<f64>> = vec![Vec::new(); BANK.ranges.len()];
         for (k, range) in BANK.ranges.iter().enumerate() {
             if post[k] <= 0.0 {
                 continue;
             }
+            let mut own = vec![0.0; STEPS - self.step];
             for i in range.clone() {
-                let w = post[k] * (self.llr[i] / t - class_lse[k]).exp();
+                let share = (self.llr[i] / t - class_lse[k]).exp();
+                let w = post[k] * share;
                 if w == 0.0 {
                     continue;
                 }
                 let path = &BANK.templates[i].path;
-                for (d, j) in drift_path.iter_mut().zip(self.step..STEPS) {
-                    *d += w * (path[j + 1] - path[j]);
+                for ((d, o), j) in drift_path.iter_mut().zip(own.iter_mut()).zip(self.step..STEPS) {
+                    let step = path[j + 1] - path[j];
+                    *d += w * step;
+                    *o += share * step;
                 }
             }
+            type_drift_paths[k] = own;
         }
 
         DayTypePosterior {
@@ -206,6 +213,7 @@ impl DayTypeFilter {
             probs,
             best,
             drift_path,
+            type_drift_paths,
             temperature: t,
         }
     }
@@ -379,6 +387,17 @@ mod tests {
             / 36.0;
         let expect = 0.05 * spike_mean_end + 0.10 * 1.75 - 0.15 * spike_mean_end - 0.20 * 1.75;
         assert!((total - expect).abs() < 1e-9, "{total} vs {expect}");
+        // Each class's own path, weighted by the class probabilities, gives back the posterior-mean path.
+        assert_eq!(p.type_drift_paths.len(), 5);
+        for (j, d) in p.drift_path.iter().enumerate() {
+            let mix: f64 = (0..5).map(|k| p.probs[k].p * p.type_drift_paths[k][j]).sum();
+            assert!((mix - d).abs() < 1e-12, "step {j}: {mix} vs {d}");
+        }
+        let up: f64 = p.type_drift_paths[1].iter().sum();
+        assert!(
+            (up - 1.75).abs() < 1e-9,
+            "TrendUp's own path ends at its mean amplitude, {up}"
+        );
     }
 
     #[test]

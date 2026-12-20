@@ -76,5 +76,7 @@ pub fn outcome_analytic(req: &OutcomeRequest) -> Result<RawOutcome, ModelError> 
         drift_used: drift,
         sigma_used: sigma,
         method: OutcomeMethod::Analytic,
+        p_entry: None,
+        low_entry_support: false,
     })
 }
