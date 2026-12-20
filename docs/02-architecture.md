@@ -73,7 +73,7 @@ artha-core
 
 - Every crate depends on `artha-core`. A pure crate may depend on a pure crate to its left on the same line; it never depends on `artha-engine`, `artha-store` or `artha-api`.
 - `siddhi-*` crates never depend on `artha-*` crates other than `artha-core`. This keeps the intelligence reusable.
-- `artha-market` is used by the engine at run time and by other crates **only as a dev-dependency** (to generate test data).
+- `artha-market` is used by the engine at run time and by other crates **only as a dev-dependency** (to generate test data). One exception: `artha-api` regenerates the bars, catalysts and halts of a run from its seed (bars are not stored), through `artha_engine::market_for` with truth generation disabled, and cuts them at the run's clock.
 - Only `artha-store`, `artha-api` and `bins/artha` may use `tokio`, files, sockets or the wall clock.
 - Cross-crate types live in `artha-core`. If two crates need a type, it moves to core; crates do not re-export each other's types.
 
