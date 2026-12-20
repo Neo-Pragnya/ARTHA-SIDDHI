@@ -77,15 +77,21 @@ pub fn unit_cost(entry: &EntrySpec, ask: Option<f64>, policy: &Policy) -> Option
 /// What is left to spend while sizing: taken from a view, consumed by the allocator as it funds plans.
 #[derive(Debug, Clone)]
 pub(crate) struct Budget {
-    pub available: Money,
-    pub bucket_room: Vec<(BucketId, Money)>,
-    pub risk_room: Money,
-    pub symbols: BTreeSet<SymbolId>,
-    pub max_slots: usize,
+    /// Cash still available, micro-dollars.
+    pub(crate) available: Money,
+    /// Room left in each bucket's envelope.
+    pub(crate) bucket_room: Vec<(BucketId, Money)>,
+    /// Open risk still allowed.
+    pub(crate) risk_room: Money,
+    /// Symbols holding a position slot.
+    pub(crate) symbols: BTreeSet<SymbolId>,
+    /// `max_open_positions`.
+    pub(crate) max_slots: usize,
 }
 
 impl Budget {
-    pub fn from_view(pf: &PortfolioView<'_>, policy: &Policy) -> Self {
+    /// The budget of the portfolio as it is.
+    pub(crate) fn from_view(pf: &PortfolioView<'_>, policy: &Policy) -> Self {
         let bucket_room = pf
             .buckets
             .iter()
@@ -114,19 +120,21 @@ impl Budget {
         }
     }
 
-    pub fn room(&self, id: BucketId) -> Money {
+    /// Room left in bucket `id` (zero if unknown).
+    pub(crate) fn room(&self, id: BucketId) -> Money {
         self.bucket_room
             .iter()
             .find(|(b, _)| *b == id)
             .map_or(Money::ZERO, |(_, m)| *m)
     }
 
-    pub fn slots_full_for(&self, symbol: SymbolId) -> bool {
+    /// True when funding `symbol` would need a slot and none is left.
+    pub(crate) fn slots_full_for(&self, symbol: SymbolId) -> bool {
         !self.symbols.contains(&symbol) && self.symbols.len() >= self.max_slots
     }
 
     /// Consumes what a funded decision commits.
-    pub fn consume(&mut self, plan: &TradePlan, unit: i64, d: &AllocationDecision) {
+    pub(crate) fn consume(&mut self, plan: &TradePlan, unit: i64, d: &AllocationDecision) {
         let spent = times(d.qty, unit);
         self.available -= spent;
         if let Some((_, room)) = self.bucket_room.iter_mut().find(|(b, _)| *b == plan.bucket) {
