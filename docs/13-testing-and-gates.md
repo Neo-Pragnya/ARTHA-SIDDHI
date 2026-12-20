@@ -60,7 +60,8 @@ make e2e          # build the console, start the binary at a fixed seed, run Pla
 make docs-site    # build website/ and run the link checker
 make market-stats # statistical targets of 05 §11 and the null market's generator test (slow, release)
 make null-market  # the null-market checks of §5 rule 9 (slow, release; not part of make check or make gate)
-make cases        # the case library (11 §10): every case passes its expectations and stored hash, the catalogue is complete, the example pages are current
+make cases        # the case library (11 §10): every case passes its expectations and stored hash, the catalogue is complete, the example pages are current (make case-docs-check)
+make case-docs    # regenerate the example pages (docs/examples, docs/assets/cases) from real case runs
 make gate         # all of the above except bench
 ```
 

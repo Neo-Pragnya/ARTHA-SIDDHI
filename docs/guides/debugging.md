@@ -239,8 +239,13 @@ artha case run fill.stop_gap
 artha case run fill.stop_gap --dump fill          # every fill row as a JSON line (any row kind; `unit` for a unit case)
 artha case run path/to/my_case.toml --keep        # a case file anywhere; --keep stores the runs for the console
 artha case check --group fill                     # one line per case, then the totals
-make cases                                        # the whole library and the catalogue check
+make cases                                        # the whole library, the catalogue check and the stale-page check
+make case-docs                                    # regenerate the example pages after a case or behaviour change
 ```
+
+Every case has a worked page in [docs/examples](../examples/README.md): the setup, the commands, each step of the run with its numbers (plans, sizing bounds, abstentions, risk decisions with all 27 checks, orders, fills with the bar they filled on, ledger entries, trades), the expectation table and the rule. When a case fails, its page shows what it produced when it last passed, so a diff of the `--dump` rows against the page shows what changed. `make case-docs-check` (part of `make cases`) fails when a page differs from what `artha case doc` would write now. After an intended change, run `make case-docs` and commit the pages with it.
+
+For backtests (seeds, markets, `--set`, sweeps, `artha compare`, `artha reproduce`, keep-events and timing), see the [backtesting guide](backtesting.md).
 
 A case that fails with `output hash differs from the stored one` while its expectations still hold means the run's behaviour changed: compare the rows with `--dump`, and if the change is intended, `artha case bless <id>` after review. A case's expectations are matched against rows, not the raw events; the row kinds and their joined fields are in [11 §10.2](../11-evaluation-and-backtest.md).
 

@@ -32,7 +32,8 @@ body carries `meta.synthetic = true`: Phase 1 runs on the synthetic market only,
   `runner` (`execute`, `run_case`, `run_all`, stored hashes), `rows` (`RunRecord`, the 24 row kinds),
   `matcher` (dotted keys, also keys that contain dots; `EPS = 5e-7`; the reserved `at` key),
   `unit::REGISTRY` (the unit cases), `catalogue` (`members`, `check_with`, `load_excuses` for
-  `cases/uncovered.toml`, `is_enum_member`), `doc` (the generated example pages). Routes `GET /cases`,
+  `cases/uncovered.toml`, `is_enum_member`), `doc` (the generated example pages: blocks, catalogue,
+  path charts) and `steps` (WP-46b: the "what happens" lines and the risk-check tables of a block). Routes `GET /cases`,
   `GET /cases/{id}`, `POST /cases/{id}/run`. Every list route takes `offset` and returns `meta.total`.
 - `openapi::document()`: the utoipa document committed as `web/openapi.json` (`artha openapi --check`).
 - `console` (feature `console`, default): web/dist embedded with SPA fallback; `assets/` cached as
@@ -72,7 +73,9 @@ cargo test -p artha-api   # unit tests; tests/rest.rs (every endpoint validated 
                           # console.rs (the WP-33 console needs, one test per item),
                           # clock.rs, ws.rs (order, gap recovery, slow client), determinism.rs,
                           # methods.rs (--set, sweeps, compare, reproduce),
-                          # library.rs (catalogue completeness, shows links)
+                          # library.rs (catalogue completeness, shows links),
+                          # example_pages.rs (one block per case, no orphans)
 cargo test -p artha       # CLI: backtest report, start-up < 3 s, bind refusal, openapi --check
-make contracts determinism cases
+make contracts determinism cases        # cases includes case-docs-check (pages current)
+make case-docs                          # regenerate docs/examples and docs/assets/cases after a change
 ```
