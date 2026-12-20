@@ -1,8 +1,8 @@
 //! Times one backtest of `SYMBOLS × SESSIONS` (default 200 × 60, with the default 5 burn-in sessions)
 //! against the docs/02 §10 budget (≤ 20 s), and the burn-in alone (≤ 2 s for 5 × 200): the time to a
 //! ready kernel with `BURN_IN` burn-in sessions minus the time with none. Run with
-//! `cargo run --release -p artha-engine --example backtest_budget [symbols sessions burn_in]`;
-//! measure memory with `/usr/bin/time -l`. Results are on a synthetic market.
+//! `cargo run --release -p artha-engine --example backtest_budget [symbols sessions burn_in history_days]`;
+//! measure memory with `/usr/bin/time -l` (the docs/02 §10 memory row is for 10 days of minute history). Results are on a synthetic market.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stdout, missing_docs)]
 
 use artha_core::ids::RunId;
@@ -22,6 +22,9 @@ fn main() {
     cfg.market.universe_size = symbols;
     cfg.sessions = sessions;
     cfg.burn_in_sessions = burn_in;
+    if let Some(days) = args.get(3) {
+        cfg.market.intraday_history_days = *days;
+    }
     let cfg = cfg.with_hash().unwrap();
     let ready = |c: &artha_core::run::RunConfig| {
         let t = Instant::now();
