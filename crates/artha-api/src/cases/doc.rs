@@ -8,8 +8,8 @@
 use super::catalogue::Excuse;
 use super::file::{CaseEntry, Level};
 use super::matcher::{ExpectResult, lookup};
-use super::rows::{Row, RunRecord};
 use super::runner::Executed;
+use super::steps::{check_tables, fmt_val, steps};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -38,26 +38,6 @@ fn link(shows: &str) -> String {
         .map_or_else(|| shows.to_owned(), |s| format!("../{s}"))
 }
 
-fn fmt_val(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Number(n) => n.as_f64().map_or_else(
-            || n.to_string(),
-            |x| {
-                if x.fract() == 0.0 && x.abs() < 1e15 {
-                    format!("{x:.0}")
-                } else {
-                    let t = format!("{x:.4}");
-                    let t = t.trim_end_matches('0').trim_end_matches('.');
-                    if t == "-0" { "0".to_owned() } else { t.to_owned() }
-                }
-            },
-        ),
-        Value::Null => "–".into(),
-        other => other.to_string(),
-    }
-}
-
 fn keys_text(m: &BTreeMap<String, Value>) -> String {
     m.iter()
         .map(|(k, v)| format!("`{k}` = {}", fmt_val(v)))
@@ -68,14 +48,17 @@ fn keys_text(m: &BTreeMap<String, Value>) -> String {
 fn table(results: &[ExpectResult]) -> String {
     let mut s = String::from("| Kind | Expected | Observed | Result | Rule |\n|---|---|---|---|---|\n");
     for r in results {
-        let obs = match &r.observed {
-            Value::Object(m) => m
-                .iter()
-                .map(|(k, v)| format!("`{k}` = {}", fmt_val(v)))
-                .collect::<Vec<_>>()
-                .join(", "),
+        let mut obs = match &r.observed {
+            Value::Object(m) => keys_text(&m.clone().into_iter().collect()),
             other => fmt_val(other),
         };
+        let mut exp = keys_text(&r.expected);
+        // The default count is "at least one row"; any other count is shown with the rows matched.
+        if r.count != serde_json::json!({"min": 1}) || r.expected.is_empty() {
+            let sep = |t: &str| if t.is_empty() { "" } else { ", " };
+            exp = format!("{exp}{}rows: {}", sep(&exp), fmt_val(&r.count));
+            obs = format!("{obs}{}rows: {}", sep(&obs), r.matched);
+        }
         let _ = writeln!(
             s,
             "| {}{} | {} | {} | {} | {} |",
@@ -85,7 +68,7 @@ fn table(results: &[ExpectResult]) -> String {
             } else {
                 format!(" ({})", r.run)
             },
-            keys_text(&r.expected).replace('|', "\\|"),
+            exp.replace('|', "\\|"),
             obs.replace('|', "\\|"),
             if r.passed { "pass" } else { "**fail**" },
             r.note.replace('|', "\\|").replace('\n', " ")
@@ -94,141 +77,60 @@ fn table(results: &[ExpectResult]) -> String {
     s
 }
 
-fn num(r: &Row, k: &str) -> String {
-    lookup(r, k).map_or_else(|| "–".into(), fmt_val)
+/// `[control]` flattened to dotted keys and formatted values.
+fn flatten(v: &Value, prefix: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(m) if !m.is_empty() => {
+            for (k, x) in m {
+                let key = if prefix.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{prefix}.{k}")
+                };
+                flatten(x, &key, out);
+            }
+        }
+        // `set.<dotted key>` is shown as the dotted key, as `--set` takes it.
+        other => out.push(format!(
+            "`{}` = {}",
+            prefix.strip_prefix("set.").unwrap_or(prefix),
+            fmt_val(other).replace('|', "\\|")
+        )),
+    }
 }
 
-/// A step-by-step account of what happened on the symbols the expectations name.
-pub fn steps(rec: &RunRecord, symbols: &BTreeSet<u64>) -> Vec<String> {
-    let on = |r: &Row| {
-        symbols.is_empty()
-            || lookup(r, "symbol")
-                .and_then(Value::as_u64)
-                .is_some_and(|s| symbols.contains(&s))
-    };
-    let mut lines: Vec<(i64, String)> = Vec::new();
-    let mut push = |r: &Row, text: String| {
-        let ts = lookup(r, "ts").and_then(Value::as_i64).unwrap_or(0);
-        let when = format!("day {} {}", num(r, "day_offset"), num(r, "time"));
-        lines.push((ts, format!("{when} — {text}")));
-    };
-    for r in rec.rows("plan").unwrap_or_default().iter().filter(|r| on(r)) {
-        push(
-            r,
-            format!(
-                "plan {} `{}` ({}): entry {} {}, stop {}, target {}, R/share {}, P(target) {} ({}), E[R net, lo] {}; final status {}",
-                num(r, "id"),
-                num(r, "strategy"),
-                if r.get("shadow").and_then(Value::as_bool) == Some(true) {
-                    "shadow"
-                } else {
-                    "real"
-                },
-                num(r, "entry_kind"),
-                num(r, "ref_px"),
-                num(r, "stop_px"),
-                num(r, "target_px"),
-                num(r, "r_per_share"),
-                num(r, "p_target"),
-                num(r, "calibration"),
-                num(r, "outcome.exp_r_net_lo"),
-                num(r, "status"),
-            ),
+/// The commands that reproduce a case and print the rows behind its expectations.
+fn commands(entry: &CaseEntry) -> String {
+    let c = &entry.case;
+    if c.level != Level::Run {
+        return format!(
+            "```bash\nartha case run {}    # runs the unit function and prints its worked numbers\n```\n",
+            c.id
         );
     }
-    for r in rec
-        .rows("allocation")
-        .unwrap_or_default()
-        .iter()
-        .filter(|r| on(r))
-    {
-        push(
-            r,
-            format!(
-                "allocation for plan {}: qty {} (risk {}, cash {}, position cap {}, liquidity {}, bucket {}; Kelly scale {}), binding {}",
-                num(r, "plan"),
-                num(r, "qty"),
-                num(r, "qty_by_risk"),
-                num(r, "qty_by_cash"),
-                num(r, "qty_by_position_cap"),
-                num(r, "qty_by_liquidity"),
-                num(r, "qty_by_bucket"),
-                num(r, "kelly_scale"),
-                num(r, "binding"),
-            ),
+    let first = c.expect.iter().find(|e| e.run.is_none() && e.kind != "unit");
+    let mut s = format!(
+        "```bash\nartha case run {id}    # the expectations, pass or fail, and the output hash\n",
+        id = c.id
+    );
+    if let Some(e) = first {
+        let sym = e
+            .fields
+            .get("symbol")
+            .and_then(Value::as_u64)
+            .map_or_else(String::new, |n| format!(" --symbol {n}"));
+        let _ = writeln!(
+            s,
+            "artha case run {} --dump {}{sym}    # the rows behind them, as JSON lines",
+            c.id, e.kind
         );
     }
-    for r in rec.rows("decision").unwrap_or_default().iter().filter(|r| on(r)) {
-        let failed: Vec<String> = lookup(r, "failed")
-            .and_then(Value::as_array)
-            .map_or_else(Vec::new, |a| {
-                a.iter()
-                    .filter_map(Value::as_str)
-                    .map(|c| {
-                        format!(
-                            "{c} (value {}, limit {})",
-                            num(r, &format!("check.{c}.value")),
-                            num(r, &format!("check.{c}.limit"))
-                        )
-                    })
-                    .collect()
-            });
-        let verdict = if failed.is_empty() {
-            "approved".to_owned()
-        } else {
-            format!("rejected: {}", failed.join(", "))
-        };
-        push(r, format!("risk gate ({}): {verdict}", num(r, "subject_kind")));
-    }
-    for r in rec.rows("order").unwrap_or_default().iter().filter(|r| on(r)) {
-        push(
-            r,
-            format!(
-                "order {} {} {} {} × {} → {}{}",
-                num(r, "id"),
-                num(r, "role"),
-                num(r, "side"),
-                num(r, "kind"),
-                num(r, "qty"),
-                num(r, "status"),
-                lookup(r, "reason")
-                    .filter(|v| !v.is_null())
-                    .map_or_else(String::new, |v| format!(" ({})", fmt_val(v)))
-            ),
-        );
-    }
-    for r in rec.rows("fill").unwrap_or_default().iter().filter(|r| on(r)) {
-        push(
-            r,
-            format!(
-                "fill of order {} ({}): {} × {} at {} (reference {}, slippage {} bp, fees {})",
-                num(r, "order"),
-                num(r, "role"),
-                num(r, "side"),
-                num(r, "qty"),
-                num(r, "px"),
-                num(r, "ref_px"),
-                num(r, "slippage_bps"),
-                num(r, "fees"),
-            ),
-        );
-    }
-    for r in rec.rows("trade").unwrap_or_default().iter().filter(|r| on(r)) {
-        push(
-            r,
-            format!(
-                "trade closed by {}: {} shares, entry {}, exit {}, net {}, R {}",
-                num(r, "exit"),
-                num(r, "qty"),
-                num(r, "entry_px"),
-                num(r, "exit_px"),
-                num(r, "net"),
-                num(r, "r"),
-            ),
-        );
-    }
-    lines.sort_by_key(|(ts, _)| *ts);
-    lines.into_iter().map(|(_, s)| s).take(60).collect()
+    let _ = writeln!(
+        s,
+        "artha case run {} --keep    # store the run so the console can open it\n```\n",
+        c.id
+    );
+    s
 }
 
 /// The symbols an entry's expectations and scripts name.
@@ -331,13 +233,17 @@ pub fn block(entry: &CaseEntry, ex: &Executed) -> String {
     let c = &entry.case;
     let mut s = String::new();
     let _ = writeln!(s, "{}", begin(&c.id));
-    let _ = writeln!(s, "### `{}` — {}\n", c.id, c.title);
+    // The heading is the id alone, so its anchor is stable (`#fillstop_gap`) and the catalogue can
+    // link to it; the title follows as the block's first line.
+    let _ = writeln!(s, "### `{}`\n\n**{}**\n", c.id, c.title.trim());
     let _ = writeln!(
         s,
-        "**Shows:** [{}]({}) · **Level:** {}\n",
+        "**Shows:** [{}]({}) · **Level:** {} · **Case file:** `cases/{}/{}.toml`\n",
         c.shows,
         link(&c.shows),
-        if c.level == Level::Run { "run" } else { "unit" }
+        if c.level == Level::Run { "run" } else { "unit" },
+        c.group(),
+        c.id.split_once('.').map_or(c.id.as_str(), |p| p.1),
     );
     if let Some(w) = &c.why_unit {
         let _ = writeln!(s, "**Why a unit case:** {w}\n");
@@ -346,18 +252,32 @@ pub fn block(entry: &CaseEntry, ex: &Executed) -> String {
         let _ = writeln!(s, "**Setup:** {}\n", c.explain.setup.trim());
     }
     if path_of(entry).is_some() {
-        let _ = writeln!(s, "![Scripted path of {}](../assets/cases/{}.svg)\n", c.id, c.id);
+        let _ = writeln!(
+            s,
+            "![Scripted path of {}: price against minute of session, fills in red](../assets/cases/{}.svg)\n",
+            c.id, c.id
+        );
     }
-    let _ = writeln!(s, "```bash\nartha case run {}\n```\n", c.id);
+    s.push_str(&commands(entry));
     if let Some(main) = ex.runs.get("main") {
-        let steps = steps(main, &symbols_of(entry));
-        if !steps.is_empty() {
-            let _ = writeln!(s, "**What happens:**\n");
-            for l in steps {
+        let symbols = symbols_of(entry);
+        let st = steps(main, &symbols);
+        let lines = st.lines();
+        if !lines.is_empty() {
+            let _ = writeln!(s, "**What happens** (main run):\n");
+            for l in lines.iter().take(MAX_STEPS) {
                 let _ = writeln!(s, "- {l}");
+            }
+            if lines.len() > MAX_STEPS {
+                let _ = writeln!(
+                    s,
+                    "- … and {} more steps of the same kind (`--dump` prints every row).",
+                    lines.len() - MAX_STEPS
+                );
             }
             s.push('\n');
         }
+        s.push_str(&check_tables(main, &symbols));
     }
     if let Some(w) = &ex.worked {
         let _ = writeln!(
@@ -370,9 +290,22 @@ pub fn block(entry: &CaseEntry, ex: &Executed) -> String {
     if !c.explain.text.trim().is_empty() {
         let _ = writeln!(s, "**Why:** {}\n", c.explain.text.trim());
     }
+    if let Some(ctl) = &c.control {
+        let mut keys = Vec::new();
+        flatten(ctl, "", &mut keys);
+        let _ = writeln!(
+            s,
+            "**Try changing:** the control run is this case with {} (its `[control]` table). The rows marked (control) above are its results; `artha case run {} --dump <kind> --control` prints its rows.\n",
+            keys.join(", "),
+            c.id
+        );
+    }
     let _ = writeln!(s, "{}", end(&c.id));
     s
 }
+
+/// Steps printed per case; the rest are counted.
+const MAX_STEPS: usize = 40;
 
 /// Rewrites the blocks of `ids` inside `page`, appending blocks that are missing.
 pub fn splice(page: &str, blocks: &[(String, String)]) -> String {
@@ -513,15 +446,6 @@ fn script_day(e: &CaseEntry) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn numbers_print_without_a_trailing_point() {
-        assert_eq!(fmt_val(&serde_json::json!(5.999_999_99)), "6");
-        assert_eq!(fmt_val(&serde_json::json!(-0.000_01)), "0");
-        assert_eq!(fmt_val(&serde_json::json!(408.163_265)), "408.1633");
-        assert_eq!(fmt_val(&serde_json::json!(50.0)), "50");
-        assert_eq!(fmt_val(&serde_json::json!(0.25)), "0.25");
-    }
 
     #[test]
     fn splice_rewrites_only_the_block() {

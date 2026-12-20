@@ -6,7 +6,7 @@ SHELL := /bin/bash
 ENV := export PATH="$$HOME/.cargo/bin:$$PATH"; unset CONDA_PREFIX;
 PYTHON ?= python3
 
-.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market cases
+.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market cases case-docs case-docs-check
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -65,7 +65,13 @@ null-market: ## The null-market check of docs/13 §5 (A13): 10 seeds x 60 x 200 
 
 cases: ## The case library (docs/11 §10, A14): every case passes its expectations and stored output hash, the catalogue is complete, the example pages are current (WP-46)
 	@$(ENV) cargo run --release -q -p artha -- case check
-	@if [ -d docs/examples ]; then $(ENV) cargo run --release -q -p artha -- case doc --check; fi
+	@$(MAKE) --no-print-directory case-docs-check
+
+case-docs: ## Regenerate the example pages from real case runs: docs/examples/*.md (generated blocks only) and docs/assets/cases/*.svg (WP-46b)
+	@$(ENV) cargo run --release -q -p artha -- case doc
+
+case-docs-check: ## Fail when a committed example page or chart differs from what `artha case doc` would write now, or is an orphan (WP-46b)
+	@$(ENV) cargo run --release -q -p artha -- case doc --check
 
 codemap: ## Regenerate CODEMAP.md from the public items of every crate
 	@$(PYTHON) tools/codemap.py

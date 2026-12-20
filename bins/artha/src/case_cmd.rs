@@ -409,14 +409,41 @@ fn check(
     Ok(code)
 }
 
+/// One case's execution for the pages, and whether it passed with its stored hashes.
+type DocRun = Result<(runner::Executed, bool)>;
+
 fn doc_cmd(defaults: &artha_api::RunDefaults, cases: &Path, root: &Path, check: bool) -> Result<ExitCode> {
     let es = entries(cases, None)?;
+    // Each case runs on its own worker thread; the pages are assembled in case order afterwards.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let slots: Vec<std::sync::Mutex<Option<DocRun>>> =
+        es.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    std::thread::scope(|s| {
+        for _ in 0..workers(None).clamp(1, es.len().max(1)) {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(e) = es.get(i) else { break };
+                    let r = runner::execute(defaults, &e.case)
+                        .map_err(|x| anyhow!("{}: {}", e.case.id, x.message))
+                        .map(|ex| {
+                            let stored = runner::read_hashes(&e.hash_path());
+                            let ok = ex.hashes == stored && ex.expectations.iter().all(|x| x.passed);
+                            (ex, ok)
+                        });
+                    // A poisoned slot only means another worker panicked; the scope re-raises that panic.
+                    *slots[i].lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(r);
+                }
+            });
+        }
+    });
     let mut executed = BTreeMap::new();
-    for e in &es {
-        let ex = runner::execute(defaults, &e.case).map_err(|x| anyhow!("{}: {}", e.case.id, x.message))?;
-        let stored = runner::read_hashes(&e.hash_path());
-        let ok = ex.hashes == stored && ex.expectations.iter().all(|x| x.passed);
-        executed.insert(e.case.id.clone(), (ex, ok));
+    for (e, slot) in es.iter().zip(slots) {
+        let r = slot
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .ok_or_else(|| anyhow!("{}: not run", e.case.id))??;
+        executed.insert(e.case.id.clone(), r);
     }
     let mut pages = BTreeMap::new();
     for e in &es {
@@ -444,6 +471,39 @@ fn doc_cmd(defaults: &artha_api::RunDefaults, cases: &Path, root: &Path, check: 
             std::fs::write(&path, &f.text).with_context(|| format!("writing {}", path.display()))?;
             println!("wrote     {}", f.path);
         }
+    }
+    // Files under the generated folders that no case produces any more (a renamed or removed
+    // case): stale under --check, deleted otherwise. Hand-written pages (README.md) are kept.
+    let expected: std::collections::BTreeSet<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    for dir in ["docs/examples", "docs/assets/cases"] {
+        let Ok(rd) = std::fs::read_dir(root.join(dir)) else {
+            continue;
+        };
+        let mut names: Vec<String> = rd
+            .filter_map(|d| d.ok()?.file_name().into_string().ok())
+            .filter(|n| {
+                let ext = Path::new(n).extension().and_then(|e| e.to_str()).unwrap_or("");
+                n != "README.md" && (ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("svg"))
+            })
+            .collect();
+        names.sort();
+        for n in names {
+            let rel = format!("{dir}/{n}");
+            if expected.contains(rel.as_str()) {
+                continue;
+            }
+            if check {
+                println!("orphan    {rel}");
+                stale += 1;
+            } else {
+                std::fs::remove_file(root.join(&rel)).with_context(|| format!("removing {rel}"))?;
+                println!("removed   {rel}");
+            }
+        }
+    }
+    if check && !root.join("docs/examples/README.md").exists() {
+        println!("missing   docs/examples/README.md (the hand-written introduction)");
+        stale += 1;
     }
     if check {
         println!("case doc --check: {stale} stale of {} files", files.len());

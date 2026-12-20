@@ -8,6 +8,7 @@
 //! - [`unit`]: the registered functions of `level = "unit"` cases.
 //! - [`catalogue`]: the members every library must cover, and the completeness check.
 //! - [`doc`]: the generated blocks of the example pages (`artha case doc`).
+//! - [`steps`]: the "what happens" account and the risk-check tables of those pages.
 
 pub mod catalogue;
 pub mod doc;
@@ -15,6 +16,7 @@ pub mod file;
 pub mod matcher;
 pub mod rows;
 pub mod runner;
+pub mod steps;
 pub mod unit;
 
 pub use file::{CaseEntry, CaseFile, Expect, Level, RunSpec, load_dir};
