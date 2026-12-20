@@ -1,6 +1,16 @@
 # ARTHA SIDDHI — specification
 
-Read in order the first time; afterwards each page stands alone.
+New to the project? Start with the guides:
+
+| Guide | Read it for |
+|---|---|
+| [Getting started](guides/getting-started.md) | Prerequisites, build, starting the console, a paper run, a backtest, where output goes |
+| [Concepts](guides/concepts.md) | The pipeline in plain words, ARTHA and SIDDHI, synthetic data and truth labels, calibration, abstentions |
+| [Console tour](guides/console-tour.md) | One section per console screen, with screenshots |
+| [Configuration](guides/configuration.md) | The files in `config/` and what their main settings do |
+| [Glossary](guides/glossary.md) | Terms used across the console, the reports and this specification |
+
+The specification below is the authority. Read it in order the first time; afterwards each page stands alone.
 
 | # | Page | Read it for |
 |---|---|---|

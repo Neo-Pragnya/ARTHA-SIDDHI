@@ -1,0 +1,146 @@
+# Getting started
+
+This page takes you from a fresh clone to a paper session in the console and a headless backtest. It assumes a macOS or Linux machine with a terminal.
+
+> [!IMPORTANT]
+> ARTHA SIDDHI runs on a **synthetic market**: every price is generated from a seed on your machine. There is no real data, no broker connection and no live trading in Phase 1. Nothing it shows is investment advice, and a result on the synthetic market says nothing about profit in a real one.
+
+> [!NOTE]
+> Phase 1 is still being built. Commands marked *planned* below are written as the specification states them ([02](../02-architecture.md), [11 §8](../11-evaluation-and-backtest.md), [13 §4](../13-testing-and-gates.md)); until the server and command-line work package lands, the Makefile prints `not available until WP-31` for them. The [acceptance pass](../plan/work-packages.md#wp-42-acceptance) confirms each one.
+
+## 1. Prerequisites
+
+| Tool | Version | Used for |
+|---|---|---|
+| Rust | the toolchain pinned in `rust-toolchain.toml` (1.100.0, with `rustfmt` and `clippy`); `rustup` installs it on first use | the engine, the server, the `artha` command |
+| Node.js and npm | 22 or newer | the console (`web/`) and this documentation site (`website/`) |
+| Python | 3 | `tools/codemap.py` (the code map check) and the site's link checker |
+| GNU Make and Bash | any recent | the `make` targets |
+
+No database server is needed: state is kept in one SQLite file that the server creates. No account, key or network access is needed to run anything; Phase 1 makes no outbound network calls.
+
+If you use conda, deactivate it or `unset CONDA_PREFIX` before building, because it can interfere with the Rust linker. The `make` targets do this for you.
+
+## 2. Build and check
+
+```bash
+git clone https://github.com/Neo-Pragnya/ARTHA-SIDDHI.git
+cd ARTHA-SIDDHI
+make help        # lists every target
+make check       # cargo fmt --check, clippy with warnings as errors, cargo test --workspace, code map check
+```
+
+`make check` compiles the whole Rust workspace and runs its tests, so the first run takes several minutes. Every target puts `~/.cargo/bin` on the `PATH` itself.
+
+The console has its own check, which needs `web/` (it arrives with the console work packages):
+
+```bash
+make web-check   # Biome, TypeScript, Vitest inside web/
+```
+
+`make gate` runs every check that exists today and lists the ones that are not available yet.
+
+## 3. Start the server and open the console
+
+*Planned (WP-31):*
+
+```bash
+make run
+```
+
+`make run` builds the console, starts the server and prints its address. The default address is `http://127.0.0.1:8787`, set by `server.bind` in [`config/artha.toml`](configuration.md#arthatoml-the-server-process). The server binds only to the loopback address unless remote access is explicitly allowed and an access token is set ([02 §13](../02-architecture.md#13-security-in-phase-1)).
+
+The same thing without `make`, once the binary exists:
+
+```bash
+cargo run --release -p artha -- serve
+```
+
+Open `http://127.0.0.1:8787` in a browser. The console opens on **Desk**. Every screen shows a `SYNTHETIC` badge in the top bar, because every API response carries `meta.synthetic = true` ([04 §1](../04-api.md#1-conventions)).
+
+## 4. Run a paper session
+
+1. Go to **Lab** (press `g` then `l`, or click *Lab* in the left rail) and choose **New paper run**.
+2. Pick a seed (for example `7`), a number of sessions and the starting cash. Leave the rest at the defaults.
+3. Press play in the top bar (or `Space`). Virtual time starts moving at the speed shown next to the play button (60× means one virtual minute per wall-clock second).
+4. Watch **Desk**: candidates appear in the screener after the first scan, plans appear in the inspector, and orders and fills follow. Pause, step one minute (`.`), one scan (`Shift .`) or to the next bucket (`]`) with the buttons beside play. Keys `1` to `5` set the speed from 1× to 600×.
+
+The same run can be created through the API ([04 §3](../04-api.md#3-runs-and-the-clock)):
+
+```bash
+curl -s -X POST http://127.0.0.1:8787/api/v1/runs \
+  -H 'content-type: application/json' \
+  -d '{"mode":"paper","seed":7,"sessions":5,"starting_cash":100000}'
+curl -s -X POST http://127.0.0.1:8787/api/v1/runs/current/clock \
+  -H 'content-type: application/json' -d '{"action":"play","speed":60}'
+```
+
+Only one paper run can be active at a time. A run is deterministic: the same configuration and seed give the same run, whatever speed you play it at and however often you pause.
+
+> [!TIP]
+> If a run proposes few or no plans, that can be the correct result: the strategies only propose a plan when the estimated edge after costs clears a threshold, and probabilities start uncalibrated. The planned burn-in sessions and the `exercise` preset address this; see [Concepts](concepts.md#calibration-and-why-a-new-run-may-not-trade).
+
+## 5. Run a backtest
+
+A backtest runs the same engine headless, unpaced, over many seeds. *Planned (WP-31)*, as [11 §8](../11-evaluation-and-backtest.md#8-backtest) specifies it:
+
+```bash
+artha backtest --seeds 1..20 --sessions 20
+```
+
+| Flag | Meaning | Default |
+|---|---|---|
+| `--seeds A..B` | the seeds to run; each seed is an independent synthetic market | — |
+| `--sessions N` | trading sessions per seed | — |
+| `--universe N` | number of synthetic symbols | 200 (`universe_size` in `config/market.toml`) |
+| `--label L` | a name for the report; reports with the same label family count towards the deflated Sharpe ratio | none |
+| `--set key=value` | override one configuration value, e.g. `--set policy.risk_per_trade=0.0025`; repeatable | none |
+| `--keep-events` | keep the full output-event stream (needed for a determinism check) | off |
+| `--jobs N` | worker threads, one seed per thread | not stated in the specification |
+
+From a clone, before installing the binary, put `cargo run --release -p artha --` in front of the sub-command:
+
+```bash
+cargo run --release -p artha -- backtest --seeds 1..3 --sessions 3 --universe 50
+```
+
+The command prints a short table per seed (net return, trades, expectancy, drawdown) and the spread across seeds, and stores a report you can open in **Lab → Backtests**. A backtest can also be started from the console or with `POST /api/v1/backtests` ([04 §8](../04-api.md#8-evaluation-truth-backtests)).
+
+Two rules keep backtests honest ([13 §5](../13-testing-and-gates.md#5-rules-that-prevent-self-deception)):
+
+- Seeds 1–100 are for development. Seeds 1001–1100 are held out and are run only for a report, never while changing parameters.
+- Every configuration you try is counted. The deflated Sharpe ratio in the report uses that count, so trying many settings and keeping the best one is visible in the numbers.
+
+## 6. Other sub-commands
+
+The `artha` binary has five sub-commands. Their names are fixed; their flags beyond those above are still being written.
+
+| Command | What it does |
+|---|---|
+| `artha serve` | start the API server and the embedded console |
+| `artha backtest` | run a headless backtest over seeds and sessions |
+| `artha gen` | generate a synthetic market day and print it |
+| `artha report` | print a stored backtest or run report |
+| `artha openapi` | print the OpenAPI document; `--check` fails when `web/openapi.json` is out of date |
+
+## 7. Where output goes
+
+Everything a run writes goes under the data directory, `data/` by default (`data_dir` in `config/artha.toml`). The folder is ignored by git.
+
+| Path | What it holds |
+|---|---|
+| `data/artha.db` | the SQLite database: runs and their resolved configuration, plans, decisions, orders, fills, ledger entries, trades, evaluation, daily inference and screener snapshots, backtest reports ([02 §8](../02-architecture.md#8-storage)) |
+| `data/runs/<run_id>/` | large run artefacts: the full output-event stream when kept, the backtest report as JSON |
+| `data/logs/` | structured JSON logs, one span per pipeline stage with run, symbol and plan identifiers ([02 §12](../02-architecture.md#12-observability)) |
+
+Bars and quotes are **not** stored. A run's market is a pure function of its market configuration and seed, so the server regenerates it when you open a stored run. That keeps a 200-symbol, 60-session run to a database of a few megabytes.
+
+To start again from nothing, stop the server and delete `data/`.
+
+## 8. Next
+
+- [Concepts](concepts.md): what each stage of the pipeline does and the words the console uses.
+- [Console tour](console-tour.md): one section per screen.
+- [Configuration](configuration.md): the files in `config/` and the settings worth knowing.
+- [Glossary](glossary.md).
+- The specification, starting with [vision and scope](../01-vision-and-scope.md) and [architecture](../02-architecture.md).
