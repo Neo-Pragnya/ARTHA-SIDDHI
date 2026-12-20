@@ -159,3 +159,98 @@ describe('fixture hub', () => {
     expect(got.filter((f) => 'ch' in f && f.ch === 'portfolio').length).toBe(1);
   });
 });
+
+describe('WP-46c fixture routes: cases, paging, sweeps, compare', () => {
+  const s2 = new FixtureSession(7);
+  s2.advance(60);
+  const call = (method: string, path: string, q = '', body?: unknown) =>
+    route(s2, { method, path, query: new URLSearchParams(q), body, variant: 'typical' });
+  type Env = { data: unknown; meta: { total: number | null } };
+  it('lists cases with offset and total, and serves a case file', () => {
+    const all = call('GET', '/cases').body as Env;
+    const n = (all.data as unknown[]).length;
+    expect(n).toBe(10);
+    expect(all.meta.total).toBe(10);
+    const p = call('GET', '/cases', 'offset=8&limit=5').body as Env;
+    expect((p.data as unknown[]).length).toBe(2);
+    expect(p.meta.total).toBe(10);
+    const one = call('GET', '/cases/fill.stop_gap').body as { data: { case: { id: string } } };
+    expect(one.data.case.id).toBe('fill.stop_gap');
+    expect(call('GET', '/cases/no.such_case').status).toBe(404);
+  });
+  it('runs a case to a result, and a deliberately failing case reports what differs', () => {
+    const ok = call('POST', '/cases/fill.stop_gap/run', '', { paused: false });
+    expect(ok.status).toBe(201);
+    const r = (ok.body as { data: { result: { passed: boolean; expectations: { passed: boolean }[] } } }).data.result;
+    expect(r.passed).toBe(true);
+    const bad = (
+      call('POST', '/cases/fill.limit_touched/run', '', { paused: false }).body as typeof ok.body & {
+        data: { result: { passed: boolean; expectations: { passed: boolean }[] } };
+      }
+    ).data.result;
+    expect(bad.passed).toBe(false);
+    expect(bad.expectations.some((e) => !e.passed)).toBe(true);
+  });
+  it('pages the backtests list and keeps a total', () => {
+    for (let i = 0; i < 3; i++) call('POST', '/backtests', '', { seeds: { from: 1, count: 2 }, sessions: 2 });
+    const all = call('GET', '/backtests').body as Env;
+    const total = all.meta.total!;
+    expect(total).toBe((all.data as unknown[]).length);
+    const p = call('GET', '/backtests', 'offset=1&limit=1').body as Env;
+    expect((p.data as unknown[]).length).toBe(1);
+    expect(p.meta.total).toBe(total);
+  });
+  it('a sweep answers 409 until every report is done, then one row per grid point', () => {
+    const made = call('POST', '/backtests', '', {
+      seeds: { from: 1, count: 2 },
+      sessions: 2,
+      sweep: { 'strategies.orb_long.params.target_r': [1.5, 2.5] },
+    });
+    expect(made.status).toBe(202);
+    const { sweep_id, report_ids } = (made.body as { data: { sweep_id: string; report_ids: string[] } }).data;
+    expect(report_ids.length).toBe(2);
+    let r = call('GET', `/backtests/sweeps/${sweep_id}`);
+    for (let i = 0; i < 50 && r.status === 409; i++) r = call('GET', `/backtests/sweeps/${sweep_id}`);
+    expect(r.status).toBe(200);
+    const sw = (r.body as { data: { points: { trials: number }[] } }).data;
+    expect(sw.points.length).toBe(2);
+    expect(sw.points.every((p) => p.trials >= 2)).toBe(true);
+    const tooBig = call('POST', '/backtests', '', {
+      seeds: { from: 1, count: 1 },
+      sessions: 1,
+      sweep: { a: [1, 2, 3, 4, 5, 6, 7, 8, 9], b: [1, 2, 3, 4, 5, 6, 7, 8] },
+    });
+    expect(tooBig.status).toBe(422);
+  });
+  it('compares two reports by seed and refuses unpaired seeds unless asked', () => {
+    const a = (
+      call('POST', '/backtests', '', { seeds: { from: 1, count: 2 }, sessions: 2 }).body as {
+        data: { report_id: string };
+      }
+    ).data.report_id;
+    const b = (
+      call('POST', '/backtests', '', { seeds: { from: 1, count: 2 }, sessions: 2 }).body as {
+        data: { report_id: string };
+      }
+    ).data.report_id;
+    const c = (
+      call('POST', '/backtests', '', { seeds: { from: 5, count: 2 }, sessions: 2 }).body as {
+        data: { report_id: string };
+      }
+    ).data.report_id;
+    let r = call('GET', '/backtests/compare', `a=${a}&b=${b}`);
+    for (let i = 0; i < 50 && r.status === 409; i++) r = call('GET', '/backtests/compare', `a=${a}&b=${b}`);
+    expect(r.status).toBe(200);
+    expect((r.body as { data: { paired: boolean } }).data.paired).toBe(true);
+    let u = call('GET', '/backtests/compare', `a=${a}&b=${c}`);
+    for (let i = 0; i < 50 && u.status === 409; i++) u = call('GET', '/backtests/compare', `a=${a}&b=${c}`);
+    expect(u.status).toBe(422);
+    const up = call('GET', '/backtests/compare', `a=${a}&b=${c}&unpaired=true`);
+    expect(up.status).toBe(200);
+    expect((up.body as { data: { paired: boolean } }).data.paired).toBe(false);
+  });
+  it('serves the settable keys', () => {
+    const k = (call('GET', '/config/keys').body as { data: { key: string }[] }).data;
+    expect(k.some((x) => x.key === 'strategies.orb_long.params.target_r')).toBe(true);
+  });
+});
