@@ -13,6 +13,7 @@ import { useTrades } from '../../lib/queries.ts';
 import { formatTime, parseTs, tradingDayOf } from '../../lib/time.ts';
 import type { FeatureSet, SymbolLive, Ts } from '../../lib/types.ts';
 import { Badge, ErrorBox, PageHeader, Skeleton, Tabs, useTab } from '../../ui/kit.tsx';
+import { RunGate } from '../../ui/shell/RunGate.tsx';
 import { parseTf, planLevels, probHistory, rsiPoints, rvPacePoints, topIntradayKind } from './chart-model.ts';
 import { FeaturesView } from './FeaturesTab.tsx';
 import { CatalystsTab, PlansTab, TradesTab } from './ListTabs.tsx';
@@ -34,7 +35,7 @@ import { TruthTab } from './TruthTab.tsx';
 const TFS = ['1m', '5m', '15m', '1d'] as const;
 const selectFeatures = (v: SymbolLive | undefined) => v?.features ?? null;
 
-export default function SymbolPage() {
+function SymbolScreen() {
   const { ticker: raw = '' } = useParams();
   const ticker = raw.toUpperCase();
   const run = useRunId();
@@ -223,5 +224,14 @@ export default function SymbolPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SymbolPage() {
+  const { ticker = '' } = useParams();
+  return (
+    <RunGate title={`Symbol ${ticker}`} why="A symbol page reads the active paper run, or a stored run chosen in Lab.">
+      <SymbolScreen />
+    </RunGate>
   );
 }

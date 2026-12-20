@@ -4,15 +4,15 @@
  * The tab lives in the URL (`tab`).
  */
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { ApiError, useRunId } from '../../lib/api.ts';
 import { int } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
 import { usePolicy } from '../../lib/queries.ts';
 import type { RunInfo } from '../../lib/types.ts';
 import { BucketMark } from '../../ui/BucketMark.tsx';
-import { Card, Empty, ErrorBox, PageHeader, Skeleton, StateBadge, Tabs, useTab } from '../../ui/kit.tsx';
+import { Card, ErrorBox, PageHeader, Skeleton, StateBadge, Tabs, useTab } from '../../ui/kit.tsx';
 import { useReadOnly } from '../../ui/shell/queries.ts';
+import { NoActiveRun } from '../../ui/shell/RunGate.tsx';
 import { useRun } from '../evaluation/queries.ts';
 import { useDefaults } from '../lab/queries.ts';
 import { AppearancePanel, ShortcutList } from './Appearance.tsx';
@@ -161,11 +161,7 @@ export default function SettingsPage() {
           </Card>
         )}
         <Tabs tabs={TABS} label="Settings sections" />
-        {needsRun && norun && (
-          <Empty title="No active run — start one in Lab." action={<Link to="/lab">Open Lab</Link>}>
-            Appearance and shortcuts work without a run.
-          </Empty>
-        )}
+        {needsRun && norun && <NoActiveRun>Appearance and shortcuts work without a run.</NoActiveRun>}
         {needsRun && !norun && info.error ? <ErrorBox error={info.error} onRetry={() => void info.refetch()} /> : null}
         {needsRun && !info.data && !info.error && <Skeleton rows={10} />}
         {tab === 'policy' && info.data && <PolicyTab run={run} info={info.data} />}

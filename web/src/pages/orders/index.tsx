@@ -15,6 +15,7 @@ import { FilterBar } from '../../ui/filters.tsx';
 import { InspectorPane, InspectorToggle, useInspectorDrawer } from '../../ui/inspector.tsx';
 import { Empty, Missing, PageHeader, StateBadge } from '../../ui/kit.tsx';
 import { useReadOnly } from '../../ui/shell/queries.ts';
+import { RunGate } from '../../ui/shell/RunGate.tsx';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { hrefWithRun } from '../plans/model.ts';
 import {
@@ -168,7 +169,7 @@ function useRows(orders: readonly Order[] | undefined, symbols: Map<number, Symb
 
 const CHANNELS = ['orders', 'plans'] as const;
 
-export default function OrdersPage() {
+function OrdersScreen() {
   useChannels(CHANNELS);
   const [sp, setSp] = useSearchParams();
   const loc = useLocation();
@@ -214,7 +215,11 @@ export default function OrdersPage() {
             <FilterBar
               param="status"
               label="Filter orders by status"
-              options={STATUS_FILTERS.map((f) => ({ id: f, label: FILTER_LABEL[f], count: counts[f] }))}
+              options={STATUS_FILTERS.map((f) => ({
+                id: f,
+                label: FILTER_LABEL[f],
+                count: scope ? counts[f] : undefined,
+              }))}
             />
             {selId !== null && <InspectorToggle drawer={drawer}>Show order {selId}</InspectorToggle>}
             {plan !== null && (
@@ -281,5 +286,16 @@ export default function OrdersPage() {
         </InspectorPane>
       </div>
     </div>
+  );
+}
+
+export default function OrdersPage() {
+  return (
+    <RunGate
+      title="Orders"
+      why="Orders lists the active paper run's orders; a stored run's orders are reached from Lab."
+    >
+      <OrdersScreen />
+    </RunGate>
   );
 }

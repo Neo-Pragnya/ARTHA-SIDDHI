@@ -89,3 +89,18 @@ test('at 1440px the inspector is docked and has no Close button', async ({ page 
   await expect(panel.getByRole('button', { name: /^Close / })).toBeHidden();
   await expect(page.getByRole('button', { name: /Show trail/ })).toHaveCount(0);
 });
+
+test('without an active run every run-scoped screen says so the same way', async ({ page }) => {
+  for (const [path, title] of SCREENS.filter(([p]) => p !== '/lab')) {
+    await page.goto(`${path}?fixture=norun`);
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(page.getByText('No active run — start one in Lab.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open Lab' })).toBeVisible();
+  }
+});
+
+test('filter counts stay blank while the list has failed to load', async ({ page }) => {
+  await page.goto('/orders?fixture=error');
+  await expect(page.getByText('Could not load this.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toBeVisible();
+});

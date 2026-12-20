@@ -27,7 +27,7 @@ export function FilterBar({
   const [sp, setSp] = useSearchParams();
   const current = sp.get(param) ?? options[0]?.id ?? '';
   const set = (id: string) => {
-    const next = new URLSearchParams(sp);
+    const next = new URLSearchParams(window.location.search);
     if (id === options[0]?.id) next.delete(param);
     else next.set(param, id);
     next.delete('n');
@@ -87,7 +87,7 @@ export function UrlSelect({
         className="as-input"
         value={sp.get(param) ?? ''}
         onChange={(e) => {
-          const next = new URLSearchParams(sp);
+          const next = new URLSearchParams(window.location.search);
           if (e.target.value) next.set(param, e.target.value);
           else next.delete(param);
           next.delete('n');

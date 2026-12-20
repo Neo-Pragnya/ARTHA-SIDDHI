@@ -16,6 +16,7 @@ import { FilterBar, UrlSelect } from '../../ui/filters.tsx';
 import { InspectorPane, InspectorToggle, useInspectorDrawer } from '../../ui/inspector.tsx';
 import { PageHeader, Tabs, useTab } from '../../ui/kit.tsx';
 import { useClock } from '../../ui/shell/queries.ts';
+import { RunGate } from '../../ui/shell/RunGate.tsx';
 import { useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { AbstentionsView } from './Abstentions.tsx';
 import { PIPELINE, parseStatus, plansOfScope, statusCounts, strategiesOf } from './model.ts';
@@ -42,7 +43,7 @@ const BEFORE: Partial<Record<string, string>> = {
 
 const CHANNELS = ['plans', 'orders', 'decisions', 'trades'] as const;
 
-export default function PlansPage() {
+function PlansScreen() {
   useChannels(CHANNELS);
   const [sp] = useSearchParams();
   const tab = useTab(TABS);
@@ -143,11 +144,11 @@ export default function PlansPage() {
                 param="status"
                 label="Filter plans by status"
                 options={[
-                  { id: 'all', label: 'All', count: scope.length },
+                  { id: 'all', label: 'All', count: plansQ.data ? scope.length : undefined },
                   ...PIPELINE.filter((s) => s !== 'cancelled' || counts.cancelled > 0).map((s) => ({
                     id: s,
                     label: codeText(s).replace(/^\w/, (c) => c.toUpperCase()),
-                    count: counts[s],
+                    count: plansQ.data ? counts[s] : undefined,
                     before: BEFORE[s],
                   })),
                 ]}
@@ -199,5 +200,16 @@ export default function PlansPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function PlansPage() {
+  return (
+    <RunGate
+      title="Plans"
+      why="Plans lists the active paper run's plans and abstentions; a stored run's are reached from Lab."
+    >
+      <PlansScreen />
+    </RunGate>
   );
 }

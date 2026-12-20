@@ -3,7 +3,7 @@
  * (same), symbols for the command menu, clock commands and the kill switch.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorText, refreshAfterChange, unwrap, useRunId } from '../../lib/api.ts';
+import { ApiError, api, errorText, refreshAfterChange, unwrap, useRunId } from '../../lib/api.ts';
 import { CURRENT, runScope } from '../../lib/keys.ts';
 import { useChannels, useLive } from '../../lib/live.ts';
 import type { ClockCommand, ClockState, ClockTick, PortfolioSnapshot } from '../../lib/types.ts';
@@ -15,6 +15,13 @@ export function useRunInfo() {
     queryKey: runScope(run, 'run'),
     queryFn: async () => unwrap(await api.GET('/runs/{run_id}', { params: { path: { run_id: run } } })),
   });
+}
+
+/** True when the console is on the active run and the engine has none (`GET /runs/current` answers 404). */
+export function useNoActiveRun(): boolean {
+  const run = useRunId();
+  const info = useRunInfo();
+  return run === CURRENT && info.error instanceof ApiError && info.error.status === 404;
 }
 
 /** True when viewing a stored run (`?run=`): the console is read-only. */

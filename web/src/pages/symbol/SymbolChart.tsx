@@ -62,8 +62,11 @@ export function SymbolChart({
   const [sp, setSp] = useSearchParams();
   const tf = parseTf(sp.get('tf'), timeframes[0]);
   const run = useRunId();
+  // The current query string, not the last render's: router updates render in a transition, so a second [ or ]
+  // pressed before the re-render would otherwise step from the old timeframe.
+  const liveTf = () => parseTf(new URLSearchParams(window.location.search).get('tf'), timeframes[0]);
   const setTf = (next: Timeframe) => {
-    const q = new URLSearchParams(sp);
+    const q = new URLSearchParams(window.location.search);
     if (next === timeframes[0]) q.delete('tf');
     else q.set('tf', next);
     setSp(q, { replace: true });
@@ -116,7 +119,7 @@ export function SymbolChart({
     if (e.key === '[' || e.key === ']') {
       e.preventDefault();
       e.stopPropagation();
-      setTf(stepTf(tf, e.key === '[' ? -1 : 1, timeframes));
+      setTf(stepTf(liveTf(), e.key === '[' ? -1 : 1, timeframes));
     }
   };
 

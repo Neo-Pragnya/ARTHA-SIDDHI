@@ -12,6 +12,7 @@ import { usePolicy, usePositions, useSymbolIndex } from '../../lib/queries.ts';
 import { formatTime } from '../../lib/time.ts';
 import { Badge, Card, PageHeader } from '../../ui/kit.tsx';
 import { useClock, usePortfolio, useReadOnly } from '../../ui/shell/queries.ts';
+import { RunGate } from '../../ui/shell/RunGate.tsx';
 import { LIST_LIMIT, usePlans } from '../plans/queries.ts';
 import { BucketsCard } from './Buckets.tsx';
 import { equityAtOpen, ledgerRows, positionRows } from './model.ts';
@@ -21,7 +22,7 @@ import { LedgerTable, PositionsTable } from './Tables.tsx';
 
 const CHANNELS = ['portfolio', 'quotes', 'orders', 'trades'] as const;
 
-export default function PortfolioPage() {
+function PortfolioScreen() {
   useChannels(CHANNELS);
   const { portfolio, error: pfError } = usePortfolio();
   const { clock } = useClock();
@@ -108,5 +109,13 @@ export default function PortfolioPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function PortfolioPage() {
+  return (
+    <RunGate title="Portfolio" why="Portfolio shows the active paper run's cash, buckets and positions.">
+      <PortfolioScreen />
+    </RunGate>
   );
 }

@@ -32,14 +32,14 @@ test/                 Vitest (node) for pure modules;  e2e/  Playwright
 
 ## Commands
 
-| Command                | What it does                                                                            |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| `npm run dev`          | Vite on http://127.0.0.1:5173, proxies `/api` and `/ws` to the engine on 127.0.0.1:8787 |
-| `npm run dev:fixtures` | Same, with the fixture engine inside Vite (no Rust needed)                              |
-| `npm run check`        | Biome, `tsc --noEmit`, Vitest                                                           |
-| `npm run build`        | type check and production build into `dist/`                                            |
+| Command                | What it does                                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`          | Vite on http://127.0.0.1:5173, proxies `/api` and `/ws` to the engine on 127.0.0.1:8787                        |
+| `npm run dev:fixtures` | Same, with the fixture engine inside Vite (no Rust needed)                                                     |
+| `npm run check`        | Biome, `tsc --noEmit`, Vitest                                                                                  |
+| `npm run build`        | type check and production build into `dist/`                                                                   |
 | `npm run e2e`          | Playwright against `dev:fixtures` (first time: `npx playwright install chromium`); `AS_E2E_PORT` sets the port |
-| `npm run contracts`    | regenerate `src/lib/schema.d.ts` from the engine's `openapi.json`                       |
+| `npm run contracts`    | regenerate `src/lib/schema.d.ts` from the engine's `openapi.json`                                              |
 
 Open `/dev/kit` for the component gallery; `?state=empty|loading|error|long` shows other table states.
 Add `?fixture=empty|norun|error|slow` to any page in fixture mode to see the other server answers.

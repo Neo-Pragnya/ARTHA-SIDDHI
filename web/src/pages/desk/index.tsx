@@ -13,6 +13,7 @@ import { usePositions } from '../../lib/queries.ts';
 import type { QuoteRow } from '../../lib/types.ts';
 import { InspectorPane, InspectorToggle, useInspectorDrawer } from '../../ui/inspector.tsx';
 import { Badge, PageHeader } from '../../ui/kit.tsx';
+import { RunGate } from '../../ui/shell/RunGate.tsx';
 import { useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { planLevels } from '../symbol/chart-model.ts';
 import { plansOf } from '../symbol/model.ts';
@@ -39,7 +40,7 @@ function LiveLast({ ticker, fallback }: { ticker: string; fallback: number | nul
   );
 }
 
-export default function DeskPage() {
+function DeskScreen() {
   const run = useRunId();
   const readOnly = run !== CURRENT;
   const navigate = useNavigate();
@@ -169,5 +170,13 @@ export default function DeskPage() {
         </InspectorPane>
       </div>
     </div>
+  );
+}
+
+export default function DeskPage() {
+  return (
+    <RunGate title="Desk" why="The Desk shows the active paper run's screener, chart and inspector.">
+      <DeskScreen />
+    </RunGate>
   );
 }

@@ -67,7 +67,7 @@ export function DataTable<R>(p: DataTableProps<R>) {
   const filter = sp.get(qParam) ?? '';
   const shown = parseShown(sp.get(nParam));
   const setParam = (k: string, v: string | null) => {
-    const next = new URLSearchParams(sp);
+    const next = new URLSearchParams(window.location.search);
     if (v === null || v === '') next.delete(k);
     else next.set(k, v);
     setSp(next, { replace: true });
@@ -111,7 +111,15 @@ export function DataTable<R>(p: DataTableProps<R>) {
   // Selection and keyboard.
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
   const visibleKeys = view.visible.map(rowKey);
+  // The row this table last selected, until the `selected` prop catches up: router updates render in a transition,
+  // so `j` then `Enter` pressed quickly must not act on the previous selection.
+  const chosen = useRef<string | null | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new `selected` value is the trigger
+  useEffect(() => {
+    chosen.current = undefined;
+  }, [p.selected]);
   const select = (k: string | null, focus: boolean) => {
+    chosen.current = k;
     p.onSelect?.(k);
     if (k !== null) {
       const row = view.visible.find((r) => rowKey(r) === k);
@@ -121,7 +129,7 @@ export function DataTable<R>(p: DataTableProps<R>) {
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const cur = p.selected ?? null;
+    const cur = chosen.current !== undefined ? chosen.current : (p.selected ?? null);
     let delta = 0;
     if (e.key === 'j' || e.key === 'ArrowDown') delta = 1;
     else if (e.key === 'k' || e.key === 'ArrowUp') delta = -1;
@@ -286,7 +294,9 @@ export function useUrlSelection(param = 'sel'): [string | null, (k: string | nul
   const [sp, setSp] = useSearchParams();
   const value = sp.get(param);
   const set = (k: string | null) => {
-    const next = new URLSearchParams(sp);
+    // From the address bar, not the last render: router updates render in a transition, so a fast second key press
+    // could otherwise start from a stale query string and undo the first.
+    const next = new URLSearchParams(window.location.search);
     if (k === null) next.delete(param);
     else next.set(param, k);
     setSp(next, { replace: true });

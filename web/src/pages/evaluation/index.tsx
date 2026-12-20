@@ -13,6 +13,7 @@ import { EquityChart } from '../../ui/charts/EquityChart.tsx';
 import { SignedBars } from '../../ui/charts/stats.tsx';
 import { Card, Empty, ErrorBox, PageHeader, Skeleton } from '../../ui/kit.tsx';
 import { useSymbols } from '../../ui/shell/queries.ts';
+import { NoActiveRun } from '../../ui/shell/RunGate.tsx';
 import { withRun } from '../../ui/shell/screens.ts';
 import { Attribution } from './Attribution.tsx';
 import { CalibrationPanel } from './Calibration.tsx';
@@ -96,9 +97,7 @@ export default function EvaluationPage() {
       <div>
         <PageHeader title="Evaluation" subtitle={SUB} />
         <div className="px-4 pb-4">
-          <Empty title="No active run — start one in Lab." action={<Link to="/lab">Open Lab</Link>}>
-            Evaluation reads the active paper run, or a stored run chosen in Lab.
-          </Empty>
+          <NoActiveRun>Evaluation reads the active paper run, or a stored run chosen in Lab.</NoActiveRun>
         </div>
       </div>
     );
