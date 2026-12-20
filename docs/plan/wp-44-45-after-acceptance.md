@@ -79,3 +79,24 @@ After WP-44 is merged. The rule is the section "Documentation is part of the wor
 5. **Crate and folder READMEs** current: module layout, public surface, invariants, how to run that part's tests and benchmarks.
 6. **Guides**: every command run as written; the console tour matches the screens; the debugging guide covers the null market and the two presets.
 7. **Index and site**: `docs/README.md` and the site navigation link the plan pages, the records, the status board and the findings; landing-page figures re-counted; `make docs-site` green with 0 broken links.
+
+---
+
+## Amendment to Part 1 of WP-44 — the size of the null-market check (architect, 2026-12-20)
+
+**What happened.** Check 1 as written above failed on its second condition in WP-44, WP-47 and the closing pass: mean R after costs of +0.181 and then +0.214, on 23 and then 33 trades, with 90 % intervals of [−0.217, 0.599] and [−0.149, 0.567]. Three audits found no fill outside its bar, no entry at or before the bar of its plan, and trade R equal to shadow R. On development seeds 11–90 the same measurement gave −0.052 (standard error 0.058, 401 trades) and −0.116 (439 trades).
+
+**The fault is in the check, and it is mine.** "The mean after costs must be below zero" is a condition on a point estimate. With about 30 trades the standard error of the mean is about 0.22 R, so if the true mean is minus the cost (about −0.08 R) the estimate still comes out above zero roughly one time in three. A check that fails a correct platform one time in three teaches nothing, and the instruction "do not move the bounds" was right to hold the builders to it and wrong to leave it unsized. The first condition had the same weakness in a milder form: a 90 % interval excludes a true zero one time in ten.
+
+**The check, sized.** It replaces the three conditions of check 1; check 2 is unchanged.
+
+- Seeds **1–80** × 60 sessions × 200 symbols, null market, `exercise` preset, burn-in 5 (as now, so the exercise run has trades).
+- **Power floor.** At least 300 trades and 1,000 entered cases, otherwise the check fails as *underpowered*. At 300 trades the standard error is about 0.07 R, so a leak worth +0.2 R a trade stands three standard errors clear.
+- Standard errors are clustered by seed, as the test already does for cases.
+- **C1.** Mean R before costs (at quote mids) within 3 standard errors of 0.
+- **C2.** Mean R after costs within 3 standard errors of minus the mean cost in R of those trades. In words: after costs the platform loses the costs, no more and no less.
+- **C3.** Mean R of entered shadow and real cases at mids within 3 standard errors of 0, as now; at least 90 % priced at mids, as now.
+- The test prints, besides the three verdicts: trades, cases, each mean with its standard error and z, and the smallest edge it could have detected (3 standard errors).
+- The three-market table keeps seeds 1–10 so it stays comparable with the WP-44 record; the null row of that table is no longer a verdict.
+
+A failure is still a defect to find, and these bounds do not move. The earlier results stay in the records as they were measured; acceptance item A13 is re-run against this check and reported as it comes out.
