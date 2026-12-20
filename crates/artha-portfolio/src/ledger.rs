@@ -191,7 +191,7 @@ impl Ledger {
 
     /// Books a fill. A buy releases the reservation share of the filled quantity, then pays
     /// `qty × px` and its fee from settled cash; a sell adds `qty × px − fees` to unsettled cash,
-    /// settling on `next_day`. Notional uses [`Money::notional`] (price rounded to the tick).
+    /// settling on `next_day`. Notional is [`Money::notional`] at the fill's price exactly as stated.
     pub fn apply_fill(&mut self, fill: &Fill, intent: &OrderIntent, next_day: TradingDay) {
         let notional = Money::notional(fill.px, fill.qty);
         match fill.side {

@@ -70,9 +70,9 @@ impl Kernel {
     /// Emits shadow resolutions and feeds them to the calibration set and the inference record.
     pub(crate) fn on_resolutions(&mut self, ts: Ts, res: Vec<PlanResolution>, out: &mut Vec<OutputEvent>) {
         for r in res {
-            if let Some((plan, day)) = self.book.shadow_plans.remove(&r.plan) {
-                self.eval.counts.shadow.add(&plan, &r);
+            if let Some((plan, day)) = self.book.tracked.remove(&r.plan) {
                 let outcome = PlanOutcome::new(&plan, &r, day);
+                // Every entered case, real or shadow, enters the calibration set (docs/07 §7.1).
                 if outcome.entered {
                     self.eval.cal_cases.push(CalCase {
                         strategy: plan.strategy.id.clone(),
@@ -80,7 +80,14 @@ impl Kernel {
                         hit: outcome.target,
                     });
                 }
-                self.eval.record.plans.push(outcome);
+                if plan.shadow_reason.is_some() {
+                    self.book
+                        .shadow_cooldown
+                        .insert((plan.strategy.id.clone(), plan.symbol), r.resolved);
+                } else {
+                    self.eval.counts.shadow.add(&plan, &r);
+                    self.eval.record.plans.push(outcome);
+                }
                 self.eval.resolutions.push((plan, r));
             }
             self.emit.push(out, ts, OutputBody::PlanResolved(r));

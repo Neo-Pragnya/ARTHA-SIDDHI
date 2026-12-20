@@ -68,15 +68,44 @@ impl RunOutcome {
     }
 }
 
-/// Builds the synthetic market of a run configuration.
+/// Builds the synthetic market of a run configuration: `burn_in_sessions` sessions before
+/// `start_day`, then `sessions` reported sessions.
 pub fn market_for(cfg: &RunConfig) -> Result<SyntheticMarket, CoreError> {
-    SyntheticMarket::new(
+    SyntheticMarket::with_burn_in(
         &cfg.market,
         cfg.seed,
         cfg.start_day,
+        cfg.burn_in_sessions,
         cfg.sessions,
         &UsEquityCalendar,
     )
+}
+
+/// Builds the kernel on `market`'s warm-up and steps the burn-in sessions through it at full speed
+/// (docs/11 §8). Their outputs are dropped (not hashed, stored or broadcast) and their truth is not
+/// kept; the next session `market` yields is the first reported one.
+pub fn start_kernel(cfg: &RunConfig, market: &mut SyntheticMarket) -> Result<Kernel, CoreError> {
+    if market.burn_in_sessions() != cfg.burn_in_sessions {
+        return Err(CoreError::InvalidConfig(format!(
+            "the market has {} burn-in sessions, the run {}",
+            market.burn_in_sessions(),
+            cfg.burn_in_sessions
+        )));
+    }
+    let universe = market.universe().clone();
+    let warm = market.warmup();
+    let mut kernel = Kernel::new(cfg.clone(), universe, warm)?;
+    let mut buf = Vec::new();
+    for _ in 0..cfg.burn_in_sessions {
+        let Some(session) = market.next_session() else {
+            break;
+        };
+        for ev in &session.events {
+            buf.clear();
+            kernel.step(ev, &mut buf);
+        }
+    }
+    Ok(kernel)
 }
 
 /// Runs `cfg` to the end on its synthetic market (blocking, unpaced).
@@ -95,9 +124,7 @@ pub fn run_market(
     mut market: SyntheticMarket,
     mut sink: impl FnMut(&[OutputEvent]),
 ) -> Result<RunOutcome, CoreError> {
-    let universe = market.universe().clone();
-    let warm = market.warmup();
-    let mut kernel = Kernel::new(cfg.clone(), universe, warm)?;
+    let mut kernel = start_kernel(cfg, &mut market)?;
     let mut hasher = OutputHasher::new();
     let mut truth = Vec::new();
     let mut buf = Vec::new();

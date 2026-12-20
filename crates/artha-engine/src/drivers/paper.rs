@@ -1,7 +1,7 @@
 //! The steppable paper-session driver: the shell paces it; commands are applied at step boundaries.
 //! No async here: the shell's run task calls [`PaperSession::advance`] when its virtual clock allows.
 
-use crate::drivers::backtest::market_for;
+use crate::drivers::backtest::{market_for, start_kernel};
 use crate::hasher::OutputHasher;
 use crate::kernel::Kernel;
 use crate::view::KernelView;
@@ -46,11 +46,9 @@ impl PaperSession {
         Self::from_market(cfg, market_for(cfg)?)
     }
 
-    /// A session on a given market.
+    /// A session on a given market; its burn-in sessions are stepped here, before the first event.
     pub fn from_market(cfg: &RunConfig, mut market: SyntheticMarket) -> Result<Self, CoreError> {
-        let universe = market.universe().clone();
-        let warm = market.warmup();
-        let kernel = Kernel::new(cfg.clone(), universe, warm)?;
+        let kernel = start_kernel(cfg, &mut market)?;
         Ok(Self {
             market,
             kernel,

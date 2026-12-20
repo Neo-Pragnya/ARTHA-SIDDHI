@@ -100,6 +100,7 @@ pub struct ActiveRun {
     bars: RwLock<BarCache>,
     ctl: Mutex<mpsc::Sender<DriverMsg>>,
     finished: AtomicBool,
+    client_refs: AtomicU64,
     /// Driver timings.
     pub stats: DriverStats,
 }
@@ -113,6 +114,11 @@ impl ActiveRun {
     /// Reads the bar cache.
     pub fn with_bars<R>(&self, f: impl FnOnce(&BarCache) -> R) -> R {
         f(&self.bars.read())
+    }
+
+    /// A new manual-order reference, `mo-<n>` with `n` counting from 1 within the run.
+    pub fn next_client_ref(&self) -> String {
+        format!("mo-{}", self.client_refs.fetch_add(1, Ordering::Relaxed) + 1)
     }
 
     /// True while the run can still step (created, running or paused).
@@ -168,6 +174,7 @@ pub fn start(config: RunConfig, store: StoreHandle, hub: HubSender) -> Result<Ar
         bars: RwLock::new(cache),
         ctl: Mutex::new(tx),
         finished: AtomicBool::new(false),
+        client_refs: AtomicU64::new(0),
         stats: DriverStats::default(),
     });
     let driver = run::Driver::new(session, Arc::clone(&active), rx, store, hub, extras);

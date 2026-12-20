@@ -58,6 +58,7 @@ pub struct SyntheticMarket {
     warm_done: bool,
     truth_enabled: bool,
     first_day: TradingDay,
+    burn_in: u32,
 }
 
 impl std::fmt::Debug for SyntheticMarket {
@@ -114,14 +115,33 @@ impl SyntheticMarket {
         sessions: u32,
         cal: &dyn Calendar,
     ) -> Result<Self, CoreError> {
+        Self::with_burn_in(cfg, seed, start_day, 0, sessions, cal)
+    }
+
+    /// A market that first yields `burn_in` sessions on the trading days before `start_day` (or the
+    /// next trading day after it), then `sessions` sessions from it. Warm-up history ends before the
+    /// first burn-in day; script `day_offset` 0 is still `start_day` (burn-in days have negative offsets).
+    pub fn with_burn_in(
+        cfg: &MarketConfig,
+        seed: u64,
+        start_day: TradingDay,
+        burn_in: u32,
+        sessions: u32,
+        cal: &dyn Calendar,
+    ) -> Result<Self, CoreError> {
         check(cfg)?;
         let (universe, params) = universe::build(seed, cfg.universe_size);
         let scripts = ScriptPlan::new(&cfg.scripts, &universe)?;
-        let first = if cal.is_trading_day(start_day) {
+        let reported = if cal.is_trading_day(start_day) {
             start_day
         } else {
             cal.next_trading_day(start_day)
         };
+        let mut first = reported;
+        for _ in 0..burn_in {
+            first = cal.prev_trading_day(first);
+        }
+        let sessions = sessions + burn_in;
         let history = cfg.regime_history_days.max(cfg.warmup_days) as usize;
         let mut back = Vec::with_capacity(history);
         let mut d = first;
@@ -146,7 +166,7 @@ impl SyntheticMarket {
                 prev: cal.prev_trading_day(day),
                 bounds: cal.session_bounds(day),
                 key: day_key(day),
-                offset: i as i64 - history as i64,
+                offset: i as i64 - history as i64 - i64::from(burn_in),
             })
             .collect();
         let splice_idx = match cfg.future_splice {
@@ -196,6 +216,7 @@ impl SyntheticMarket {
             warm_done: false,
             truth_enabled: true,
             first_day: first,
+            burn_in,
         })
     }
 
@@ -209,7 +230,12 @@ impl SyntheticMarket {
         self.seed
     }
 
-    /// The trading days of the sessions this market yields.
+    /// Burn-in sessions yielded before the first reported session.
+    pub fn burn_in_sessions(&self) -> u32 {
+        self.burn_in
+    }
+
+    /// The trading days of the sessions this market yields (burn-in first).
     pub fn session_days(&self) -> Vec<TradingDay> {
         self.days[self.first_session..].iter().map(|d| d.day).collect()
     }

@@ -36,6 +36,8 @@ pub async fn create_backtest(
         strategies: body.strategies,
         siddhi: body.siddhi,
         screener: body.screener,
+        burn_in_sessions: body.burn_in_sessions,
+        preset: body.preset,
     };
     let mut configs = Vec::with_capacity(seeds.len());
     for seed in seeds {
@@ -89,6 +91,7 @@ pub async fn list_backtests(
                     label: j.label.clone(),
                     status: j.status.clone(),
                     seeds: j.seeds,
+                    seeds_total: j.seeds,
                     seeds_done: j.done.load(Ordering::Relaxed),
                     net_median: None,
                     expectancy_r: None,
@@ -102,6 +105,7 @@ pub async fn list_backtests(
         label: r.label.clone(),
         status: r.status.clone(),
         seeds: r.seeds.len() as u32,
+        seeds_total: r.seeds.len() as u32,
         seeds_done: r.seeds.len() as u32,
         net_median: Some(r.net_return.median),
         expectancy_r: r.pooled.overall.expectancy_r,

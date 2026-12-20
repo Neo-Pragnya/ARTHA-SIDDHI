@@ -23,6 +23,7 @@ pub use ledger::{Ledger, PendingSettlement, replay};
 pub use portfolio::Portfolio;
 pub use positions::{EntryMeta, FillResult, Positions, position_risk};
 pub use sizing::{
-    Liquidity, entry_kind, entry_px, liquidity_bound, reservation_amount, size_plan, unit_cost,
+    Liquidity, entry_kind, entry_px, growth_fraction, liquidity_bound, reservation_amount, size_plan,
+    unit_cost,
 };
 pub use view::{PortfolioView, WorkingEntry};

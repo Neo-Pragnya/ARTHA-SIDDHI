@@ -87,10 +87,14 @@ pub struct RunConfig {
     pub siddhi: SiddhiConfig,
     /// Screener configuration (docs/06 §6).
     pub screener: ScreenerConfig,
-    /// First trading day after warm-up.
+    /// First reported trading day (after warm-up and burn-in).
     pub start_day: TradingDay,
-    /// Trading sessions to run after warm-up.
+    /// Reported trading sessions, from `start_day`.
     pub sessions: u32,
+    /// Burn-in sessions stepped before `start_day` to fit the calibration maps (docs/11 §8);
+    /// they trade nothing and are not reported. 0 turns burn-in off.
+    #[serde(default = "default_burn_in")]
+    pub burn_in_sessions: u32,
     /// Opening deposit.
     pub starting_cash: Money,
     /// Hex SHA-256 of the canonical JSON of everything except `id`, `label` and `config_hash`
@@ -98,6 +102,61 @@ pub struct RunConfig {
     pub config_hash: String,
     /// Optional label.
     pub label: Option<String>,
+}
+
+/// Default number of burn-in sessions.
+pub const DEFAULT_BURN_IN_SESSIONS: u32 = 5;
+
+fn default_burn_in() -> u32 {
+    DEFAULT_BURN_IN_SESSIONS
+}
+
+/// A named set of configuration changes applied over the defaults before any override.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Preset {
+    /// Exercises orders, fills, the ledger and settlement whatever calibration concludes:
+    /// `strategies.min_edge_r = -1`, `policy.kelly_enabled = false`, `policy.risk_per_trade = 0.0025`.
+    /// The label is prefixed `exercise: `; results carry [`crate::eval::EXERCISE_NOTICE`].
+    Exercise,
+}
+
+impl Preset {
+    /// The wire name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Exercise => "exercise",
+        }
+    }
+
+    /// Parses a wire name.
+    pub fn parse(s: &str) -> Result<Self, CoreError> {
+        match s {
+            "exercise" => Ok(Self::Exercise),
+            _ => Err(CoreError::InvalidConfig(format!(
+                "unknown preset {s} (known: exercise)"
+            ))),
+        }
+    }
+
+    /// Applies the preset to the strategy and policy sections, and nothing else.
+    pub fn apply(self, strategies: &mut StrategiesConfig, policy: &mut Policy) {
+        match self {
+            Self::Exercise => {
+                strategies.min_edge_r = -1.0;
+                policy.kelly_enabled = false;
+                policy.risk_per_trade = 0.0025;
+            }
+        }
+    }
+
+    /// The run label under the preset: `exercise: <label>` (or `exercise:` alone).
+    pub fn label(self, label: Option<&str>) -> String {
+        format!("{}: {}", self.as_str(), label.unwrap_or(""))
+            .trim_end()
+            .to_owned()
+    }
 }
 
 /// Top-level keys excluded from [`RunConfig::compute_hash`].
@@ -119,6 +178,12 @@ impl RunConfig {
         }
         let canonical = canonical_json(&value);
         Ok(hex::encode(Sha256::digest(canonical.as_bytes())))
+    }
+
+    /// True for a run that exercises the machinery rather than tests a strategy: its edge floor
+    /// is negative (the `exercise` preset sets −1). Its results carry [`crate::eval::EXERCISE_NOTICE`].
+    pub fn is_exercise(&self) -> bool {
+        self.strategies.min_edge_r < 0.0
     }
 
     /// Sets `config_hash` to [`RunConfig::compute_hash`] and returns the config.
@@ -184,12 +249,39 @@ pub struct RunInfo {
     pub sessions_done: u32,
     /// Last output event sequence number.
     pub last_seq: u64,
+    /// What the burn-in sessions produced, once the first reported step has run (docs/11 §8).
+    #[serde(default)]
+    pub burn_in: Option<crate::events::BurnInSummary>,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::samples;
+
+    #[test]
+    fn the_exercise_preset_sets_three_values_and_the_label() {
+        let mut c = samples::run_config();
+        assert!(!c.is_exercise());
+        let before = c.clone();
+        Preset::Exercise.apply(&mut c.strategies, &mut c.policy);
+        assert!(c.is_exercise());
+        assert_eq!(c.strategies.min_edge_r, -1.0);
+        assert!(!c.policy.kelly_enabled);
+        assert_eq!(c.policy.risk_per_trade, 0.0025);
+        let mut back = c.clone();
+        back.strategies.min_edge_r = before.strategies.min_edge_r;
+        back.policy.kelly_enabled = before.policy.kelly_enabled;
+        back.policy.risk_per_trade = before.policy.risk_per_trade;
+        assert_eq!(back, before, "the preset changed something else");
+        assert_eq!(Preset::Exercise.label(Some("smoke")), "exercise: smoke");
+        assert_eq!(Preset::Exercise.label(None), "exercise:");
+        assert_eq!(Preset::parse("exercise").unwrap(), Preset::Exercise);
+        assert!(Preset::parse("fast").is_err());
+        assert_eq!(serde_json::to_string(&Preset::Exercise).unwrap(), "\"exercise\"");
+        assert!(crate::eval::notice(true).ends_with(crate::eval::EXERCISE_NOTICE));
+        assert_eq!(crate::eval::notice(false), crate::eval::SYNTHETIC_NOTICE);
+    }
 
     #[test]
     fn live_is_refused() {

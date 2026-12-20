@@ -189,6 +189,31 @@ async fn records(s: &TestServer, run: &str) -> (Vec<u64>, Vec<u64>) {
         .collect();
     s.get_ok(&r("/plans"), &format!("{base}/plans?status=proposed&limit=2"))
         .await;
+    // Real plans by default; `shadow=only` and `shadow=include` (WP-32).
+    let reasons = |v: &Value| -> Vec<bool> {
+        v["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["shadow_reason"].is_null())
+            .collect()
+    };
+    assert!(
+        reasons(&plans).iter().all(|real| *real),
+        "default lists real plans only"
+    );
+    let only = s
+        .get_ok(&r("/plans"), &format!("{base}/plans?shadow=only&limit=500"))
+        .await;
+    assert!(
+        reasons(&only).iter().all(|real| !*real),
+        "shadow=only lists shadow plans only"
+    );
+    let both = s
+        .get_ok(&r("/plans"), &format!("{base}/plans?shadow=include&limit=500"))
+        .await;
+    let n = |v: &Value| v["data"].as_array().unwrap().len();
+    assert_eq!(n(&both), (n(&plans) + n(&only)).min(500));
     if let Some(id) = plan_ids.first() {
         s.get_ok(&r("/plans/{plan_id}"), &format!("{base}/plans/{id}"))
             .await;
@@ -570,7 +595,7 @@ async fn every_endpoint_validates_against_the_schema() {
     .await;
 
     // A headless run and a backtest on the worker pool.
-    let body = json!({ "mode": "backtest", "seed": 3, "sessions": 1, "market": { "universe_size": 6 } });
+    let body = json!({ "mode": "backtest", "seed": 3, "sessions": 1, "burn_in_sessions": 2, "market": { "universe_size": 6 } });
     let v = s
         .check(
             POST,
@@ -581,10 +606,14 @@ async fn every_endpoint_validates_against_the_schema() {
         )
         .await;
     let bt_run = v["data"]["config"]["id"].as_str().unwrap().to_owned();
-    s.wait_for(&format!("/api/v1/runs/{bt_run}"), 600, |i| {
-        i["status"] == json!("completed")
-    })
-    .await;
+    let done = s
+        .wait_for(&format!("/api/v1/runs/{bt_run}"), 600, |i| {
+            i["status"] == json!("completed")
+        })
+        .await;
+    assert_eq!(done["config"]["burn_in_sessions"], json!(2));
+    assert_eq!(done["burn_in"]["sessions"], json!(2), "{done}");
+    assert_eq!(done["sessions_done"], json!(1));
     let body = json!({ "seeds": { "from": 1, "count": 2 }, "sessions": 1, "label": "api-test", "market": { "universe_size": 6 } });
     let v = s
         .check(

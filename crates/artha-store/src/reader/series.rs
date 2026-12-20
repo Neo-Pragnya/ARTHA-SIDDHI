@@ -165,6 +165,21 @@ impl Reader {
 
     /// The latest end-of-session summary.
     pub fn summary_latest(&self, run: &RunId) -> StoreResult<Option<DaySummary>> {
-        Ok(self.summaries(run)?.pop())
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT day, json FROM summaries WHERE run_id = ?1 ORDER BY day DESC LIMIT 1")?;
+        let mut rows = st.query_map([run.as_str()], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?;
+        match rows.next() {
+            Some(row) => {
+                let (day, json) = row?;
+                Ok(Some(DaySummary {
+                    day: serde_json::from_value(serde_json::Value::String(day))?,
+                    summary: from_json(&json)?,
+                }))
+            }
+            None => Ok(None),
+        }
     }
 }

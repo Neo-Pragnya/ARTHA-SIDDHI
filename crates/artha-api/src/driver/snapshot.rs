@@ -3,6 +3,7 @@
 //! never the kernel.
 
 use crate::dto::ClockState;
+use crate::rvpace::DayVol;
 use artha_core::calendar::{Calendar, UsEquityCalendar};
 use artha_core::eval::{EvalSummary, TruthReport};
 use artha_core::features::FeatureSet;
@@ -13,7 +14,7 @@ use artha_core::market::{Bar, Universe};
 use artha_core::order::Order;
 use artha_core::run::{RunConfig, RunStatus};
 use artha_core::screener::ScreenerCandidate;
-use artha_core::time::{Session, Timeframe, Ts};
+use artha_core::time::{Session, Timeframe, TradingDay, Ts};
 use artha_engine::KernelView;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -167,10 +168,15 @@ pub fn clock_state(
     }
 }
 
-/// Completed bars of the active run by symbol and timeframe, mirrored from the kernel after each step.
+/// Sessions of volatility context kept for `rv_pace` (more than the kernel's minute-bar history).
+pub const VOL_DAYS: usize = 64;
+
+/// Completed bars of the active run by symbol and timeframe, mirrored from the kernel after each step,
+/// and each session's volatility context (for the `rv_pace` series).
 #[derive(Debug, Default)]
 pub struct BarCache {
     bars: Vec<[Vec<Bar>; 4]>,
+    vol: BTreeMap<TradingDay, DayVol>,
 }
 
 /// Index of a timeframe in [`BarCache`].
@@ -191,12 +197,39 @@ impl BarCache {
             .map_or(&[], |b| b[tf_index(tf)].as_slice())
     }
 
+    /// The volatility context of each session seen since the run started, by day (at most
+    /// [`VOL_DAYS`], the latest).
+    pub fn vol(&self) -> &BTreeMap<TradingDay, DayVol> {
+        &self.vol
+    }
+
+    /// Records the session's volatility context once per day (the kernel sets it at the open, in the
+    /// same step that sets the day).
+    fn capture_vol(&mut self, view: KernelView<'_>, n: usize) {
+        let Some(day) = view.day() else { return };
+        if self.vol.contains_key(&day) || view.cum_share().is_empty() {
+            return;
+        }
+        let sigma = (0..n).map(|i| view.sigma_open(SymbolId(i as u32))).collect();
+        self.vol.insert(
+            day,
+            DayVol {
+                sigma,
+                cum_share: view.cum_share().into(),
+            },
+        );
+        while self.vol.len() > VOL_DAYS {
+            self.vol.pop_first();
+        }
+    }
+
     /// Copies the bars the kernel completed since the last call; returns them as `(symbol, tf, bar)`.
     /// Keeps at most what the kernel retains (plus a small margin).
     pub fn update(&mut self, view: &KernelView<'_>, n: usize) -> Vec<(SymbolId, Timeframe, Bar)> {
         if self.bars.len() < n {
             self.bars.resize_with(n, Default::default);
         }
+        self.capture_vol(*view, n);
         let mut fresh = Vec::new();
         for (i, per_tf) in self.bars.iter_mut().enumerate().take(n) {
             let s = SymbolId(i as u32);

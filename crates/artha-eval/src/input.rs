@@ -31,7 +31,8 @@ impl ShadowTally {
 
     /// Adds one plan and its resolution (ignored when it never entered).
     pub fn add(&mut self, plan: &TradePlan, res: &PlanResolution) {
-        if res.outcome == ShadowOutcome::NotEntered {
+        // A statement about proposed plans: shadow plans are calibration cases, not proposals.
+        if res.outcome == ShadowOutcome::NotEntered || plan.shadow_reason.is_some() {
             return;
         }
         self.entered += 1;

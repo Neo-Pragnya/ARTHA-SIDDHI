@@ -188,6 +188,14 @@ fn portfolio_keeps_ledger_positions_and_buckets_in_step() {
     assert_eq!(snap.realized_day, usd(210.0));
     assert_eq!(snap.day_pnl, usd(210.0));
     assert_eq!(snap.cash.unsettled, usd(4_200.0));
+    // WP-33 item 8: the unsettled proceeds by settlement day.
+    assert_eq!(
+        snap.pending_settlements,
+        vec![artha_core::ledger::SettlementDue {
+            settle_day: next,
+            amount: usd(4_200.0)
+        }]
+    );
     assert_eq!(snap.equity, usd(110_210.0));
     assert_eq!(snap.peak_equity, usd(110_210.0));
     assert_eq!(snap.open_positions, 0);
@@ -195,6 +203,7 @@ fn portfolio_keeps_ledger_positions_and_buckets_in_step() {
 
     pf.start_session(next, t.plus_minutes(24 * 60), &pol);
     assert_eq!(pf.ledger().cash().unsettled, Money::ZERO);
+    assert!(pf.pending_settlements().is_empty(), "settled at the next open");
     assert_eq!(open(&pf).used, Money::ZERO);
     assert_eq!(open(&pf).envelope, Money::from_micros(110_210_000_000 * 25 / 110));
     assert_eq!(pf.view(t).equity_at_open, usd(110_210.0));

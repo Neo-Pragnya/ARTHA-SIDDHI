@@ -78,7 +78,8 @@ fn stop_and_target_in_one_bar_is_a_stop() {
     let p = plan(EntrySpec::Market, 9.80, 10.50, 5, 30);
     let r = run(&p, &[neutral(), bar(10.0, 10.60, 9.70, 10.0, 10_000.0)]).unwrap();
     assert_eq!(r.outcome, ShadowOutcome::Stop);
-    assert_px(r.r, (9.80 - 0.01 - 0.0049 - 10.01) / RPS, "r");
+    // Stop exit 9.7851 rounded down to the tick for a sell: 9.78.
+    assert_px(r.r, (9.78 - 10.01) / RPS, "r");
 }
 
 #[test]
@@ -264,4 +265,21 @@ fn broker_outcome(
         }
     }
     None
+}
+
+#[test]
+fn untrack_drops_a_plan_without_a_resolution_and_is_entered_follows_the_entry() {
+    let p = plan(EntrySpec::Market, 9.80, 10.50, 5, 30);
+    let mut tr = ShadowTracker::new(ExecConfig::default());
+    assert!(tr.track(&p, t(0)));
+    assert!(!tr.is_entered(p.id));
+    let mut out = Vec::new();
+    tr.on_minute(t(1), &[(SYM, neutral())], &[(SYM, quote(10.0, 0.01))], &mut out);
+    assert!(out.is_empty());
+    assert!(tr.is_entered(p.id), "a market entry fills on the first bar");
+    assert!(tr.untrack(p.id));
+    assert!(!tr.untrack(p.id));
+    assert_eq!(tr.open(), 0);
+    tr.on_session_close(t(2), &mut out);
+    assert!(out.is_empty(), "an untracked plan is never resolved");
 }

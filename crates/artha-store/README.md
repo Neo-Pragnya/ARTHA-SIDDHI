@@ -4,14 +4,14 @@ SQLite persistence of runs, output events, truth and backtest reports (docs/03 �
 
 ## Public surface
 
-- `Writer::open(path)` — the one write connection; creates the file, sets WAL, applies embedded migrations (`migrations/*.sql`). Run it on a dedicated thread.
+- `Writer::open(path)` — the one write connection; creates the file, sets WAL, applies embedded migrations (`migrations/*.sql`; 0002 adds `runs.burn_in`, set by `BurnInDone` under every retention). Run it on a dedicated thread.
   - `apply(&run, &[OutputEvent]) -> ApplyStats` — one transaction per batch: routes each body to its table, sets `runs.last_seq` / `clock_ms`, adds one to `sessions_done` per `SessionSummary`, thins `portfolio`. Events with `seq <= last_seq` are skipped (replays are harmless).
   - `create_run`, `set_run_status`, `set_run_label`, `delete_run`, `set_retention` (`Retention::Full` for `--keep-events`).
   - `put_truth`, `put_report`, `delete_report(id, with_runs)`, `reader()`.
 - `Reader::open(path)` — a read-only connection (one per thread; `Send`, not `Sync`).
   - Runs and reports: `run`, `runs(RunFilter, Page)`, `report`, `reports(Page)`.
-  - Trading: `plans(PlanFilter)`, `plan`, `plan_trail` → `PlanTrail`, `plans_all`, `abstentions(AbstentionFilter)`, `decisions(DecisionFilter)`, `orders(OrderFilter)`, `order` → `OrderDetail`, `fills`, `ledger(LedgerFilter)`, `positions`, `trades(TradeFilter)`, `trades_all`, `resolutions_all`, `strategy_counts`.
-  - Series: `portfolio_latest`, `portfolio_history(TimeRange, PortfolioEvery)`, `screener_at(Option<Ts>)` → `ScreenerScan`, `screener_times`, `regime_latest`, `regime_history`, `inference_latest`, `inference_history`, `faults`, `summaries` → `DaySummary`, `summary_latest`.
+  - Trading: `plans(PlanFilter)` (`day` = America/New_York calendar day of `created_ms`), `latest_allocations(&[PlanId])`, `plan`, `plan_trail` → `PlanTrail`, `plans_all`, `abstentions(AbstentionFilter)` (`day` on `ts_ms` = `as_of`), `decisions(DecisionFilter)`, `orders(OrderFilter)`, `order` → `OrderDetail`, `fills`, `fills_filtered(FillFilter)` (symbol), `ledger(LedgerFilter)`, `positions`, `trades(TradeFilter)` (symbol too), `trades_all`, `resolutions_all`, `strategy_counts`.
+  - Series: `portfolio_latest`, `portfolio_history(TimeRange, PortfolioEvery)`, `screener_at(Option<Ts>)` → `ScreenerScan`, `screener_times`, `regime_latest`, `regime_history`, `inference_latest`, `inference_history`, `faults`, `summaries` → `DaySummary`, `summary_latest` (one row, latest day).
   - Truth (shell only): `truth`, `truth_symbol`, `truth_days`.
 - `Page { limit, cursor }` / `Paged<T> { items, next_cursor }` — limit defaults to 50, clamped to 1..=500; lists are newest first (largest key first), series oldest first.
 - `StoreError` (into `CoreError`: `NotFound` → `not_found`, `InvalidCursor` → `bad_request`, others → `Store`).

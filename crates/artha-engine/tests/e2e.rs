@@ -17,7 +17,7 @@ fn run(cfg: &artha_core::run::RunConfig) -> (RunOutcome, Vec<OutputEvent>) {
 
 #[test]
 fn seed7_three_sessions_has_every_stage() {
-    let (out, evs) = run(&common::trading_config(7, 50, 3));
+    let (out, evs) = run(&common::exercise_config(7, 50, 3, 5));
     let k = common::kinds(&evs);
     println!("{k:#?}\ntrades {}", out.trades.len());
     assert_eq!(out.invariant_failures, Vec::<String>::new());
@@ -84,10 +84,16 @@ fn seed7_three_sessions_has_every_stage() {
 }
 
 #[test]
-fn default_rules_propose_nothing_on_a_cold_start() {
-    // Documents the cold-start gap reported by WP-30: the uncalibrated interval (p − 0.15) and
-    // costs keep `exp_r_net_lo` below `min_edge_r`, and calibration only learns from proposed plans.
+fn default_rules_fund_nothing_on_a_cold_start() {
+    // Without burn-in the uncalibrated interval (p − 0.15) and costs keep `exp_r_net_lo` below
+    // `min_edge_r`: setups become shadow plans (docs/08 §3), which teach the calibration maps but
+    // are never funded.
     let (out, evs) = run(&common::config(7, 20, 1));
     assert_eq!(out.invariant_failures, Vec::<String>::new());
-    assert_eq!(common::kinds(&evs).get("plan_proposed"), None);
+    let real = evs
+        .iter()
+        .filter(|e| matches!(&e.body, OutputBody::PlanProposed(p) if p.shadow_reason.is_none()))
+        .count();
+    assert_eq!(real, 0);
+    assert_eq!(common::kinds(&evs).get("allocation_decided"), None);
 }

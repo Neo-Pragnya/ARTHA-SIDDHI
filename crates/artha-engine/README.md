@@ -6,7 +6,7 @@ Phase 1 runs on the synthetic market only; results are statements about the code
 ## Public surface
 
 - `Kernel::new(cfg, universe, warmup)` refuses `Environment::Live`; `step(&InputEvent, &mut Vec<OutputEvent>)`; `view() -> KernelView`.
-- `KernelView`: read-only accessors (clock, bucket, features, inference, candidates, portfolio, orders, live plans, kill, trades, equity, resolutions, inference record, counts, summary).
+- `KernelView`: read-only accessors (clock, bucket, features, inference, candidates, portfolio, orders, live plans, kill, trades, equity, resolutions, inference record, counts, summary, and the session's volatility context `sigma_open(s)` and `cum_share()` used by the API's `rv_pace` series). A manual order's `client_ref` is copied onto its `RiskDecision` and intents.
 - `run_backtest(&cfg) -> RunOutcome`, `run_backtest_with(&cfg, sink)`, `run_market(&cfg, market, sink)`, `market_for(&cfg)`. `RunOutcome` carries the output hash, the truth kept beside the kernel, and `into_seed_run()` for `artha-eval`.
 - `PaperSession::new(&cfg)`, `advance(StepUnit::{Event, Minute, Scan, Bucket, Session}, &mut out)`, `run_to_end`, `queue_command` (applied at the next step boundary), `view`, `output_hash`, `take_truth`.
 - `OutputHasher`, `hash_events`: SHA-256 over the JSON of each output event followed by `\n`.
@@ -37,9 +37,17 @@ risk gate → order manager; evaluation runs on fills and at session close.
 - Every allocated plan is gated, including `qty = 0` (rejected with `ZeroQuantity`).
 - Not implemented: the breakeven stop move (`breakeven_at_r`, off by default). `BucketEnd` exits are not
   used: positions may be held into later buckets (docs/08 §2 rule 2) and everything is flat by `flat_by`.
-- Cold start: with the default rules a fresh run proposes no plan (uncalibrated `p − 0.15` plus costs keep
-  `exp_r_net_lo` below `min_edge_r`), and calibration learns only from proposed plans. The trading tests
-  therefore force trend-up days and lower `min_edge_r` (`tests/common::trading_config`).
+- Cold start (ADR 015): well-formed setups that fail the edge rule or the per-scan cap become shadow
+  plans (`stages/shadow.rs`), resolved and fed to calibration but never sized, gated or ordered. A run first
+  steps `burn_in_sessions` (default 5) learning-only sessions: `start_kernel` (drivers/backtest.rs) builds
+  the kernel and steps them with outputs dropped, for both drivers; the kernel skips allocation, the gate and
+  the ledger while `in_burn_in()`, refuses manual orders, and at the last burn-in close resets the trading
+  statistics and queues `BurnInDone`, emitted first in the next step. Even so the default market has few
+  setups (a 50-symbol, 3-session run of seed 7 has none), so the end-to-end test forces trend-up days and
+  uses the `exercise` preset (`tests/common::exercise_config`); other trading tests keep `trading_config`
+  (forced trend, `min_edge_r = −2`) and run without burn-in unless they test it (`common::with_burn_in`).
+- `tests/additive.rs` pins the output of `shadow_enabled = false`, `burn_in_sessions = 0` to the code before
+  shadow plans and burn-in (measured with the market model 2 change cherry-picked onto it).
 
 ## How to test
 
@@ -47,5 +55,5 @@ risk gate → order manager; evaluation runs on fills and at session close.
 cargo test -p artha-engine            # debug: invariants checked after every step (about 3 min)
 cargo test -p artha-engine --release  # the same tests, fast
 cargo bench -p artha-engine --bench kernel
-cargo run --release -p artha-engine --example backtest_budget   # 200 x 60; wrap in /usr/bin/time -l
+cargo run --release -p artha-engine --example backtest_budget   # 200 x 60 and burn-in 5 x 200; wrap in /usr/bin/time -l
 ```

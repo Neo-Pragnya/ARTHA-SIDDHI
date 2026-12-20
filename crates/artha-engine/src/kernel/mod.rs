@@ -36,6 +36,21 @@ pub struct Kernel {
     pub(crate) status: RunStatus,
     /// The portfolio changed in this step (a snapshot is due at its end).
     pub(crate) pf_dirty: bool,
+    /// Burn-in progress (docs/11 §8).
+    pub(crate) burn_in: BurnIn,
+}
+
+/// Burn-in progress: sessions still to close, what they produced, the summary still to emit.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct BurnIn {
+    /// Burn-in sessions still to close; 0 once the reported sessions start.
+    pub left: u32,
+    /// Burn-in sessions closed.
+    pub closed: u32,
+    /// Burn-in shadow plans made.
+    pub plans: u32,
+    /// The summary, emitted first in the next step.
+    pub done: Option<artha_core::events::BurnInSummary>,
 }
 
 impl Kernel {
@@ -63,6 +78,9 @@ impl Kernel {
             return;
         }
         self.clock.now = Some(ts);
+        if let Some(summary) = self.burn_in.done.take() {
+            self.emit.push(out, ts, OutputBody::BurnInDone(summary));
+        }
         match input {
             InputEvent::SessionOpen { day, ts } => self.on_session_open(*day, *ts, out),
             InputEvent::HaltChange { halt } => self.on_halt(halt, out),
@@ -72,6 +90,11 @@ impl Kernel {
             InputEvent::SessionClose { day, ts } => self.on_session_close(*day, *ts, out),
         }
         self.end_of_step(ts, out);
+    }
+
+    /// True while the kernel steps through burn-in sessions (docs/11 §8): learning only, no trading.
+    pub(crate) fn in_burn_in(&self) -> bool {
+        self.burn_in.left > 0
     }
 
     /// Read-only view for queries (API snapshots, tests).
@@ -105,8 +128,10 @@ impl Kernel {
             self.stage_screen(ts, out);
             self.stage_infer(ts, out);
             let plans = self.stage_propose(ts, out);
-            let decisions = self.stage_allocate(ts, &plans, out);
-            self.stage_gate_and_order(ts, &plans, &decisions, out);
+            if !self.in_burn_in() {
+                let decisions = self.stage_allocate(ts, &plans, out);
+                self.stage_gate_and_order(ts, &plans, &decisions, out);
+            }
         }
         self.stage_checkpoints(ts);
     }

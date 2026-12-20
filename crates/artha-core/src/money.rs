@@ -78,14 +78,15 @@ impl Money {
         self.0 as f64 / MICROS_PER_DOLLAR as f64
     }
 
-    /// Notional of `qty` shares at `px` dollars; `px` is first rounded to the tick. Saturates at the bounds.
+    /// Notional of `qty` shares at `px` dollars, the price taken as given (rounded only to the micro-dollar,
+    /// never to the tick: a fill states its price exactly). Saturates at the bounds.
     ///
     /// A non-finite `px` yields zero.
     pub fn notional(px: f64, qty: i64) -> Self {
-        let Some(px_micros) = round_to_tick_micros(px) else {
+        let Some(px_micros) = Money::try_from_dollars(px) else {
             return Self::ZERO;
         };
-        let n = i128::from(px_micros) * i128::from(qty);
+        let n = i128::from(px_micros.0) * i128::from(qty);
         Self(n.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64)
     }
 
@@ -222,10 +223,10 @@ mod tests {
     }
 
     #[test]
-    fn notional_rounds_price_to_tick() {
-        assert_eq!(Money::notional(10.004, 100), Money::from_dollars(1000.0));
-        assert_eq!(Money::notional(10.006, 100), Money::from_dollars(1001.0));
-        assert_eq!(Money::notional(0.123_456, 1000), Money::from_dollars(123.5));
+    fn notional_takes_the_price_as_given() {
+        assert_eq!(Money::notional(10.004, 100), Money::from_dollars(1000.4));
+        assert_eq!(Money::notional(46.99, 212), Money::from_dollars(9_961.88));
+        assert_eq!(Money::notional(0.123_456, 1000), Money::from_dollars(123.456));
         assert_eq!(Money::notional(f64::NAN, 10), Money::ZERO);
         assert_eq!(Money::notional(1e12, i64::MAX), Money::MAX);
         assert_eq!(round_to_tick(12.345_6), 12.35);
@@ -290,7 +291,9 @@ mod tests {
         fn notional_is_linear_in_qty(px in 0.0001_f64..5000.0, q in 1_i64..100_000) {
             let one = Money::notional(px, 1);
             prop_assert_eq!(Money::notional(px, q), Money(one.micros() * q));
-            prop_assert_eq!(one.micros() % tick_micros(px), 0);
+            prop_assert_eq!(one, Money::from_dollars(px));
+            let on_tick = round_to_tick(px);
+            prop_assert_eq!(Money::notional(on_tick, 1).micros() % tick_micros(on_tick), 0);
         }
 
         #[test]

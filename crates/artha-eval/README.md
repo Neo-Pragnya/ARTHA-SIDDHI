@@ -14,7 +14,8 @@ score a live paper run and a finished backtest. Results are on a synthetic marke
 | `day_type_first_confident(..)` | Earliest checkpoint where the true day type exceeded 0.5 (not yet a `TruthReport` field) |
 | `stationary_bootstrap_ci(per_session, mean_block, reps, seed)` | 90% interval of the mean, resampling sessions |
 | `sharpe`, `sharpe_daily`, `sortino`, `psr`, `deflated_sharpe`, `expected_max_sharpe` | Sharpe family of daily returns |
-| `aggregate(Vec<SeedRun>, &BacktestMeta)` | `BacktestReport`: cross-seed spreads, pooled summary, groups, calibration, truth, DSR |
+| `aggregate(Vec<SeedRun>, &BacktestMeta)` | `BacktestReport`: cross-seed spreads, pooled summary, groups, calibration, truth, DSR, `equity_band` |
+| `equity_band(&[SeedRun])` | Per reported session: p05/p50/p95 across seeds of session-close equity ÷ starting equity |
 | `RunCounts`, `ShadowTally`, `GroupBy` | Inputs of `summarize` / `groups` |
 | `InferenceRecord`, `SessionInference`, `SymbolInference`, `DayTypeSnapshot`, `Checkpoint`, `PlanOutcome` | What inference said per session, for the truth report |
 | `max_drawdown`, `daily_returns`, `session_of` | Helpers the engine can reuse |

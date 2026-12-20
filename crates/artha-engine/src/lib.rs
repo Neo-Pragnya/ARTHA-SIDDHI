@@ -18,7 +18,9 @@ pub mod schedule;
 pub mod stages;
 pub mod view;
 
-pub use drivers::backtest::{RunOutcome, market_for, run_backtest, run_backtest_with, run_market};
+pub use drivers::backtest::{
+    RunOutcome, market_for, run_backtest, run_backtest_with, run_market, start_kernel,
+};
 pub use drivers::paper::{PaperSession, StepUnit};
 pub use hasher::{OutputHasher, hash_events};
 pub use kernel::Kernel;

@@ -8,7 +8,7 @@ use crate::sharpe::{SESSIONS_PER_YEAR, deflated_sharpe, psr, sharpe, sharpe_dail
 use crate::stats::{mean, percentile_sorted, sorted};
 use crate::truth::TruthTally;
 use artha_core::eval::{
-    AbstainCount, BacktestReport, EvalSummary, GroupSet, RiskCodeCount, SYNTHETIC_NOTICE, SeedResult, Spread,
+    AbstainCount, BacktestReport, EquityBandPoint, EvalSummary, GroupSet, RiskCodeCount, SeedResult, Spread,
 };
 use artha_core::money::Money;
 use artha_core::plan::{AbstainCode, TradePlan};
@@ -53,6 +53,8 @@ pub struct BacktestMeta {
     pub other_trial_sharpes: Vec<f64>,
     /// Seed of the pooled expectancy bootstrap.
     pub seed: u64,
+    /// The configurations exercise the machinery (`RunConfig::is_exercise`): the notice says so.
+    pub exercise: bool,
 }
 
 /// Median and 5th–95th percentile; zeros when no seed has a value.
@@ -114,6 +116,7 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
     let shadow = ShadowTally::from_resolutions(&resolutions);
     let overall = stats_over("all", &per_session, meta.seed, Some(&shadow));
 
+    let equity_band = equity_band(&seeds);
     let summaries: Vec<&EvalSummary> = seeds.iter().map(|s| &s.result.summary).collect();
     let pooled = pooled_summary(&summaries, overall, &returns);
 
@@ -163,10 +166,37 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
         truth: truth.report(),
         trials: meta.other_trial_sharpes.len() as u32 + 1,
         dsr,
-        notice: SYNTHETIC_NOTICE.to_owned(),
+        notice: artha_core::eval::notice(meta.exercise),
+        equity_band,
         pooled,
         seeds: seeds.into_iter().map(|s| s.result).collect(),
     }
+}
+
+/// The across-seed equity band (docs/11 §4.3): for each reported session index `i` (0 = the first), the
+/// 5th, 50th and 95th percentiles over the seeds that have that session of `E_{i+1} / E_0`, where `E_0` is
+/// the seed's starting equity. Seeds with a non-positive starting equity are left out.
+pub fn equity_band(seeds: &[SeedRun]) -> Vec<EquityBandPoint> {
+    let len = seeds.iter().map(|s| s.equity_daily.len()).max().unwrap_or(0);
+    (0..len)
+        .filter_map(|i| {
+            let xs: Vec<f64> = seeds
+                .iter()
+                .filter(|s| s.result.summary.start_equity.micros() > 0)
+                .filter_map(|s| {
+                    let e0 = s.result.summary.start_equity.dollars();
+                    s.equity_daily.get(i).map(|(_, e)| e.dollars() / e0)
+                })
+                .collect();
+            let v = sorted(&xs);
+            Some(EquityBandPoint {
+                day_index: u32::try_from(i).ok()?,
+                p05: percentile_sorted(&v, 0.05)?,
+                p50: percentile_sorted(&v, 0.5)?,
+                p95: percentile_sorted(&v, 0.95)?,
+            })
+        })
+        .collect()
 }
 
 /// Pooled summary over seeds (see `aggregate`).

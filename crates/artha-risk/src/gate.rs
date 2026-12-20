@@ -9,7 +9,7 @@ use artha_core::ids::SymbolId;
 use artha_core::money::{MICROS_PER_DOLLAR, Money, round_to_tick_micros, tick_micros};
 use artha_core::order::{OrderKind, OrderSide};
 use artha_core::plan::{EntrySpec, Side};
-use artha_core::risk::{RiskCheck, RiskCode, RiskDecision};
+use artha_core::risk::{RiskCheck, RiskCode, RiskDecision, SizingBound};
 use artha_core::run::Environment;
 use artha_core::time::{BucketId, MINUTE_MS, Session, Ts};
 use artha_portfolio::PortfolioView;
@@ -33,6 +33,8 @@ struct Entry {
     loss: f64,
     /// Latest time the entry can fill.
     last_entry: Ts,
+    /// The allocation's binding bound (plans only), reported on `ZeroQuantity`.
+    binding: Option<SizingBound>,
 }
 
 fn px_micros(px: f64) -> Option<i64> {
@@ -67,6 +69,10 @@ impl Entry {
     fn new(input: &GateInput<'_>, mkt: &MarketView<'_>, policy: &Policy) -> Option<Self> {
         let ask = mkt.quote.map(|q| q.ask);
         let b = policy.market_buffer;
+        let binding = match input.subject {
+            GateSubject::Plan { alloc, .. } => Some(alloc.binding),
+            _ => None,
+        };
         let (symbol, side, qty, kind, stop, bucket, last_entry, planned) = match input.subject {
             GateSubject::Plan { plan, alloc } => {
                 let kind = match plan.entry {
@@ -133,6 +139,7 @@ impl Entry {
             bucket,
             loss,
             last_entry,
+            binding,
         })
     }
 }
@@ -148,6 +155,7 @@ impl Checks {
             passed,
             value,
             limit,
+            binding: None,
         });
     }
 
@@ -189,6 +197,7 @@ pub fn evaluate(
         approved,
         checks: checks.0,
         policy_version: policy.version,
+        client_ref: None,
     }
 }
 
@@ -247,16 +256,19 @@ fn entry_checks(
     c.flag(K::EnvironmentRefused, input.env == Environment::Live);
     c.flag(K::KillSwitch, state.kill().is_engaged());
 
-    let ratio = if pf.equity_at_open.micros() > 0 {
-        pf.day_pnl().dollars() / pf.equity_at_open.dollars()
+    // Both loss checks state a loss as a positive fraction against a positive limit and pass when
+    // `value ≤ limit` (docs/09 §5): the day's loss of start-of-day equity (negative on an up day) and
+    // the drawdown from peak equity. The daily check also fails once the day's entries are blocked.
+    let daily_loss = if pf.equity_at_open.micros() > 0 {
+        (-pf.day_pnl()).dollars() / pf.equity_at_open.dollars()
     } else {
         0.0
     };
     let daily_ok = pf.equity_at_open.micros() > 0
-        && -pf.day_pnl() < pf.frac_of_open_equity(policy.max_daily_loss)
+        && -pf.day_pnl() <= pf.frac_of_open_equity(policy.max_daily_loss)
         && !state.entries_blocked(mkt.day);
-    c.add(K::DailyLossLimit, daily_ok, ratio, -policy.max_daily_loss);
-    let dd_ok = pf.peak_equity - pf.equity < pf.frac_of_peak(policy.max_drawdown);
+    c.add(K::DailyLossLimit, daily_ok, daily_loss, policy.max_daily_loss);
+    let dd_ok = pf.peak_equity - pf.equity <= pf.frac_of_peak(policy.max_drawdown);
     c.add(K::DrawdownLimit, dd_ok, pf.drawdown(), policy.max_drawdown);
 
     let age = |t: Option<Ts>| t.map(|t| now.ms_since(t).max(0) as f64 / 1000.0);
@@ -293,6 +305,11 @@ fn entry_checks(
         .count();
     c.add(K::EventRestricted, restricted == 0, restricted as f64, 0.0);
     c.add(K::ZeroQuantity, en.qty > 0, en.qty as f64, 0.0);
+    if en.qty <= 0
+        && let Some(last) = c.0.last_mut()
+    {
+        last.binding = en.binding;
+    }
 
     let (stop_ok, ticks) = match (en.e.and_then(px_micros), en.stop.and_then(px_micros)) {
         (Some(em), Some(sm)) => {

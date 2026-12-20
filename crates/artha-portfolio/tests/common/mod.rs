@@ -10,7 +10,32 @@ pub fn policy() -> Policy {
     Policy::default()
 }
 
-/// A limit-entry plan at `e` with stop `e − r`, first target `target`, conservative probability `p_lo`.
+/// Sets the conservative moments of a two-outcome bet (target or stop, no timeout): `exp_r_net_lo` and
+/// `r2_net_lo` from `p_lo`, `R_target = (target − e)/r`, `R_stop = −1` and the cost in R subtracted from both.
+pub fn two_outcome(p: &mut TradePlan, p_lo: f64) {
+    let e = entry_ref(p);
+    let r = p.r_per_share;
+    let (rt, rs, c) = if r > 0.0 {
+        ((p.targets[0].px - e) / r, -1.0, p.est_cost_per_share / r)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
+    p.outcome.p_target.lo = p_lo;
+    p.outcome.p_target.p = p_lo;
+    p.outcome.exp_r_net_lo = p_lo * (rt - c) + (1.0 - p_lo) * (rs - c);
+    p.outcome.r2_net_lo = p_lo * (rt - c).powi(2) + (1.0 - p_lo) * (rs - c).powi(2);
+}
+
+fn entry_ref(p: &TradePlan) -> f64 {
+    match p.entry {
+        EntrySpec::Limit { px } => px,
+        EntrySpec::StopLimit { trigger, .. } => trigger,
+        EntrySpec::Market => p.ref_px,
+    }
+}
+
+/// A limit-entry plan at `e` with stop `e − r`, first target `target`, conservative probability `p_lo`
+/// (moments of a two-outcome bet, see [`two_outcome`]).
 pub fn plan(id: u64, symbol: u32, e: f64, r: f64, target: f64, p_lo: f64) -> TradePlan {
     let mut p = samples::plan();
     p.id = PlanId(id);
@@ -24,9 +49,8 @@ pub fn plan(id: u64, symbol: u32, e: f64, r: f64, target: f64, p_lo: f64) -> Tra
         px: target,
         frac: 1.0,
     }];
-    p.outcome.p_target.lo = p_lo;
-    p.outcome.p_target.p = p_lo;
     p.status = PlanStatus::Proposed;
+    two_outcome(&mut p, p_lo);
     p
 }
 

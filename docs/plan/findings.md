@@ -1,0 +1,162 @@
+# Findings — what building Phase 1 taught us
+
+Every nuance, trap, surprising value and workaround found while building, one entry each, grouped by area. Each entry says **what** was found, **why** it matters, **what was done**, **where** it is written down, and **which package** found it. Package records are in [reports/](reports/README.md); the status board is [progress.md](progress.md).
+
+First written by WP-43 (first pass) at `phase-1` c98a518 from the package records, the builders' and integrators' reports and logs (builder log) and the git history. Builders add one line here for every nuance they record in a specification page (`AGENTS.md`, "Documentation is part of the work"). All numbers come from the synthetic market.
+
+## Core and contracts
+
+1. **The `samples` feature of `artha-core` failed clippy as soon as anyone enabled it.** Why: the workspace build never turned the feature on, so WP-00's clippy run was clean, but every crate that enabled it in dev-dependencies hit `expect` in `samples/mod.rs` and `samples/trading.rs` under `-D warnings`. Done: six packages (WP-10, 13, 14, 15, 16, 18) patched it on their own branches, two in different places; merged together they failed `duplicated_attributes`, and the first integration kept one allow at the top of `samples/mod.rs`. Where: [wp-00](reports/wp-00.md), [integration-1](reports/integration-1.md). Package: WP-00, found by WP-10 and others.
+2. **Config structs reject unknown keys and keep defaults for missing ones** (`serde(default, deny_unknown_fields)`); shipped `config/*.toml` are tested equal to `Default`. The ignored test `dump_default_toml` is the generator of those files, which is why `artha-core` always shows "1 ignored". Where: [wp-00](reports/wp-00.md). Package: WP-00.
+3. **`config_hash` leaves out `id`, `label` and itself, and adds `MARKET_MODEL_VERSION`**, because bars are regenerated from the seed; any change to the generator must bump the version. Where: [wp-00](reports/wp-00.md), [05](../05-mock-market.md). Package: WP-00.
+4. **`KillSwitchChanged` had to be a struct variant** `{ kill }`: `KillState` is itself tagged with `"type"`, and a newtype variant emitted two `"type"` keys that could not be read back. Where: [wp-00](reports/wp-00.md). Package: WP-00.
+5. **The event time of a halt change was unspecified**; fixed as the halt's `end` when present, else its `start`. `order_key()` is `(ts, rank, Option<SymbolId>)`. Where: [wp-00](reports/wp-00.md), [03](../03-contracts.md). Package: WP-00.
+6. **Evaluation tuples became named structs** (`AbstainCount`, `RiskCodeCount`, …) for a readable OpenAPI document; the console foundation had used the tuple names and renamed them later (0510b83). Where: [wp-00](reports/wp-00.md), [wp-01](reports/wp-01.md). Package: WP-00.
+7. **`Money::notional` rounds the price to the tick before multiplying**, so a fill off the tick is charged at a different price than it filled at (see the paper broker entries). Where: [wp-00](reports/wp-00.md), [wp-13](reports/wp-13.md). Package: WP-00, found in I-2.
+8. **Cargo 1.100 warns on unused workspace dependencies**; both lints set to `allow` for the stub phase. Where: [wp-00](reports/wp-00.md). Package: WP-00.
+9. **No `Eq`/`Hash`/`Ord` on types holding `f64`** (`EntrySpec`, `OrderKind` are `Copy + PartialEq` only). Where: [wp-00](reports/wp-00.md). Package: WP-00.
+10. **New core fields from the first integration**: `TruthReport.day_type_first_confident` (WP-15 had returned it outside the type) and `SizingBound::Slots` (WP-13 had reported `Zero` when slots ran out). Where: [integration-1](reports/integration-1.md), [contract-changes.md](contract-changes.md). Package: I-1.
+11. **`ScreenerConfig` moved into core and `RunConfig`**, so screener settings enter `config_hash`; `POST /runs` accepts a `"screener"` section. Where: [integration-1](reports/integration-1.md). Package: I-1.
+12. **Three requests deferred**: a `LedgerEntry` intent field (reservation entries carry `order: None`), a risk code for an exit that does not reduce the position (recorded as `SideNotAllowed`), and a consecutive-closes-below-VWAP feature. Where: [integration-1](reports/integration-1.md), [wp-13](reports/wp-13.md), [wp-18](reports/wp-18.md). Package: I-1.
+
+## Random streams and determinism
+
+13. **Two random-stream derivations existed.** WP-11 hashed the stream tag as a `u32`, WP-12 as a UTF-8 string; both otherwise SHA-256 of seed ‖ tag ‖ a ‖ b into ChaCha8. Why: the same key gave different draws in two crates. Done: the market's layout (`u64 seed ‖ u32 tag ‖ u64 a ‖ u64 b`, little-endian) moved to `artha_core::rng` with fixed tag numbers (UNIVERSE 1 … FAULTS 6, OUTCOME 7, TEST 1000; never renumber); a golden digest computed before the move proves market output unchanged. Where: [integration-1](reports/integration-1.md), [wp-11](reports/wp-11.md), [wp-12](reports/wp-12.md). Package: I-1.
+14. **A regime test needed a new seed after the stream move.** Regime labels rest on mean-return gaps of about 1.5 standard errors over 720 sessions; only 2 of 20 seeds recover all four labels. Done: `regime::tests::warm_up_then_nowcast` uses seed 11, with a comment saying why. Where: [wp-12](reports/wp-12.md), [integration-1](reports/integration-1.md). Package: I-1.
+15. **Debug and release builds gave different outcome estimates.** An optimised build fused `sin_cos` into a platform call whose last bits differ, so output digests differed by build profile. Done on `wp/wp-32` (735a0a2): the Student-t table is computed without `sin_cos`. Where: [wp-12](reports/wp-12.md). Package: found by WP-32 (not merged at c98a518).
+16. **Pacing and stepping must not change a run.** The engine's and the API's determinism tests run the same seed unpaced, stepped and paced and compare output hashes; 9965aac routed the API test through the driver. Where: [wp-30](reports/wp-30.md), [wp-31](reports/wp-31.md). Package: WP-30, WP-31.
+17. **Collections iterate in a fixed order everywhere** (`BTreeMap`, outputs in `OrderId` / `PlanId` order); the bootstrap in `artha-eval` is seeded by the caller; `aggregate` sorts seeds first. Where: [wp-14](reports/wp-14.md), [wp-15](reports/wp-15.md). Package: WP-14, WP-15.
+
+## Synthetic market
+
+18. **Call `warmup()` once, before the first `next_session()`.** The history is handed over, not kept; a second call returns empty vectors; `next_session()` without `warmup()` generates and discards it, because carried state is advanced in order. Where: [wp-11](reports/wp-11.md). Package: WP-11; doc comment corrected in I-1 (25fedc1).
+19. **Bull correlation 0.107 against a target of 0.15–0.40.** The tables were implemented literally, not tuned, so the target was missed rather than hidden. Decided: fix the generator (raise the market-factor share in Bull, aim near 0.20), bump `MARKET_MODEL_VERSION`, regenerate the golden digest. Where: [wp-11](reports/wp-11.md), [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md) Part 6. Package: WP-11; fix on `wp/wp-32`.
+20. **Truth comes back beside the events, never inside them**; `set_truth_enabled(false)` exists so the engine can prove its output is identical without truth. Where: [wp-11](reports/wp-11.md), [wp-30](reports/wp-30.md). Package: WP-11.
+21. **Readings fixed in the generator**: pre-market volume puts two thirds of its 3 % in the last 30 minutes; a breakout day forces a gap or a TrendUp day with probability 0.7; "low credibility" means below 0.5; the `pump_classic` timeline by session offset. Where: [wp-11](reports/wp-11.md), [05](../05-mock-market.md). Package: WP-11.
+22. **Halts**: a halt starts at the close of the breaching minute, the five halted minutes have flat bars and no quotes, and a halt with its reopening bar must fit between regular minute 5 and the last five minutes. Where: [wp-11](reports/wp-11.md). Package: WP-11.
+23. **Future splice is bit-identical up to the splice instant**: both seeds generate the splice day from the same carried state; later days use the alternate seed for every stream. Where: [wp-11](reports/wp-11.md). Package: WP-11.
+
+## Features
+
+24. **Call order each trading day is the trap most worth knowing**: `on_session_open` before the first bar (it clears the volatility context), then `set_vol_context`, then `on_minute` for every bar, then close the **benchmark first** with `on_session_close(day, None)` and every other symbol with the benchmark's `ret_1d` (`beta60` and `rs20` need it). Where: [wp-10](reports/wp-10.md); the doc comment was corrected in I-1. Package: WP-10.
+25. **Completed bars only**: 5- and 15-minute values change only when their bucket completes; daily features are as of the previous close. Tested by `features_never_read_a_bar_in_progress`. Where: [wp-10](reports/wp-10.md). Package: WP-10.
+26. **`rv_m` needs 22 sessions of minute bars; the market kept 10**, so `rv_m` was `None` for the first 12 sessions. Decided: `intraday_history_days = 22`. On `wp/wp-32`, e32fb84 delivers 22 sessions and 947c08e caps feature retention at 10; the WP-32 builder's notes measure memory with 22 days of minute history above the 400 MB budget (for WP-32 to record). Where: [wp-10](reports/wp-10.md), [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md). Package: WP-10, decided after I-1.
+27. **`bb_width_pctile` is a fraction in 0–1, given once 60 bandwidths are stored** (a strict 120 would leave it `None` after the 80-day warm-up). WP-17 assumed 0–1 independently, so they agree. Where: [wp-10](reports/wp-10.md), [wp-17](reports/wp-17.md). Package: WP-10.
+28. **Indicator edge conventions** (first true range `h − l`, RSI 100 with no losses and 50 with no movement, ADX zero rules, population standard deviation in Bollinger, `%B` `None` on zero width). Where: [wp-10](reports/wp-10.md), [06](../06-features-and-screener.md). Package: WP-10.
+29. **"No allocation after warm-up" holds by design but has no test**: a counting allocator needs `unsafe`, which the workspace forbids. Where: [wp-10](reports/wp-10.md). Package: WP-10.
+30. **`on_session_open` and `warm_up` use `UsEquityCalendar` internally**, not an injected calendar. Where: [wp-10](reports/wp-10.md). Package: WP-10.
+
+## Models and calibration
+
+31. **The cold-start loop.** Below 20 resolved cases a probability is `Uncalibrated` with `lo = p − 0.15`; that keeps `exp_r_net_lo` below `min_edge_r`, and calibration learns only from plans that passed that rule, so a fresh run never trades. Done: decided as shadow plans plus five burn-in sessions (ADR 015), on `wp/wp-32`. Where: [wp-30](reports/wp-30.md), [wp-18](reports/wp-18.md), [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md). Package: found by WP-30.
+32. **The edge rule and Kelly sizing used different formulas.** The edge rule reads the Monte Carlo `exp_r_net_lo`; sizing used the two-outcome `f* = p_lo − (1 − p_lo)/b`. Plans with `exp_r_net_lo` from +0.008 to +0.085 got `kelly_scale = 0`. Decided: `f* = exp_r_net_lo / r2_net_lo` (ADR 016) and a `kelly_enabled` switch. Where: [wp-12](reports/wp-12.md), [wp-13](reports/wp-13.md), [integration-2](reports/integration-2.md). Package: found in I-2.
+33. **Full-session outcome simulation takes 7.9 ms against 4 ms.** Accepted: the scan budget binds and is met. The follow-up page says docs/07 §6 gives 4 ms up to 120 minutes and 8 ms for a full session; docs/07 at c98a518 states only the 4 ms figure. Where: [wp-12](reports/wp-12.md), [integration-1](reports/integration-1.md). Package: WP-12.
+34. **Student-t shocks come from an inverse-CDF table** for integer ν 3–30 (cubic Hermite, Newton refinement in the outer cells), because ChaCha8 draws are the cost that matters. Where: [wp-12](reports/wp-12.md). Package: WP-12.
+35. **Regime refits start at 120 sessions**; before that the probabilities are uniform and the state is `Chop`. Regime probabilities are a filtered posterior and carry no calibration status (WP-33 item 3 kept it that way). Where: [wp-12](reports/wp-12.md), [wp-20](reports/wp-20.md). Package: WP-12.
+36. **Refits happen only at the session open**, including the calibrator, so resolutions during a session take effect the next day; with forced trend days trades first appear on day 3. Where: [wp-30](reports/wp-30.md). Package: WP-30.
+37. **Stated `p_raw` was below the observed rate on forced trend days** (0.24 against 0.57; 0.36 against 0.76). Not a bug: forced days are outside what the model learnt. Where: [integration-2](reports/integration-2.md). Package: I-2.
+38. **The `pace` ratio is clamped to [0.1, 10]** before `pace^κ`, a guard against a zero or huge early realised variance. Where: [wp-12](reports/wp-12.md). Package: WP-12.
+
+## Patterns
+
+39. **`reset(sigma_day_open, open_px)` needs both values above zero, or every bar is ignored** (`not_ready_ignores_bars`). Where: [wp-17](reports/wp-17.md). Package: WP-17.
+40. **The day-type prior must use yesterday's labels, never today's**: the labeller is retrospective. Where: [wp-17](reports/wp-17.md). Package: WP-17.
+41. **The filter's status is `Uncalibrated` with `n = 0`**; the kernel fills status and `n` from the calibrator's temperature fit. Where: [wp-17](reports/wp-17.md), [wp-30](reports/wp-30.md). Package: WP-17.
+42. **A missing 5-minute bar is scored exactly** as one increment over `k` steps. Where: [wp-17](reports/wp-17.md). Package: WP-17.
+
+## Screener and strategies
+
+43. **Missing input fails low**: a rule whose input is missing fails with its low-side code; a missing pump estimate does not reject. Where: [wp-18](reports/wp-18.md). Package: WP-18.
+44. **`Skip` against `Abstain`**: `Abstain` only when the playbook's forming condition held, otherwise `Skip`, which records nothing. Where: [wp-18](reports/wp-18.md). Package: WP-18.
+45. **Stateless invalidation approximates "two closes below VWAP"** from `ret_5m` and `vwap_slope`; a counter feature was requested and deferred. Where: [wp-18](reports/wp-18.md). Package: WP-18.
+46. **Pump-pattern risk is an input to the screener**, because `artha-screener` may not depend on `siddhi-patterns`. Where: [wp-18](reports/wp-18.md). Package: WP-18.
+47. **Price rounding**: entry triggers rounded up to the tick, limits to the nearest tick, stops and targets down for a long. Where: [wp-18](reports/wp-18.md). Package: WP-18.
+
+## Portfolio and sizing
+
+48. **Accept an entry before the next gate decision**: `pf.accept_entry` must run after each approval and before the next `evaluate`, or the next decision sees stale cash. Where: [wp-13](reports/wp-13.md), [wp-30](reports/wp-30.md). Package: WP-13.
+49. **Cash per share is stricter than the specification** (`max(E × (1 + buffer), reservation price) + commission`), so an approved reservation always fits. Where: [wp-13](reports/wp-13.md). Package: WP-13.
+50. **`binding = zero` hid an exhausted bucket** (afternoon envelope 13,636 with 13,605 used). Decided: `SizingBound::MinNotional` and `binding` names the bound that reached zero. Where: [wp-13](reports/wp-13.md), [integration-2](reports/integration-2.md). Package: found in I-2.
+51. **Bucket `used` never falls within a session**; the fixture and the screens follow the same rule. Where: [wp-13](reports/wp-13.md), [wp-21](reports/wp-21.md). Package: WP-13.
+52. **The bucket weights sum to 110 %**; the build uses normalised fractions marked illustrative (ADR 009 open). Where: [14](../14-roadmap.md). Package: specification.
+
+## Risk gate
+
+53. **A 10,000-case property test did not catch a planted bug in the gate's cash formula**; a boundary test (sized exactly to the room passes, one more share fails) does. Where: [wp-13](reports/wp-13.md). Package: WP-13.
+54. **Sign of the daily-loss check**: `daily_loss` against `-0.015` while `drawdown` used `+0.06`. Decided: both positive fractions, pass when `value ≤ limit`. Where: [wp-13](reports/wp-13.md), [wp-21](reports/wp-21.md), WP-33 item 9. Package: found by WP-21, seen live in I-2.
+55. **Exits run only four checks**; `Halted` passes for an exit (the broker queues it). Where: [wp-13](reports/wp-13.md). Package: WP-13.
+56. **Every allocated plan is gated, including `qty = 0`**, which is rejected with `ZeroQuantity`; this is why every smoke-run plan showed a decision. Where: [wp-30](reports/wp-30.md). Package: WP-30.
+57. **The kill switch does not re-engage on the same breach after a disarm**, but `DrawdownLimit` keeps refusing entries until drawdown is back under the limit. Where: [wp-13](reports/wp-13.md). Package: WP-13.
+
+101. **The daily-loss check recorded a negative ratio against a negative limit and passed strictly below it**, while the limit action fired at `≥`. Done (WP-33): both loss checks state a positive loss against a positive limit and pass at `value ≤ limit`; the actions fire past the limit. The old and new `value` are exact negatives, so the additive test negates them back and its pinned digests did not move. Where: [09 §5](../09-portfolio-and-risk.md), [wp-33](reports/wp-33.md). Package: WP-33.
+
+## Paper broker
+
+58. **Fill prices were off the tick** (46.98631978958729 while the ledger charged 46.99). Decided: round every fill adversely to the tick after spread and impact. Where: [wp-14](reports/wp-14.md), [integration-2](reports/integration-2.md). Package: WP-14, found in I-2; fixed on `wp/wp-32` (9508543).
+59. **Cancel a bracket's children before submitting an `Exit` for the same shares**, or the sell check rejects it. Where: [wp-14](reports/wp-14.md). Package: WP-14.
+60. **No order fills in the step it was created**, except a child stop under rule 2 of 10 §3.5: the look-ahead barrier for execution. Where: [wp-14](reports/wp-14.md), [wp-30](reports/wp-30.md). Package: WP-14.
+61. **The core doc comment of `same_bar_stop` described the wrong rule** (rule 1, not rule 2); corrected in I-1. Where: [wp-14](reports/wp-14.md). Package: WP-14.
+62. **A proptest regression file is committed** (`tests/properties.proptest-regressions`): the property test once found a failing case that is now replayed. Where: [wp-14](reports/wp-14.md). Package: WP-14.
+63. **The shadow tracker is long-only, first target only, one share, gross.** Where: [wp-14](reports/wp-14.md). Package: WP-14.
+
+## Evaluation
+
+64. **`equity_daily` holds the closes `E_1..E_D`; `E_0` is `start_equity`**; passing `E_0` in the series shifts every return. Where: [wp-15](reports/wp-15.md). Package: WP-15.
+65. **Every ratio is `None` below 30 trades**; the console shows "n too small". Where: [wp-15](reports/wp-15.md), [wp-22](reports/wp-22.md). Package: WP-15.
+66. **PSR and DSR were checked against values computed separately** (0.9197910937675732 and 0.8829279036000192). Where: [wp-15](reports/wp-15.md). Package: WP-15.
+67. **Trades belong to the session of their exit**, by New York date. Where: [wp-15](reports/wp-15.md). Package: WP-15.
+
+## Store
+
+68. **`create_run` before `apply`**; applying to an unknown run fails and writes nothing. Replays with `seq <= last_seq` are skipped, so `seq` must strictly increase. Where: [wp-16](reports/wp-16.md). Package: WP-16.
+69. **Lists are capped at 500 rows per page**, which is why the console loaded "up to 500 rows" where a filter was missing (WP-33 items 2 and 7). Where: [wp-16](reports/wp-16.md), [wp-21](reports/wp-21.md). Package: WP-16.
+70. **`portfolio.at_close` was added** because `every=session` could not pick out close rows. Where: [wp-16](reports/wp-16.md). Package: WP-16.
+71. **The engine must not depend on the store**: the store declares the engine, so the reverse edge would be a cycle. Where: [wp-16](reports/wp-16.md), [integration-1](reports/integration-1.md). Package: WP-16.
+
+## Engine
+
+72. **Default rules propose no plan**: 0 plans in 3 sessions; 0 trades in 200 × 60. The end-to-end test uses forced trend days and `min_edge_r = -2`. Where: [wp-30](reports/wp-30.md). Package: WP-30.
+73. **Scans run every 5 completed minutes and at each bucket start**; the interval is a constant, not configuration. docs/02 §4 was corrected. Where: [wp-30](reports/wp-30.md). Package: WP-30.
+74. **Invariants are checked after every step in debug builds**, which is why the debug suite takes about 3.3 minutes. Where: [wp-30](reports/wp-30.md). Package: WP-30.
+75. **Bad market data becomes `DataFault` events; the kernel never panics on it.** Where: [wp-30](reports/wp-30.md). Package: WP-30.
+76. **Invalidation exits one minute after the scan that saw it**; `BucketEnd` exits are not used. Where: [wp-30](reports/wp-30.md). Package: WP-30.
+
+## API and binary
+
+77. **Malformed input answered in plain text** (axum's default) until 9965aac; now 422 for bodies and 400 for queries and paths, with the error envelope. Where: [wp-31](reports/wp-31.md). Package: WP-31.
+78. **`artha-api` regenerates bars with `artha-market`**, which docs/02 §2 had limited to the engine; an exception was added (cd8650d). Where: [wp-31](reports/wp-31.md), [integration-2](reports/integration-2.md). Package: WP-31.
+79. **Wire shapes differ from what docs/04 suggests** (order `intent` nesting, numeric `SymbolId` except `ScreenerRow.ticker`, cash `{settled, unsettled, reserved}`, plan detail `{plan, allocation, decision, orders, fills, trade}`). Where: [wp-31](reports/wp-31.md). Package: I-2 notes.
+80. **`truth_revealed` is kept in memory only**, and the backtest `config_hash` is computed with `seed = 0`. Where: [wp-31](reports/wp-31.md). Package: WP-31.
+81. **Start the server from the repository root**: the default `--config` is `./config`. Where: [wp-31](reports/wp-31.md). Package: WP-31.
+82. **A manual buy needs `stop_px`**, or the gate answers `invalid_stop`. Where: [wp-31](reports/wp-31.md). Package: WP-31.
+83. **Passing criterion flags to library test harnesses failed `make bench`**; the bench targets are now named (34585ab). Where: [wp-31](reports/wp-31.md). Package: WP-31.
+
+102. **`rv_pace` cannot be recomputed from stored data**: it needs the day's σ at the open and the fitted seasonal profile, which only the kernel holds. Done: the driver records them per day for the active run; stored runs answer `null`. Where: [04 §4](../04-api.md), [wp-33](reports/wp-33.md). Package: WP-33.
+103. **A manual order makes no plan**, so the decision "plan, decision and order carry `client_ref`" reads as decision and orders; the reference is made by the API, not the client. Where: [04 §7](../04-api.md). Package: WP-33.
+104. **List items carry the ticker by wrapping, not by changing core types** (`#[serde(flatten)]` plus `ticker`), so the stored JSON and the kernel stream stay as they were. Where: [04 §1](../04-api.md). Package: WP-33.
+
+## Console
+
+84. **The console foundation started before the full specification** and wrote its types by hand, leaving ten `TODO(contract)` markers until the OpenAPI document existed. Where: [wp-01](reports/wp-01.md). Package: WP-01.
+85. **`api.ts` typed the response of a POST with a body as `never`**; fixed by WP-22, WP-20's cast removed in 748d080. Where: [wp-01](reports/wp-01.md), [wp-22](reports/wp-22.md). Package: found by WP-20.
+86. **Fast keys acted on the previous render's selection** (router updates render in a transition); intermittent failures in keyboard specs. Fixed in cb48e7e. Where: [console-integration](reports/console-integration.md). Package: found by WP-20.
+87. **The light-theme "down" colour failed contrast** (4.497:1 on warn-bg; about 4.3:1 on a selected row); changed from #b8460f to #a83f0c. Where: [wp-22](reports/wp-22.md), [wp-20](reports/wp-20.md). Package: WP-22.
+88. **Two Playwright port variables** (`AS_E2E_PORT` and `E2E_PORT`) were the only merge conflict; both are accepted. Where: [console-integration](reports/console-integration.md). Package: console integration.
+89. **The global bar labelled stored paper runs "SYNTHETIC · BACKTEST"**; the badge now reads the run's own mode (37de9ba). Where: [wp-22](reports/wp-22.md). Package: found by WP-22.
+90. **A selector that builds a new object re-renders every frame** (`useLive`). Where: [wp-01](reports/wp-01.md). Package: WP-01.
+91. **Fixtures live in `web/fixtures/`**, not `src/fixtures/` as docs/12 had said. Where: [wp-01](reports/wp-01.md). Package: WP-01.
+92. **Fifteen API needs** were found while building on fixtures (allocation on plan lists, day filters, pending settlements, `client_ref`, RV-pace series, …); fourteen decided yes in WP-33. Where: [console-integration](reports/console-integration.md), [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md). Package: WP-20 … WP-22.
+
+## Documentation site
+
+93. **The guides were written while the CLI was a skeleton**, so nine commands are stated from the specification and must be run in WP-42. Where: [wp-41](reports/wp-41.md). Package: WP-41.
+94. **The site's statistics are counted, with their sources stated**, and the test count (394) predates wave 2. Where: [wp-41](reports/wp-41.md). Package: WP-41.
+95. **`npm audit` reports 4 moderate advisories** in the `svgo` chain; the forced fix was not applied. Where: [wp-41](reports/wp-41.md). Package: WP-41.
+
+## Build, tools and process
+
+96. **Build output per worktree is large**: removing nine worktrees freed about 13.6 GB (I-1) and two about 14 GB (I-2). Each package uses its own target folder, and `df -h ~` is checked before the first build. Where: [integration-1](reports/integration-1.md), [integration-2](reports/integration-2.md). Package: integrators.
+97. **A safety check blocked a cleanup line in the `make e2e` recipe**, so the recipe reuses a fixed data directory under the cargo target folder instead of deleting one. Where: [wp-31](reports/wp-31.md). Package: WP-31.
+98. **`make e2e` exits 2 on `phase-1`** because the console is on `int/web`. Where: [integration-2](reports/integration-2.md). Package: I-2.
+99. **Commit times are not build times**: the six WP-12 commits all carry 19:06, and builder reports sometimes count commits differently from the branch (WP-01, WP-21). Where: [wp-12](reports/wp-12.md), [wp-21](reports/wp-21.md). Package: WP-43.
+100. **Headless browsers**: one shared copy outside the user's documents folder, pages served over HTTP rather than opened as files (`AGENTS.md`). Package: all console packages.

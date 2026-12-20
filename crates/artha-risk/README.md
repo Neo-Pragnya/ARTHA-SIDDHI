@@ -4,11 +4,11 @@ The deterministic risk gate, limits and the kill switch ([docs/09 §5](../../doc
 
 ## Public surface
 
-- `evaluate(&GateInput, &PortfolioView, &MarketView, &Policy, &mut GateState) -> RiskDecision` — every check runs (no short circuit), in `RiskCode` order, each with `value` and `limit`. Plans and manual entries run all 27; exits run four. On approval the key is marked seen and one order enters the rate window. Each call takes the next `DecisionId`.
+- `evaluate(&GateInput, &PortfolioView, &MarketView, &Policy, &mut GateState) -> RiskDecision` — every check runs (no short circuit), in `RiskCode` order, each with `value` and `limit`. The loss checks state a positive loss against a positive limit and pass when `value ≤ limit` (`DailyLossLimit`: `−day_pnl / equity_at_open` against `max_daily_loss`; `DrawdownLimit`: drawdown against `max_drawdown`). Plans and manual entries run all 27; exits run four. On approval the key is marked seen and one order enters the rate window. Each call takes the next `DecisionId`.
 - `GateInput { env, key, subject }`, `GateSubject::{Plan { plan, alloc }, Manual(ManualEntry), Exit(ExitOrder)}`.
 - `MarketView` — `now`, `day`, `bounds`, `session`, current `bucket`, the symbol's `quote`, `features_ts`, `halted`, `pump_score`, `adv20`, `catalysts` since `catalysts_since`, and the `universe` (sectors).
 - `GateState` — kill switch (`engage`, `disarm`, `kill`), order-rate window (`record_order`, `orders_in_window`), idempotency keys (`seen`, `mark_seen`), the daily-loss block (`entries_blocked`, `block_entries`), the drawdown latch, decision ids.
-- `check_limits(&PortfolioView, &Policy, day, now, &mut GateState) -> Vec<LimitAction>` — daily loss → `EntriesBlocked` + `CancelWorkingEntries`; drawdown crossing → `engage_kill`. `engage_kill` (also for the console command) → `KillEngaged`, `CancelWorkingEntries`, `FlattenAll` if `flatten_on_kill`. `invariant_failed` → `KillEngaged`, `CancelWorkingEntries` (the engine sets the run `Halted`).
+- `check_limits(&PortfolioView, &Policy, day, now, &mut GateState) -> Vec<LimitAction>` — daily loss past the limit (`>`) → `EntriesBlocked` + `CancelWorkingEntries`; drawdown past the limit → `engage_kill`. `engage_kill` (also for the console command) → `KillEngaged`, `CancelWorkingEntries`, `FlattenAll` if `flatten_on_kill`. `invariant_failed` → `KillEngaged`, `CancelWorkingEntries` (the engine sets the run `Halted`).
 
 ## Readings of docs/09 §5
 

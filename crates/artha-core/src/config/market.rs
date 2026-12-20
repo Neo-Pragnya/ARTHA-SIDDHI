@@ -6,7 +6,7 @@ use crate::time::TradingDay;
 use serde::{Deserialize, Serialize};
 
 /// Version of the synthetic market's built-in tables; part of every run's config hash.
-pub const MARKET_MODEL_VERSION: u32 = 1;
+pub const MARKET_MODEL_VERSION: u32 = 2;
 
 /// Synthetic market configuration (`config/market.toml`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -21,7 +21,7 @@ pub struct MarketConfig {
     pub warmup_days: u32,
     /// Sessions of benchmark history for the regime model (500).
     pub regime_history_days: u32,
-    /// Sessions of minute history delivered at warm-up (10).
+    /// Sessions of minute history delivered at warm-up (22: the `rv_m` term of the volatility forecast).
     pub intraday_history_days: u32,
     /// Generate pre-market bars (true).
     pub premarket: bool,
@@ -46,7 +46,7 @@ impl Default for MarketConfig {
             universe_size: 200,
             warmup_days: 80,
             regime_history_days: 500,
-            intraday_history_days: 10,
+            intraday_history_days: 22,
             premarket: true,
             regime_speed: 1.0,
             initial_regime: None,

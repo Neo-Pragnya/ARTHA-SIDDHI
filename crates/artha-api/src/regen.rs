@@ -57,8 +57,10 @@ impl RegenData {
         }
         let mut catalysts = Vec::new();
         let mut halts: BTreeMap<(u32, i64), Halt> = BTreeMap::new();
+        // Burn-in sessions come first; their bars are history before the first reported session.
+        let total = sessions + c.burn_in_sessions;
         let mut generated = 0;
-        while generated < sessions {
+        while generated < total {
             let Some(s) = market.next_session() else { break };
             generated += 1;
             for ev in s.events {
@@ -94,7 +96,7 @@ impl RegenData {
             })
             .collect();
         Ok(Self {
-            sessions: generated,
+            sessions: generated.saturating_sub(c.burn_in_sessions),
             universe,
             bars,
             catalysts,

@@ -45,9 +45,9 @@ pub fn engage_kill(state: &mut GateState, reason: &str, at: Ts, policy: &Policy)
 
 /// Checks the loss limits after the portfolio changed (call after every ledger update or mark).
 ///
-/// - `day_pnl ≤ −max_daily_loss × equity_at_open` (first time on `day`): `EntriesBlocked`, then
+/// - `−day_pnl > max_daily_loss × equity_at_open` (first time on `day`): `EntriesBlocked`, then
 ///   `CancelWorkingEntries`.
-/// - `drawdown ≥ max_drawdown` (on crossing; the latch resets once the drawdown is back under the
+/// - `drawdown > max_drawdown` (on crossing; the latch resets once the drawdown is back under the
 ///   limit): [`engage_kill`]. After a disarm the kill switch is not re-engaged by the same breach;
 ///   the gate's `DrawdownLimit` check keeps refusing entries while it lasts.
 pub fn check_limits(
@@ -58,12 +58,12 @@ pub fn check_limits(
     state: &mut GateState,
 ) -> Vec<LimitAction> {
     let mut out = Vec::new();
-    let daily_hit = -pf.day_pnl() >= pf.frac_of_open_equity(policy.max_daily_loss);
+    let daily_hit = -pf.day_pnl() > pf.frac_of_open_equity(policy.max_daily_loss);
     if daily_hit && state.block_entries(day) {
         out.push(LimitAction::EntriesBlocked { day });
         out.push(LimitAction::CancelWorkingEntries);
     }
-    let dd_hit = pf.peak_equity - pf.equity >= pf.frac_of_peak(policy.max_drawdown);
+    let dd_hit = pf.peak_equity - pf.equity > pf.frac_of_peak(policy.max_drawdown);
     if dd_hit && !state.drawdown_latched() {
         state.set_drawdown_latched(true);
         let reason = format!(

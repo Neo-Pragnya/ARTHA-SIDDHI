@@ -69,8 +69,8 @@ impl Writer {
         let c = &info.config;
         let n = self.conn.execute(
             "INSERT OR IGNORE INTO runs (run_id, mode, status, seed, label, config_hash, config_json,
-               created_wall, clock_ms, sessions_done, last_seq)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+               created_wall, clock_ms, sessions_done, last_seq, burn_in)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 c.id.as_str(),
                 wire_str(&c.mode)?,
@@ -84,6 +84,7 @@ impl Writer {
                 info.clock.map(Ts::millis),
                 info.sessions_done,
                 int(info.last_seq)?,
+                info.burn_in.as_ref().map(to_json).transpose()?,
             ],
         )?;
         if n == 0 {

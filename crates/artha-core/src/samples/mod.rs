@@ -4,7 +4,7 @@
 use crate::config::{ArthaConfig, FutureSplice, Script};
 use crate::config::{BucketWindow, MarketConfig, Policy, ScreenerConfig, SiddhiConfig, StrategiesConfig};
 use crate::eval::{
-    AbstainCount, BacktestReport, CalibrationReport, Confusion, EvalSummary, FirstConfident,
+    AbstainCount, BacktestReport, CalibrationReport, Confusion, EquityBandPoint, EvalSummary, FirstConfident,
     FirstConfidentAt, GroupSet, GroupStats, Interval, PlansByDayType, ReliabilityBin, RiskCodeCount,
     SYNTHETIC_NOTICE, SeedResult, Spread, StatusCount, StrategyBrier, TimedScore, TruthReport,
 };
@@ -16,7 +16,7 @@ use crate::inference::{
     PatternHypothesis, PatternKind, Prob, RegimeState, TemplateFit, VolForecast, VolMethod,
 };
 use crate::ledger::{
-    BucketState, CashState, KillState, LedgerEntry, LedgerKind, PortfolioSnapshot, Position,
+    BucketState, CashState, KillState, LedgerEntry, LedgerKind, PortfolioSnapshot, Position, SettlementDue,
 };
 use crate::market::{
     Archetype, Bar, CatalystItem, CatalystKind, Halt, HaltCode, Quote, Sector, SymbolInfo, Universe,
@@ -227,6 +227,7 @@ pub fn outcome() -> OutcomeEstimate {
         exp_r_gross: 0.4,
         exp_r_net: 0.35,
         exp_r_net_lo: 0.1,
+        r2_net_lo: 1.2,
         r_quantiles: [-1.0, -0.5, 0.25, 1.0, 2.0],
         mae_r_q50: 0.4,
         mae_r_q95: 0.95,
@@ -270,6 +271,7 @@ pub fn plan() -> TradePlan {
         invalidation: vec!["close_below_vwap_2bars".into()],
         evidence: vec![evidence()],
         status: PlanStatus::Proposed,
+        shadow_reason: None,
     }
 }
 
@@ -281,6 +283,7 @@ pub fn abstention() -> Abstention {
         strategy: strategy(),
         code: AbstainCode::NoSetup,
         detail: vec![],
+        plan: None,
     }
 }
 
@@ -317,15 +320,18 @@ pub fn risk_decision() -> RiskDecision {
                 passed: true,
                 value: 0.0,
                 limit: 0.0,
+                binding: None,
             },
             RiskCheck {
                 code: RiskCode::SpreadWide,
                 passed: false,
                 value: 30.0,
                 limit: 25.0,
+                binding: None,
             },
         ],
         policy_version: 1,
+        client_ref: None,
     }
 }
 
@@ -349,6 +355,7 @@ pub fn intent() -> OrderIntent {
         oco: Some(3),
         env: Environment::Paper,
         created: ts(),
+        client_ref: None,
     }
 }
 

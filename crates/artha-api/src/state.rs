@@ -13,7 +13,9 @@ use artha_core::config::{MarketConfig, Policy, ScreenerConfig, SiddhiConfig, Str
 use artha_core::eval::TruthReport;
 use artha_core::ids::RunId;
 use artha_core::money::Money;
-use artha_core::run::{Environment, RunConfig, RunInfo, RunMode, RunStatus};
+use artha_core::run::{
+    DEFAULT_BURN_IN_SESSIONS, Environment, Preset, RunConfig, RunInfo, RunMode, RunStatus,
+};
 use artha_core::time::TradingDay;
 use artha_store::{Page, RunFilter};
 use parking_lot::Mutex;
@@ -42,6 +44,8 @@ pub struct RunDefaults {
     pub siddhi: SiddhiConfig,
     /// `screener.toml`.
     pub screener: ScreenerConfig,
+    /// Preset applied to every new run that does not name one (`artha serve --preset`).
+    pub preset: Option<Preset>,
 }
 
 /// Overrides of one run, each merged over the defaults.
@@ -57,6 +61,10 @@ pub struct RunOverrides {
     pub siddhi: Option<serde_json::Value>,
     /// Partial `ScreenerConfig`.
     pub screener: Option<serde_json::Value>,
+    /// Burn-in sessions (default [`DEFAULT_BURN_IN_SESSIONS`]).
+    pub burn_in_sessions: Option<u32>,
+    /// Preset applied over the defaults before the overrides (default: the server's).
+    pub preset: Option<Preset>,
 }
 
 impl RunDefaults {
@@ -68,6 +76,8 @@ impl RunDefaults {
             strategies: self.strategies.clone(),
             siddhi: self.siddhi.clone(),
             screener: self.screener.clone(),
+            burn_in_sessions: artha_core::run::DEFAULT_BURN_IN_SESSIONS,
+            preset: self.preset,
         }
     }
 
@@ -105,6 +115,15 @@ impl RunDefaults {
         if starting_cash.0 <= 0 {
             return Err(ApiError::unprocessable("starting_cash must be positive"));
         }
+        let (mut strategies, mut policy) = (self.strategies.clone(), self.policy.clone());
+        let preset = o.preset.or(self.preset);
+        let label = match preset {
+            Some(p) => {
+                p.apply(&mut strategies, &mut policy);
+                Some(p.label(label.as_deref()))
+            }
+            None => label,
+        };
         let cfg = RunConfig {
             id,
             mode,
@@ -114,12 +133,13 @@ impl RunDefaults {
             },
             seed,
             market: merge(&self.market, o.market.as_ref(), "market")?,
-            policy: merge(&self.policy, o.policy.as_ref(), "policy")?,
-            strategies: merge(&self.strategies, o.strategies.as_ref(), "strategies")?,
+            policy: merge(&policy, o.policy.as_ref(), "policy")?,
+            strategies: merge(&strategies, o.strategies.as_ref(), "strategies")?,
             siddhi: merge(&self.siddhi, o.siddhi.as_ref(), "siddhi")?,
             screener: merge(&self.screener, o.screener.as_ref(), "screener")?,
             start_day,
             sessions,
+            burn_in_sessions: o.burn_in_sessions.unwrap_or(DEFAULT_BURN_IN_SESSIONS),
             starting_cash,
             config_hash: String::new(),
             label,
@@ -326,5 +346,60 @@ pub fn new_run_info(config: RunConfig, status: RunStatus) -> RunInfo {
         clock: None,
         sessions_done: 0,
         last_seq: 0,
+        burn_in: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make(defaults: &RunDefaults, o: &RunOverrides, label: Option<&str>) -> RunConfig {
+        defaults
+            .config(
+                RunId::from_u64(1),
+                RunMode::Backtest,
+                7,
+                2,
+                None,
+                None,
+                label.map(str::to_owned),
+                o,
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn presets_and_burn_in_reach_the_run_configuration() {
+        let d = RunDefaults::default();
+        let plain = make(&d, &RunOverrides::default(), Some("a"));
+        assert_eq!(plain.burn_in_sessions, DEFAULT_BURN_IN_SESSIONS);
+        assert!(!plain.is_exercise());
+        assert_eq!(plain.label.as_deref(), Some("a"));
+        let o = RunOverrides {
+            preset: Some(Preset::Exercise),
+            burn_in_sessions: Some(0),
+            ..RunOverrides::default()
+        };
+        let ex = make(&d, &o, Some("a"));
+        assert!(ex.is_exercise());
+        assert_eq!(ex.burn_in_sessions, 0);
+        assert!(!ex.policy.kelly_enabled);
+        assert_eq!(ex.policy.risk_per_trade, 0.0025);
+        assert_eq!(ex.label.as_deref(), Some("exercise: a"));
+        assert_ne!(ex.config_hash, plain.config_hash);
+        // The server's preset applies when the request names none; overrides still win.
+        let served = RunDefaults {
+            preset: Some(Preset::Exercise),
+            ..RunDefaults::default()
+        };
+        let o = RunOverrides {
+            policy: Some(serde_json::json!({ "risk_per_trade": 0.001 })),
+            ..RunOverrides::default()
+        };
+        let c = make(&served, &o, None);
+        assert!(c.is_exercise());
+        assert_eq!(c.policy.risk_per_trade, 0.001);
+        assert_eq!(c.label.as_deref(), Some("exercise:"));
     }
 }

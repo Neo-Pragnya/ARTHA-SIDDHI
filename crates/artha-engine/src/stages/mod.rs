@@ -9,7 +9,7 @@
 //! | 4 | Features | [`features`] |
 //! | 5 | Screener | [`screen`] |
 //! | 6 | Inference | [`infer`] |
-//! | 7 | Strategies | [`propose`] |
+//! | 7 | Strategies (and shadow plans) | [`propose`], [`shadow`] |
 //! | 8 | Allocation and sizing | [`allocate`] |
 //! | 9 | Risk gate | [`gate`] |
 //! | 10 | Order manager | [`orders`] |
@@ -27,3 +27,4 @@ pub(crate) mod orders;
 pub(crate) mod propose;
 pub(crate) mod screen;
 pub(crate) mod session;
+pub(crate) mod shadow;

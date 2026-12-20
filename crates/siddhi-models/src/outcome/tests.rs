@@ -238,3 +238,42 @@ fn analytic_outcome_and_finish() {
     let want_lo = est.exp_r_net - 0.05 * (sim.r_target - sim.r_stop);
     assert!((est.exp_r_net_lo - want_lo).abs() < 1e-12);
 }
+
+#[test]
+fn second_moment_matches_the_paths() {
+    // With no reweighting and no cost, r2_net_lo is the mean of R² over the simulated paths.
+    let req = long_req(0.0, 0.08, 0.06);
+    let key = RngKey::new(3, artha_core::rng::tag::OUTCOME, 0, 0);
+    let sim = simulate_outcome(&req, &key).unwrap();
+    assert!(sim.p_timeout > 0.0, "the case must exercise timeouts");
+    let est = finish_estimate(&sim, Prob::uncalibrated(sim.p_target), 0.0, req.entry - req.stop);
+    let raw_lo = Prob {
+        lo: sim.p_target,
+        ..Prob::uncalibrated(sim.p_target)
+    };
+    let exact = finish_estimate(&sim, raw_lo, 0.0, req.entry - req.stop);
+    let by_parts = sim.p_target * sim.r_target.powi(2)
+        + sim.p_stop * sim.r_stop.powi(2)
+        + sim.p_timeout * sim.mean_r2_timeout;
+    assert!((exact.r2_net_lo - by_parts).abs() < 1e-12);
+    assert!(est.r2_net_lo > 0.0);
+    // A cost shifts every outcome: E[(R − c)²] = E[R²] − 2c·E[R] + c².
+    let c = 0.1;
+    let shifted = second_moment_r(&sim, sim.p_target, c);
+    let want = by_parts - 2.0 * c * sim.mean_r + c * c;
+    assert!((shifted - want).abs() < 1e-9, "{shifted} vs {want}");
+}
+
+#[test]
+fn analytic_second_moment_uses_two_outcomes() {
+    let req = long_req(0.0, 0.02, 0.01);
+    let raw = outcome_analytic(&req).unwrap();
+    let p = Prob {
+        lo: raw.p_target - 0.1,
+        ..Prob::uncalibrated(raw.p_target)
+    };
+    let est = finish_estimate(&raw, p, 0.0, req.entry - req.stop);
+    let lo = raw.p_target - 0.1;
+    let want = lo * raw.r_target.powi(2) + (1.0 - lo) * raw.r_stop.powi(2);
+    assert!((est.r2_net_lo - want).abs() < 1e-12);
+}

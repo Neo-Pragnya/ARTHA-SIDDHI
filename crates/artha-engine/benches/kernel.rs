@@ -8,7 +8,7 @@ use artha_core::calendar::{Calendar, UsEquityCalendar};
 use artha_core::events::InputEvent;
 use artha_core::ids::RunId;
 use artha_core::run::RunConfig;
-use artha_engine::{Kernel, market_for};
+use artha_engine::{Kernel, market_for, start_kernel};
 use artha_market::MarketProvider;
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::time::{Duration, Instant};
@@ -21,6 +21,7 @@ fn config() -> RunConfig {
     cfg.seed = 7;
     cfg.market.universe_size = SYMBOLS;
     cfg.sessions = 2;
+    cfg.burn_in_sessions = 0;
     cfg.with_hash().unwrap()
 }
 
@@ -36,9 +37,7 @@ struct Feed {
 impl Feed {
     fn new(cfg: &RunConfig) -> Self {
         let mut market = market_for(cfg).unwrap();
-        let universe = market.universe().clone();
-        let warm = market.warmup();
-        let kernel = Kernel::new(cfg.clone(), universe, warm).unwrap();
+        let kernel = start_kernel(cfg, &mut market).unwrap();
         let mut events = Vec::new();
         while let Some(s) = market.next_session() {
             events.extend(s.events);

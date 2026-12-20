@@ -6,17 +6,31 @@ use crate::envelope::{CommandAck, Envelope, PageQuery};
 use crate::error::{ApiError, ApiResult, ErrorBody};
 use crate::extract::Json;
 use crate::extract::{Path, Query};
+use crate::items::PlanItem;
 use crate::state::AppState;
 use artha_core::config::Policy;
 use artha_core::events::Command;
 use artha_core::ids::PlanId;
-use artha_core::plan::{AbstainCode, Abstention, PlanStatus, TradePlan};
+use artha_core::plan::{AbstainCode, Abstention, PlanStatus};
 use artha_core::risk::{RiskCode, RiskDecision};
-use artha_core::time::BucketId;
-use artha_store::{AbstentionFilter, DecisionFilter, PlanFilter};
+use artha_core::time::{BucketId, TradingDay};
+use artha_store::{AbstentionFilter, DecisionFilter, PlanFilter, ShadowFilter};
 use axum::extract::State;
 use axum::http::StatusCode;
 use serde::Deserialize;
+
+/// Which plans `GET …/plans` lists by `shadow_reason`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ShadowQuery {
+    /// Shadow plans only (`shadow_reason` set; status `shadow` or `superseded`).
+    Only,
+    /// Real plans only (the default).
+    #[default]
+    Exclude,
+    /// Real and shadow plans.
+    Include,
+}
 
 /// `GET …/plans` filters.
 #[derive(Debug, Clone, Default, Deserialize, utoipa::IntoParams)]
@@ -24,12 +38,16 @@ use serde::Deserialize;
 pub struct PlansQuery {
     /// Status.
     pub status: Option<PlanStatus>,
+    /// Real plans, shadow plans or both: `only`, `exclude` (default) or `include`.
+    pub shadow: Option<ShadowQuery>,
     /// Strategy id.
     pub strategy: Option<String>,
     /// Bucket.
     pub bucket: Option<BucketId>,
     /// Ticker.
     pub symbol: Option<String>,
+    /// Plans created on this day (`YYYY-MM-DD`, America/New_York calendar day).
+    pub day: Option<TradingDay>,
 }
 
 /// `GET …/abstentions` filters.
@@ -40,6 +58,8 @@ pub struct AbstentionsQuery {
     pub strategy: Option<String>,
     /// Abstention code.
     pub code: Option<AbstainCode>,
+    /// Abstentions on this day (`YYYY-MM-DD`, America/New_York calendar day).
+    pub day: Option<TradingDay>,
 }
 
 /// `GET …/decisions` filters.
@@ -55,24 +75,46 @@ pub struct DecisionsQuery {
 /// Plans, newest first.
 #[utoipa::path(get, path = "/api/v1/runs/{run_id}/plans", tag = "plans",
     params(("run_id" = String, Path, description = "Run id or `current`"), PlansQuery, PageQuery),
-    responses((status = 200, description = "Plans", body = Envelope<Vec<TradePlan>>), (status = "default", description = "Error", body = ErrorBody)))]
+    responses((status = 200, description = "Plans with ticker and latest allocation", body = Envelope<Vec<PlanItem>>), (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn plans(
     State(state): State<AppState>,
     Path(run_id): Path<String>,
     Query(q): Query<PlansQuery>,
     Query(p): Query<PageQuery>,
-) -> ApiResult<Ok200<Vec<TradePlan>>> {
+) -> ApiResult<Ok200<Vec<PlanItem>>> {
     let ctx = resolve(&state, &run_id).await?;
     let u = universe(&state, &ctx).await?;
     let f = PlanFilter {
         status: q.status,
+        shadow: match q.shadow.unwrap_or_default() {
+            ShadowQuery::Only => ShadowFilter::Only,
+            ShadowQuery::Exclude => ShadowFilter::Exclude,
+            ShadowQuery::Include => ShadowFilter::Include,
+        },
         strategy: q.strategy,
         bucket: q.bucket,
         symbol: symbol_filter(&u, q.symbol.as_deref())?,
+        day: q.day,
     };
     let (id, page) = (ctx.id().clone(), p.page());
-    let res = state.0.readers.read(move |r| r.plans(&id, &f, &page)).await?;
-    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor)))
+    let (res, allocs) = state
+        .0
+        .readers
+        .read(move |r| {
+            let res = r.plans(&id, &f, &page)?;
+            let ids: Vec<PlanId> = res.items.iter().map(|p| p.id).collect();
+            let allocs = r.latest_allocations(&id, &ids)?;
+            Ok((res, allocs))
+        })
+        .await?;
+    let next = res.next_cursor;
+    let items = res
+        .items
+        .into_iter()
+        .zip(allocs)
+        .map(|(plan, a)| PlanItem::new(&u, plan, a.as_ref()))
+        .collect();
+    Ok(ok(items, ctx.meta().cursor(next)))
 }
 
 /// The whole trail of one plan.
@@ -84,6 +126,7 @@ pub async fn plan(
     Path((run_id, plan_id)): Path<(String, u64)>,
 ) -> ApiResult<Ok200<PlanTrailBody>> {
     let ctx = resolve(&state, &run_id).await?;
+    let u = universe(&state, &ctx).await?;
     let id = ctx.id().clone();
     let trail = state
         .0
@@ -91,7 +134,7 @@ pub async fn plan(
         .read(move |r| r.plan_trail(&id, PlanId(plan_id)))
         .await?
         .ok_or_else(|| ApiError::not_found(format!("plan {plan_id} not found")))?;
-    Ok(ok(trail.into(), ctx.meta()))
+    Ok(ok(PlanTrailBody::new(&u, trail), ctx.meta()))
 }
 
 /// Abstentions, newest first.
@@ -108,6 +151,7 @@ pub async fn abstentions(
     let f = AbstentionFilter {
         strategy: q.strategy,
         code: q.code,
+        day: q.day,
     };
     let (id, page) = (ctx.id().clone(), p.page());
     let res = state

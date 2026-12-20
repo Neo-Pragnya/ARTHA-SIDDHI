@@ -53,9 +53,8 @@ e2e: ## Build the console, start the binary at a fixed seed, run Playwright (WP-
 	for i in $$(seq 1 50); do curl -sf http://127.0.0.1:$(E2E_PORT)/api/v1/health >/dev/null && break; sleep 0.1; done; \
 	cd web && ARTHA_BASE_URL=http://127.0.0.1:$(E2E_PORT) ARTHA_E2E_SEED=$(E2E_SEED) npx playwright test
 
-docs-site: ## Build website/ and check links (WP-41)
-	@if [ -f website/package.json ]; then cd website && npm ci && npm run build; \
-	else echo "make docs-site: not available until WP-41 adds website/"; exit 2; fi
+docs-site: ## Build website/ (astro check + build) and check its links and anchors (WP-41)
+	@cd website && { [ -d node_modules ] || npm ci; } && SITE_BASE=$(DOCS_BASE) npm run build && $(PYTHON) scripts/check_site.py dist --base $(DOCS_BASE)
 
 market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10 (release build, WP-11)
 	@$(ENV) cargo test --release -p artha-market --test stats -- --ignored --nocapture
@@ -78,3 +77,9 @@ gate: ## Every check that exists today (all of the above except bench); unavaila
 	done; \
 	[ -n "$$skipped" ] && echo "gate: not yet available:$$skipped"; \
 	exit $$failed
+
+# Documentation site (WP-41). docs-site is defined above, next to the other checks.
+DOCS_BASE ?= /ARTHA-SIDDHI/
+.PHONY: docs-serve
+docs-serve: ## Serve the documentation site with live reload on http://127.0.0.1:4321/ (WP-41)
+	@cd website && { [ -d node_modules ] || npm ci; } && npx astro dev --host 127.0.0.1 --port 4321

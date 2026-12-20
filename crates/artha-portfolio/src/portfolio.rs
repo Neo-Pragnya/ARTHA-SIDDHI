@@ -9,7 +9,7 @@ use crate::positions::{EntryMeta, FillResult, Positions, position_risk};
 use crate::view::{PortfolioView, WorkingEntry};
 use artha_core::config::Policy;
 use artha_core::ids::{IntentId, SymbolId};
-use artha_core::ledger::{KillState, LedgerEntry, PortfolioSnapshot};
+use artha_core::ledger::{KillState, LedgerEntry, PortfolioSnapshot, SettlementDue};
 use artha_core::money::Money;
 use artha_core::order::{Fill, OrderIntent, OrderRole, OrderSide};
 use artha_core::time::{TradingDay, Ts};
@@ -241,7 +241,20 @@ impl Portfolio {
             open_risk: v.open_risk(),
             buckets: self.buckets.states().to_vec(),
             kill: kill.clone(),
+            pending_settlements: self.pending_settlements(),
         }
+    }
+
+    /// Unsettled proceeds summed by settlement day, ascending (`PortfolioSnapshot.pending_settlements`).
+    pub fn pending_settlements(&self) -> Vec<SettlementDue> {
+        let mut by_day: std::collections::BTreeMap<TradingDay, Money> = std::collections::BTreeMap::new();
+        for p in self.ledger.pending() {
+            *by_day.entry(p.settles_on).or_insert(Money::ZERO) += p.amount;
+        }
+        by_day
+            .into_iter()
+            .map(|(settle_day, amount)| SettlementDue { settle_day, amount })
+            .collect()
     }
 
     /// Ledger entries recorded since the previous drain.

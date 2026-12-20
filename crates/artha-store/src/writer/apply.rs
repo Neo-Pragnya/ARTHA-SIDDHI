@@ -90,6 +90,15 @@ impl Writer {
                     batch_portfolio = Some(p.clone());
                     batch.portfolio(p)?;
                 }
+                OutputBody::BurnInDone(b) => {
+                    // Kept with every retention: `GET /runs/{id}` shows it.
+                    let json = to_json(b)?;
+                    let run_id = batch.run;
+                    batch.exec(
+                        "UPDATE runs SET burn_in = ?2 WHERE run_id = ?1",
+                        params![run_id, json],
+                    )?;
+                }
                 OutputBody::SessionSummary { .. } => {
                     sessions += 1;
                     closed = true;
@@ -259,7 +268,8 @@ impl Batch<'_> {
             OutputBody::Portfolio(_)
             | OutputBody::IntentCreated(_)
             | OutputBody::BucketChanged { .. }
-            | OutputBody::KillSwitchChanged { .. } => Ok(()),
+            | OutputBody::KillSwitchChanged { .. }
+            | OutputBody::BurnInDone(_) => Ok(()),
         }
     }
 

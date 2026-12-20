@@ -147,7 +147,7 @@ impl SymbolState {
 
 `FeatureConfig`, `IndicatorSet` and `IndicatorSeries` are defined in this crate (not in core). The benchmark's daily returns, which `beta60` and `rs20` need, come in at warm-up (`benchmark_daily`, matched by trading day) and at each close (`benchmark_ret`: close the benchmark first and pass its `daily.ret_1d`; the benchmark itself uses its own return). `rv_pace` needs the day's forecast, which `siddhi-models` owns: the engine passes `sigma_day` (forecast session standard deviation at the open, a fraction) and `cum_share[t] = U_t` (cumulative seasonal share through minute `t`); until then `rv_pace` is `None`. Call `on_session_open` before the day's first bar (pre-market included).
 
-Retention: one-minute and five-minute bars for `intraday_history_days` sessions (default 10), fifteen-minute for 20, daily for all.
+Retention: one-minute and five-minute bars for `intraday_history_days` sessions (default 10; at most the market's `intraday_history_days`, which may deliver more at warm-up for the volatility model — 22 by default), fifteen-minute for 20, daily for all.
 
 ## 6. Screener
 

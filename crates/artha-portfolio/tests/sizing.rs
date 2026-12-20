@@ -9,7 +9,8 @@
 mod common;
 
 use artha_core::prelude::*;
-use artha_portfolio::{Liquidity, size_plan, unit_cost};
+use artha_core::samples;
+use artha_portfolio::{Liquidity, growth_fraction, size_plan, unit_cost};
 use common::{buckets, liq, plan, policy, view};
 use proptest::prelude::*;
 
@@ -60,7 +61,10 @@ fn kelly_binds_when_the_kelly_term_sets_the_fraction() {
     pol.kelly_fraction = 0.01; // 0.01 × f* ≈ 0.0046 < 0.005
     let b = buckets(100_000.0);
     let d = size_plan(&p, &view(100_000.0, 100_000.0, &b), &l, &pol);
-    let f_star: f64 = 0.6 - 0.4 / (1.5 / 0.52);
+    // Net R: target 3 − 0.04, stop −1 − 0.04; f* = E[R]/E[R²].
+    let (a, b) = (2.96_f64, -1.04_f64);
+    let f_star = (0.6 * a + 0.4 * b) / (0.6 * a * a + 0.4 * b * b);
+    assert!((growth_fraction(&p.outcome) - f_star).abs() < 1e-12);
     let expect = ((0.01 * f_star * 100_000.0 * 1e6).floor() as i64) / 520_000;
     assert_eq!((d.qty, d.binding), (expect, SizingBound::Kelly));
     assert!((d.kelly_scale - 0.01 * f_star / 0.005).abs() < 1e-12);
@@ -126,8 +130,8 @@ fn zero_stop_distance_negative_edge_and_small_notional_give_zero() {
     let d = size_plan(&p, &v, &l, &pol);
     assert_eq!(
         (d.qty, d.binding, d.kelly_scale),
-        (0, SizingBound::Zero, 0.0),
-        "negative edge"
+        (0, SizingBound::Kelly, 0.0),
+        "negative edge: Kelly is the bound that reached zero"
     );
     let p = plan(1, 1, 20.0, 0.5, 19.0, 0.9); // target below entry
     assert_eq!(size_plan(&p, &v, &l, &pol).qty, 0);
@@ -135,7 +139,86 @@ fn zero_stop_distance_negative_edge_and_small_notional_give_zero() {
     small.adv20 = 4_000.0; // 20 shares × $20 = $400 < $500
     let p = plan(1, 1, 20.0, 0.5, 21.5, 0.6);
     let d = size_plan(&p, &v, &small, &pol);
-    assert_eq!((d.qty, d.qty_by_liquidity, d.binding), (0, 20, SizingBound::Zero));
+    assert_eq!(
+        (d.qty, d.qty_by_liquidity, d.binding),
+        (0, 20, SizingBound::MinNotional)
+    );
+}
+
+#[test]
+fn a_zero_bound_is_named() {
+    let (p, l, pol) = base();
+    let b = buckets(100_000.0);
+    let mut v = view(100_000.0, 100_000.0, &b);
+    v.cash.reserved = Money::from_dollars(100_000.0);
+    let d = size_plan(&p, &v, &l, &pol);
+    assert_eq!((d.qty, d.binding), (0, SizingBound::Cash));
+    let mut b = buckets(100_000.0);
+    let open = b.iter_mut().find(|s| s.id == BucketId::Open).unwrap();
+    open.used = open.envelope;
+    let d = size_plan(&p, &view(100_000.0, 100_000.0, &b), &l, &pol);
+    assert_eq!((d.qty, d.binding), (0, SizingBound::Bucket));
+    let mut dry = l;
+    dry.adv20 = 0.0;
+    let d = size_plan(&p, &view(100_000.0, 100_000.0, &buckets(100_000.0)), &dry, &pol);
+    assert_eq!((d.qty, d.binding), (0, SizingBound::Liquidity));
+}
+
+#[test]
+fn fixed_fraction_sizing_ignores_the_edge() {
+    let (_, l, mut pol) = base();
+    pol.max_position_frac = 1.0;
+    pol.kelly_enabled = false;
+    pol.risk_per_trade = 0.0025;
+    let b = buckets(100_000.0);
+    let v = view(100_000.0, 100_000.0, &b);
+    let p = plan(1, 1, 20.0, 0.5, 20.1, 0.3); // f* < 0
+    let d = size_plan(&p, &v, &l, &pol);
+    // 0.0025 × 100 000 / 0.52 = 480.7
+    assert_eq!((d.qty, d.binding, d.kelly_scale), (480, SizingBound::Risk, 1.0));
+}
+
+/// A three-outcome estimate: target `a`, stop `b`, timeouts at `t` with probability `q`, target probability `p`.
+fn three(p: f64, q: f64, a: f64, b: f64, t: f64) -> OutcomeEstimate {
+    let mut o = samples::outcome();
+    let s = (1.0 - p - q).max(0.0);
+    o.exp_r_net_lo = p * a + s * b + q * t;
+    o.r2_net_lo = p * a * a + s * b * b + q * t * t;
+    o
+}
+
+proptest! {
+    #[test]
+    fn growth_fraction_is_positive_exactly_with_a_positive_edge(
+        p in 0.0..1.0f64, q in 0.0..1.0f64, a in 0.1..5.0f64, b in -1.5..-0.9f64, t in -0.9..0.1f64,
+    ) {
+        let q = q * (1.0 - p);
+        let o = three(p, q, a, b, t);
+        prop_assert_eq!(growth_fraction(&o) > 0.0, o.exp_r_net_lo > 0.0);
+    }
+
+    #[test]
+    fn growth_fraction_is_non_decreasing_in_p_lo_for_two_outcomes(
+        p in 0.0..0.99f64, dp in 0.0..0.5f64, a in 0.1..5.0f64, b in -1.5..-0.9f64,
+    ) {
+        let p2 = (p + dp).min(1.0);
+        prop_assert!(growth_fraction(&three(p2, 0.0, a, b, 0.0)) >= growth_fraction(&three(p, 0.0, a, b, 0.0)) - 1e-12);
+    }
+
+    #[test]
+    fn growth_fraction_is_non_decreasing_in_p_lo_with_timeouts(
+        p in 0.0..0.9f64, dp in 0.0..0.3f64, q in 0.0..0.6f64, a in 1.2..4.0f64, b in -1.2..-0.95f64,
+        u in 0.0..1.0f64,
+    ) {
+        // Mass `dp` moves from the stop to the target, timeouts fixed. Exact when
+        // p_timeout·E[(a − R)(R − b)] ≤ a·|b| (docs/09 §4.1); the domain here keeps to it.
+        let q = q.min(1.0 - p - dp).max(0.0);
+        let t = b + u * (a - b);
+        prop_assume!(q * (a - t) * (t - b) <= a * (-b));
+        let lo = growth_fraction(&three(p, q, a, b, t));
+        let hi = growth_fraction(&three(p + dp, q, a, b, t));
+        prop_assert!(hi >= lo - 1e-12, "{lo} -> {hi}");
+    }
 }
 
 #[test]

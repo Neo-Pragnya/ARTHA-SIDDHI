@@ -152,6 +152,8 @@ pub struct Policy {
     pub risk_per_trade: f64,
     /// Fraction of the Kelly size (0.25).
     pub kelly_fraction: f64,
+    /// Size by the growth-optimal (Kelly) term (true); false gives fixed-fraction sizing at `risk_per_trade`.
+    pub kelly_enabled: bool,
     /// Maximum position notional ÷ equity (0.10).
     pub max_position_frac: f64,
     /// Maximum exposure to one symbol ÷ equity (0.10).
@@ -209,6 +211,7 @@ impl Default for Policy {
             min_price: 5.0,
             risk_per_trade: 0.005,
             kelly_fraction: 0.25,
+            kelly_enabled: true,
             max_position_frac: 0.10,
             max_symbol_frac: 0.10,
             max_sector_frac: 0.30,

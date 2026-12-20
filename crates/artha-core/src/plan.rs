@@ -81,6 +81,10 @@ pub enum PlanStatus {
     Expired,
     /// Cancelled.
     Cancelled,
+    /// A shadow plan: a well-formed setup kept only for calibration (never ranked, sized, gated or ordered).
+    Shadow,
+    /// A shadow plan replaced, before it entered, by a real plan of the same strategy and symbol; not resolved.
+    Superseded,
 }
 
 /// A conditional trade plan proposed by a strategy.
@@ -125,6 +129,9 @@ pub struct TradePlan {
     pub evidence: Vec<Evidence>,
     /// Current status.
     pub status: PlanStatus,
+    /// Why this is a shadow plan (the abstention code it was made from); `None` for a real plan.
+    #[serde(default)]
+    pub shadow_reason: Option<AbstainCode>,
 }
 
 /// Why a strategy (or inference) did not propose.
@@ -150,6 +157,8 @@ pub enum AbstainCode {
     RegimeBlocked,
     /// Costs exceed the expected edge.
     CostsExceedEdge,
+    /// A burn-in session: the setup only teaches calibration (kept as a shadow plan).
+    BurnIn,
 }
 
 /// A recorded decision not to propose.
@@ -166,4 +175,7 @@ pub struct Abstention {
     pub code: AbstainCode,
     /// Details.
     pub detail: Vec<Evidence>,
+    /// The shadow plan made from this abstention, if any.
+    #[serde(default)]
+    pub plan: Option<PlanId>,
 }

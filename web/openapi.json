@@ -347,11 +347,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Runs",
+            "description": "Runs with their headline result",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope_Vec_RunInfo"
+                  "$ref": "#/components/schemas/Envelope_Vec_RunListItem"
                 }
               }
             }
@@ -523,6 +523,15 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/AbstainCode"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "description": "Abstentions on this day (`YYYY-MM-DD`, America/New_York calendar day).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TradingDay"
             }
           },
           {
@@ -895,6 +904,15 @@
             }
           },
           {
+            "name": "symbol",
+            "in": "query",
+            "description": "Ticker.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "Page size (default 50, maximum 500).",
@@ -917,11 +935,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Fills",
+            "description": "Fills with ticker",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope_Vec_Fill"
+                  "$ref": "#/components/schemas/Envelope_Vec_FillItem"
                 }
               }
             }
@@ -1171,11 +1189,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Orders",
+            "description": "Orders with ticker",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope_Vec_Order"
+                  "$ref": "#/components/schemas/Envelope_Vec_OrderItem"
                 }
               }
             }
@@ -1221,11 +1239,11 @@
         },
         "responses": {
           "202": {
-            "description": "Accepted",
+            "description": "Accepted, with the order's client_ref",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope_CommandAck"
+                  "$ref": "#/components/schemas/Envelope_ManualOrderAck"
                 }
               }
             }
@@ -1376,6 +1394,15 @@
             }
           },
           {
+            "name": "shadow",
+            "in": "query",
+            "description": "Real plans, shadow plans or both: `only`, `exclude` (default) or `include`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ShadowQuery"
+            }
+          },
+          {
             "name": "strategy",
             "in": "query",
             "description": "Strategy id.",
@@ -1403,6 +1430,15 @@
             }
           },
           {
+            "name": "day",
+            "in": "query",
+            "description": "Plans created on this day (`YYYY-MM-DD`, America/New_York calendar day).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TradingDay"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "Page size (default 50, maximum 500).",
@@ -1425,11 +1461,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Plans",
+            "description": "Plans with ticker and latest allocation",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope_Vec_TradePlan"
+                  "$ref": "#/components/schemas/Envelope_Vec_PlanItem"
                 }
               }
             }
@@ -1622,7 +1658,7 @@
           {
             "name": "every",
             "in": "query",
-            "description": "`5m` (default) or `session`.",
+            "description": "`5m` (default), `session` or `day`.",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/Every"
@@ -1673,11 +1709,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Positions",
+            "description": "Positions with ticker",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope_Vec_Position"
+                  "$ref": "#/components/schemas/Envelope_Vec_PositionItem"
                 }
               }
             }
@@ -1752,6 +1788,7 @@
           "screener"
         ],
         "summary": "The current market regime.",
+        "description": "The state probabilities are a filtered model posterior, not calibrated frequencies: they carry no\ncalibration status (docs/04 §5).",
         "operationId": "regime",
         "parameters": [
           {
@@ -1766,7 +1803,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Market regime",
+            "description": "Market regime (a filtered model posterior; no calibration status)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1826,7 +1863,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Regime history",
+            "description": "Regime history (filtered model posteriors; no calibration status)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2258,7 +2295,7 @@
           {
             "name": "set",
             "in": "query",
-            "description": "Indicator groups, comma separated (`vwap,ema,bands,atr,rsi,volume`; indicators only).",
+            "description": "Indicator groups, comma separated, for `indicators` only (default: all): `vwap` → `vwap`;\n`ema` → `ema9`, `ema20`; `bands` → `bb_mid`, `bb_upper`, `bb_lower`; `atr` → `atr`;\n`rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2457,7 +2494,7 @@
           {
             "name": "set",
             "in": "query",
-            "description": "Indicator groups, comma separated (`vwap,ema,bands,atr,rsi,volume`; indicators only).",
+            "description": "Indicator groups, comma separated, for `indicators` only (default: all): `vwap` → `vwap`;\n`ema` → `ema9`, `ema20`; `bands` → `bb_mid`, `bb_upper`, `bb_lower`; `atr` → `atr`;\n`rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2653,6 +2690,15 @@
             }
           },
           {
+            "name": "symbol",
+            "in": "query",
+            "description": "Ticker.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "Page size (default 50, maximum 500).",
@@ -2675,11 +2721,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Trades",
+            "description": "Trades with ticker",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope_Vec_Trade"
+                  "$ref": "#/components/schemas/Envelope_Vec_TradeItem"
                 }
               }
             }
@@ -2823,7 +2869,8 @@
           "negative_edge",
           "outside_bucket",
           "regime_blocked",
-          "costs_exceed_edge"
+          "costs_exceed_edge",
+          "burn_in"
         ]
       },
       "AbstainCount": {
@@ -2871,6 +2918,17 @@
               "$ref": "#/components/schemas/Evidence"
             },
             "description": "Details."
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlanId",
+                "description": "The shadow plan made from this abstention, if any."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "strategy": {
             "$ref": "#/components/schemas/StrategyRef",
@@ -3115,6 +3173,7 @@
           "report_id",
           "status",
           "seeds",
+          "seeds_total",
           "seeds_done"
         ],
         "properties": {
@@ -3155,13 +3214,19 @@
           "seeds": {
             "type": "integer",
             "format": "int32",
-            "description": "Seeds in the backtest.",
+            "description": "Seeds in the backtest (same as `seeds_total`, kept for older readers).",
             "minimum": 0
           },
           "seeds_done": {
             "type": "integer",
             "format": "int32",
             "description": "Seeds finished so far.",
+            "minimum": 0
+          },
+          "seeds_total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seeds in the backtest.",
             "minimum": 0
           },
           "status": {
@@ -3208,6 +3273,13 @@
             ],
             "format": "double",
             "description": "Deflated Sharpe ratio."
+          },
+          "equity_band": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquityBandPoint"
+            },
+            "description": "Session-close equity ÷ starting cash across seeds, one point per reported session."
           },
           "expectancy_r": {
             "$ref": "#/components/schemas/Spread",
@@ -3494,6 +3566,50 @@
         },
         "additionalProperties": false
       },
+      "BurnInSummary": {
+        "type": "object",
+        "description": "What the burn-in sessions before the first reported session produced (docs/11 §8).",
+        "required": [
+          "sessions",
+          "plans",
+          "entered",
+          "resolved",
+          "by_strategy"
+        ],
+        "properties": {
+          "by_strategy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StrategyCases"
+            },
+            "description": "Entered cases by strategy, sorted by strategy."
+          },
+          "entered": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Of those, plans whose entry condition was met.",
+            "minimum": 0
+          },
+          "plans": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Shadow plans made (all with `shadow_reason = burn_in`).",
+            "minimum": 0
+          },
+          "resolved": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Of those, plans resolved (entered or not).",
+            "minimum": 0
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Burn-in sessions stepped.",
+            "minimum": 0
+          }
+        }
+      },
       "CalendarBounds": {
         "type": "object",
         "description": "Calendar bounds of the built-in trading calendar.",
@@ -3567,6 +3683,18 @@
             "type": "number",
             "format": "double",
             "description": "Expected calibration error."
+          },
+          "from_burn_in": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Cases from shadow plans made during burn-in sessions.",
+            "minimum": 0
+          },
+          "from_shadow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Cases from shadow plans of the reported sessions; with `from_burn_in`, the rest are real plans.",
+            "minimum": 0
           },
           "log_loss": {
             "type": "number",
@@ -3858,9 +3986,16 @@
           "policy",
           "strategies",
           "siddhi",
-          "screener"
+          "screener",
+          "burn_in_sessions"
         ],
         "properties": {
+          "burn_in_sessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Burn-in sessions of a run that names none (docs/11 §8).",
+            "minimum": 0
+          },
           "market": {
             "$ref": "#/components/schemas/MarketConfig",
             "description": "Synthetic market."
@@ -3868,6 +4003,17 @@
           "policy": {
             "$ref": "#/components/schemas/Policy",
             "description": "Policy."
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "The server's preset (`artha serve --preset`), applied to a run that names none; `null` without."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "screener": {
             "$ref": "#/components/schemas/ScreenerConfig",
@@ -3920,6 +4066,15 @@
           "sessions"
         ],
         "properties": {
+          "burn_in_sessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Burn-in sessions per seed (default 5; 0 = none).",
+            "minimum": 0
+          },
           "label": {
             "type": [
               "string",
@@ -3940,6 +4095,17 @@
               "null"
             ],
             "description": "Policy overrides."
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "Preset applied over the defaults before the overrides (`exercise`; default: the server's)."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "screener": {
             "type": [
@@ -4006,6 +4172,15 @@
           "sessions"
         ],
         "properties": {
+          "burn_in_sessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Burn-in sessions stepped before `start_day` to fit the calibration maps (default 5; 0 = none).",
+            "minimum": 0
+          },
           "label": {
             "type": [
               "string",
@@ -4030,6 +4205,17 @@
               "null"
             ],
             "description": "Policy overrides (partial `Policy`)."
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "Preset applied over the defaults before the overrides (`exercise`; default: the server's)."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "screener": {
             "type": [
@@ -4594,6 +4780,13 @@
                 "format": "double",
                 "description": "Deflated Sharpe ratio."
               },
+              "equity_band": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EquityBandPoint"
+                },
+                "description": "Session-close equity ÷ starting cash across seeds, one point per reported session."
+              },
               "expectancy_r": {
                 "$ref": "#/components/schemas/Spread",
                 "description": "Expectancy across seeds."
@@ -4743,6 +4936,18 @@
                 "type": "number",
                 "format": "double",
                 "description": "Expected calibration error."
+              },
+              "from_burn_in": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Cases from shadow plans made during burn-in sessions.",
+                "minimum": 0
+              },
+              "from_shadow": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Cases from shadow plans of the reported sessions; with `from_burn_in`, the rest are real plans.",
+                "minimum": 0
               },
               "log_loss": {
                 "type": "number",
@@ -4929,9 +5134,16 @@
               "policy",
               "strategies",
               "siddhi",
-              "screener"
+              "screener",
+              "burn_in_sessions"
             ],
             "properties": {
+              "burn_in_sessions": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Burn-in sessions of a run that names none (docs/11 §8).",
+                "minimum": 0
+              },
               "market": {
                 "$ref": "#/components/schemas/MarketConfig",
                 "description": "Synthetic market."
@@ -4939,6 +5151,17 @@
               "policy": {
                 "$ref": "#/components/schemas/Policy",
                 "description": "Policy."
+              },
+              "preset": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Preset",
+                    "description": "The server's preset (`artha serve --preset`), applied to a run that names none; `null` without."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "screener": {
                 "$ref": "#/components/schemas/ScreenerConfig",
@@ -5257,7 +5480,7 @@
             "properties": {
               "series": {
                 "type": "object",
-                "description": "Series by name (`vwap`, `ema9`, `ema20`, `bb_mid`, `bb_upper`, `bb_lower`, `atr`, `rsi`, `volume`).",
+                "description": "Series by key, one value per bar (`null` while warming up or where undefined). `set=` value →\nkeys: `vwap` → `vwap` (intraday timeframes only); `ema` → `ema9`, `ema20`; `bands` → `bb_mid`,\n`bb_upper`, `bb_lower`; `atr` → `atr`; `rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`\n(intraday timeframes, active run only: realised variance of today's one-minute log returns so far\nover the forecast variance for the same part of the session, at the bar's last minute).",
                 "additionalProperties": {
                   "type": "array",
                   "items": {
@@ -5363,6 +5586,49 @@
           }
         }
       },
+      "Envelope_ManualOrderAck": {
+        "type": "object",
+        "description": "The envelope of every successful response.",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "`202` response of `POST /runs/{id}/orders`: the command acknowledgement and the order's reference.",
+            "required": [
+              "accepted",
+              "client_ref"
+            ],
+            "properties": {
+              "accepted": {
+                "type": "boolean",
+                "description": "Always true."
+              },
+              "applies_after": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Ts",
+                    "description": "The clock after which the command applies (`null` before the first step)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "client_ref": {
+                "type": "string",
+                "description": "Server-generated reference (`mo-<n>`, unique within the run); the `RiskDecision` and the orders\nthe command produces carry it (`client_ref`, `intent.client_ref`)."
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Run, clock and paging information."
+          }
+        }
+      },
       "Envelope_MarketRegime": {
         "type": "object",
         "description": "The envelope of every successful response.",
@@ -5433,7 +5699,8 @@
               "market_model_version",
               "universe_size",
               "calendar",
-              "notice"
+              "notice",
+              "exercise"
             ],
             "properties": {
               "active_run": {
@@ -5451,6 +5718,10 @@
                 "$ref": "#/components/schemas/CalendarBounds",
                 "description": "Calendar bounds."
               },
+              "exercise": {
+                "type": "boolean",
+                "description": "True when the active run (or, without one, the server's default preset) is an exercise run."
+              },
               "feature_schema": {
                 "type": "integer",
                 "format": "int32",
@@ -5465,7 +5736,7 @@
               },
               "notice": {
                 "type": "string",
-                "description": "The sentence every synthetic-market result carries."
+                "description": "The sentence every synthetic-market result carries (two sentences for an exercise run)."
               },
               "universe_size": {
                 "type": "integer",
@@ -5593,12 +5864,12 @@
               "fills": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Fill"
+                  "$ref": "#/components/schemas/FillItem"
                 },
                 "description": "Its fills."
               },
               "order": {
-                "$ref": "#/components/schemas/Order",
+                "$ref": "#/components/schemas/OrderItem",
                 "description": "The order."
               }
             }
@@ -5651,20 +5922,20 @@
               "fills": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Fill"
+                  "$ref": "#/components/schemas/FillItem"
                 },
                 "description": "Fills of those orders."
               },
               "orders": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Order"
+                  "$ref": "#/components/schemas/OrderItem"
                 },
                 "description": "Orders of the plan."
               },
               "plan": {
-                "$ref": "#/components/schemas/TradePlan",
-                "description": "The plan, with its current status."
+                "$ref": "#/components/schemas/PlanItem",
+                "description": "The plan, with its current status, ticker and latest allocation's `qty` and `binding`."
               },
               "resolution": {
                 "oneOf": [
@@ -5680,7 +5951,7 @@
               "trade": {
                 "oneOf": [
                   {
-                    "$ref": "#/components/schemas/Trade",
+                    "$ref": "#/components/schemas/TradeItem",
                     "description": "The closed trade, if any."
                   },
                   {
@@ -5913,6 +6184,11 @@
                 "description": "True until the owner approves the bucket weights.",
                 "default": true
               },
+              "kelly_enabled": {
+                "type": "boolean",
+                "description": "Size by the growth-optimal (Kelly) term (true); false gives fixed-fraction sizing at `risk_per_trade`.",
+                "default": true
+              },
               "kelly_fraction": {
                 "type": "number",
                 "format": "double",
@@ -6141,6 +6417,13 @@
                 "$ref": "#/components/schemas/Money",
                 "description": "Highest equity seen."
               },
+              "pending_settlements": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SettlementDue"
+                },
+                "description": "Unsettled sale proceeds by settlement day, ascending; their sum is `cash.unsettled`."
+              },
               "realized_day": {
                 "$ref": "#/components/schemas/Money",
                 "description": "Realised result today."
@@ -6176,6 +6459,17 @@
               "last_seq"
             ],
             "properties": {
+              "burn_in": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BurnInSummary",
+                    "description": "What the burn-in sessions produced, once the first reported step has run (docs/11 §8)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "clock": {
                 "oneOf": [
                   {
@@ -6597,6 +6891,17 @@
                   },
                   "description": "Details."
                 },
+                "plan": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PlanId",
+                      "description": "The shadow plan made from this abstention, if any."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "strategy": {
                   "$ref": "#/components/schemas/StrategyRef",
                   "description": "Strategy."
@@ -6631,6 +6936,7 @@
                 "report_id",
                 "status",
                 "seeds",
+                "seeds_total",
                 "seeds_done"
               ],
               "properties": {
@@ -6671,13 +6977,19 @@
                 "seeds": {
                   "type": "integer",
                   "format": "int32",
-                  "description": "Seeds in the backtest.",
+                  "description": "Seeds in the backtest (same as `seeds_total`, kept for older readers).",
                   "minimum": 0
                 },
                 "seeds_done": {
                   "type": "integer",
                   "format": "int32",
                   "description": "Seeds finished so far.",
+                  "minimum": 0
+                },
+                "seeds_total": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Seeds in the backtest.",
                   "minimum": 0
                 },
                 "status": {
@@ -6835,7 +7147,7 @@
           }
         }
       },
-      "Envelope_Vec_Fill": {
+      "Envelope_Vec_FillItem": {
         "type": "object",
         "description": "The envelope of every successful response.",
         "required": [
@@ -6846,66 +7158,25 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "A (partial) execution.",
-              "required": [
-                "id",
-                "order",
-                "symbol",
-                "side",
-                "qty",
-                "px",
-                "fees",
-                "ts",
-                "ref_px",
-                "slippage_bps"
-              ],
-              "properties": {
-                "fees": {
-                  "$ref": "#/components/schemas/Money",
-                  "description": "Fees."
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Fill",
+                  "description": "The fill."
                 },
-                "id": {
-                  "$ref": "#/components/schemas/FillId",
-                  "description": "Fill id."
-                },
-                "order": {
-                  "$ref": "#/components/schemas/OrderId",
-                  "description": "Order."
-                },
-                "px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Price, dollars."
-                },
-                "qty": {
-                  "type": "integer",
-                  "format": "int64",
-                  "description": "Shares."
-                },
-                "ref_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Mid at decision time for entries; trigger price for stops."
-                },
-                "side": {
-                  "$ref": "#/components/schemas/OrderSide",
-                  "description": "Side."
-                },
-                "slippage_bps": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Signed slippage in basis points, positive = worse than `ref_px`."
-                },
-                "symbol": {
-                  "$ref": "#/components/schemas/SymbolId",
-                  "description": "Symbol."
-                },
-                "ts": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Time."
+                {
+                  "type": "object",
+                  "required": [
+                    "ticker"
+                  ],
+                  "properties": {
+                    "ticker": {
+                      "type": "string",
+                      "description": "Ticker of `symbol`."
+                    }
+                  }
                 }
-              }
+              ],
+              "description": "A fill with its ticker."
             }
           },
           "meta": {
@@ -7372,7 +7643,7 @@
           }
         }
       },
-      "Envelope_Vec_Order": {
+      "Envelope_Vec_OrderItem": {
         "type": "object",
         "description": "The envelope of every successful response.",
         "required": [
@@ -7383,56 +7654,82 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "An order at the broker.",
-              "required": [
-                "id",
-                "intent",
-                "status",
-                "filled_qty",
-                "avg_px",
-                "created",
-                "updated"
-              ],
-              "properties": {
-                "avg_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Average fill price, dollars."
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Order",
+                  "description": "The order (`intent.client_ref` carries a manual order's reference)."
                 },
-                "created": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Creation time."
-                },
-                "filled_qty": {
-                  "type": "integer",
-                  "format": "int64",
-                  "description": "Shares filled."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/OrderId",
-                  "description": "Order id."
-                },
-                "intent": {
-                  "$ref": "#/components/schemas/OrderIntent",
-                  "description": "The intent it carries."
-                },
-                "reason": {
-                  "type": [
-                    "string",
-                    "null"
+                {
+                  "type": "object",
+                  "required": [
+                    "ticker"
                   ],
-                  "description": "Why cancelled, rejected or expired."
-                },
-                "status": {
-                  "$ref": "#/components/schemas/OrderStatus",
-                  "description": "State."
-                },
-                "updated": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Last change."
+                  "properties": {
+                    "ticker": {
+                      "type": "string",
+                      "description": "Ticker of `intent.symbol`."
+                    }
+                  }
                 }
-              }
+              ],
+              "description": "An order with its ticker."
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta",
+            "description": "Run, clock and paging information."
+          }
+        }
+      },
+      "Envelope_Vec_PlanItem": {
+        "type": "object",
+        "description": "The envelope of every successful response.",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TradePlan",
+                  "description": "The plan."
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "ticker"
+                  ],
+                  "properties": {
+                    "binding": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/SizingBound",
+                          "description": "The bound that set `qty`; `null` with `qty`."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "qty": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "Shares of the latest allocation (0 = not funded); `null` when the plan was never sized\n(shadow plans, plans not reached by allocation)."
+                    },
+                    "ticker": {
+                      "type": "string",
+                      "description": "Ticker of `symbol`."
+                    }
+                  }
+                }
+              ],
+              "description": "A plan as `GET …/plans` lists it: the plan, its ticker and its latest allocation."
             }
           },
           "meta": {
@@ -7492,7 +7789,7 @@
           }
         }
       },
-      "Envelope_Vec_Position": {
+      "Envelope_Vec_PositionItem": {
         "type": "object",
         "description": "The envelope of every successful response.",
         "required": [
@@ -7503,91 +7800,25 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "An open (or just closed, `qty = 0`) position.",
-              "required": [
-                "symbol",
-                "qty",
-                "avg_px",
-                "cost",
-                "opened",
-                "bucket",
-                "last_px",
-                "unrealized",
-                "realized",
-                "mfe_px",
-                "mae_px"
-              ],
-              "properties": {
-                "avg_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Average entry price, dollars."
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Position",
+                  "description": "The position."
                 },
-                "bucket": {
-                  "$ref": "#/components/schemas/BucketId",
-                  "description": "Capital bucket."
-                },
-                "cost": {
-                  "$ref": "#/components/schemas/Money",
-                  "description": "Cost basis."
-                },
-                "last_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Last price, dollars."
-                },
-                "mae_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Worst price seen while open."
-                },
-                "mfe_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Best price seen while open."
-                },
-                "opened": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Open time."
-                },
-                "plan": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/PlanId",
-                      "description": "Plan, if any."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "qty": {
-                  "type": "integer",
-                  "format": "int64",
-                  "description": "Shares; 0 = closed."
-                },
-                "realized": {
-                  "$ref": "#/components/schemas/Money",
-                  "description": "Realised result."
-                },
-                "stop_px": {
-                  "type": [
-                    "number",
-                    "null"
+                {
+                  "type": "object",
+                  "required": [
+                    "ticker"
                   ],
-                  "format": "double",
-                  "description": "Current stop, if any."
-                },
-                "symbol": {
-                  "$ref": "#/components/schemas/SymbolId",
-                  "description": "Symbol."
-                },
-                "unrealized": {
-                  "$ref": "#/components/schemas/Money",
-                  "description": "Unrealised result."
+                  "properties": {
+                    "ticker": {
+                      "type": "string",
+                      "description": "Ticker of `symbol`."
+                    }
+                  }
                 }
-              }
+              ],
+              "description": "An open position with its ticker."
             }
           },
           "meta": {
@@ -7633,6 +7864,13 @@
                   },
                   "description": "Every check that ran, in `RiskCode` order; failed ones are the rejection reasons."
                 },
+                "client_ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The manual order's `client_ref` (docs/04 §7); `None` for plans, exits by rule and closes."
+                },
                 "id": {
                   "$ref": "#/components/schemas/DecisionId",
                   "description": "Decision id."
@@ -7656,7 +7894,7 @@
           }
         }
       },
-      "Envelope_Vec_RunInfo": {
+      "Envelope_Vec_RunListItem": {
         "type": "object",
         "description": "The envelope of every successful response.",
         "required": [
@@ -7667,52 +7905,38 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "A stored run and its progress.",
-              "required": [
-                "config",
-                "status",
-                "created_wall",
-                "sessions_done",
-                "last_seq"
-              ],
-              "properties": {
-                "clock": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/Ts",
-                      "description": "Virtual clock, once started."
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/RunInfo",
+                  "description": "The run."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "net_pnl": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Money",
+                          "description": "Equity minus starting equity at the latest session close (`null` before the first close)."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
-                    {
-                      "type": "null"
+                    "trades": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int32",
+                      "description": "Closed trades at the latest session close (`null` before the first close).",
+                      "minimum": 0
                     }
-                  ]
-                },
-                "config": {
-                  "$ref": "#/components/schemas/RunConfig",
-                  "description": "Configuration."
-                },
-                "created_wall": {
-                  "type": "string",
-                  "description": "Wall-clock creation time (RFC 3339), set by the shell."
-                },
-                "last_seq": {
-                  "type": "integer",
-                  "format": "int64",
-                  "description": "Last output event sequence number.",
-                  "minimum": 0
-                },
-                "sessions_done": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "Sessions completed.",
-                  "minimum": 0
-                },
-                "status": {
-                  "$ref": "#/components/schemas/RunStatus",
-                  "description": "Status."
+                  }
                 }
-              }
+              ],
+              "description": "One entry of `GET /runs`: the run record with its headline result."
             }
           },
           "meta": {
@@ -7853,7 +8077,7 @@
           }
         }
       },
-      "Envelope_Vec_Trade": {
+      "Envelope_Vec_TradeItem": {
         "type": "object",
         "description": "The envelope of every successful response.",
         "required": [
@@ -7864,296 +8088,25 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "A completed round trip.",
-              "required": [
-                "id",
-                "symbol",
-                "bucket",
-                "regime",
-                "entry_ts",
-                "exit_ts",
-                "qty",
-                "entry_px",
-                "exit_px",
-                "gross",
-                "fees",
-                "net",
-                "r",
-                "mae_r",
-                "mfe_r",
-                "slip_entry_bps",
-                "slip_exit_bps",
-                "exit_reason",
-                "hit_target",
-                "hold_min"
-              ],
-              "properties": {
-                "bucket": {
-                  "$ref": "#/components/schemas/BucketId",
-                  "description": "Capital bucket."
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Trade",
+                  "description": "The trade."
                 },
-                "entry_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Quantity-weighted entry price."
-                },
-                "entry_ts": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Entry time."
-                },
-                "exit_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Quantity-weighted exit price."
-                },
-                "exit_reason": {
-                  "$ref": "#/components/schemas/ExitReason",
-                  "description": "Exit reason."
-                },
-                "exit_ts": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Exit time."
-                },
-                "fees": {
-                  "$ref": "#/components/schemas/Money",
-                  "description": "Fees."
-                },
-                "gross": {
-                  "$ref": "#/components/schemas/Money",
-                  "description": "Gross result."
-                },
-                "hit_target": {
-                  "type": "boolean",
-                  "description": "True when the first target was reached."
-                },
-                "hold_min": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "Holding time, minutes.",
-                  "minimum": 0
-                },
-                "id": {
-                  "$ref": "#/components/schemas/TradeId",
-                  "description": "Trade id."
-                },
-                "mae_r": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Adverse excursion in R."
-                },
-                "mfe_r": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Favourable excursion in R."
-                },
-                "net": {
-                  "$ref": "#/components/schemas/Money",
-                  "description": "Net result."
-                },
-                "p_target": {
-                  "type": [
-                    "number",
-                    "null"
+                {
+                  "type": "object",
+                  "required": [
+                    "ticker"
                   ],
-                  "format": "double",
-                  "description": "The probability stated at entry."
-                },
-                "plan": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/PlanId",
-                      "description": "Plan, if any."
-                    },
-                    {
-                      "type": "null"
+                  "properties": {
+                    "ticker": {
+                      "type": "string",
+                      "description": "Ticker of `symbol`."
                     }
-                  ]
-                },
-                "qty": {
-                  "type": "integer",
-                  "format": "int64",
-                  "description": "Shares."
-                },
-                "r": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Net ÷ planned risk."
-                },
-                "regime": {
-                  "$ref": "#/components/schemas/RegimeState",
-                  "description": "Market regime at entry."
-                },
-                "slip_entry_bps": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Entry slippage, basis points."
-                },
-                "slip_exit_bps": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Exit slippage, basis points."
-                },
-                "strategy": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/StrategyRef",
-                      "description": "Strategy, if any."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "symbol": {
-                  "$ref": "#/components/schemas/SymbolId",
-                  "description": "Symbol."
-                },
-                "thesis": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/PatternKind",
-                      "description": "Thesis, if any."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  }
                 }
-              }
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/Meta",
-            "description": "Run, clock and paging information."
-          }
-        }
-      },
-      "Envelope_Vec_TradePlan": {
-        "type": "object",
-        "description": "The envelope of every successful response.",
-        "required": [
-          "data",
-          "meta"
-        ],
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "description": "A conditional trade plan proposed by a strategy.",
-              "required": [
-                "id",
-                "symbol",
-                "created",
-                "strategy",
-                "bucket",
-                "side",
-                "thesis",
-                "entry",
-                "ref_px",
-                "stop_px",
-                "targets",
-                "expiry",
-                "time_stop",
-                "r_per_share",
-                "est_cost_per_share",
-                "outcome",
-                "invalidation",
-                "evidence",
-                "status"
               ],
-              "properties": {
-                "bucket": {
-                  "$ref": "#/components/schemas/BucketId",
-                  "description": "Capital bucket."
-                },
-                "created": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Creation time."
-                },
-                "entry": {
-                  "$ref": "#/components/schemas/EntrySpec",
-                  "description": "Entry."
-                },
-                "est_cost_per_share": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Spread, impact and fees, round trip, per share."
-                },
-                "evidence": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Evidence"
-                  },
-                  "description": "Evidence."
-                },
-                "expiry": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Entry not filled by then → `Expired`."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/PlanId",
-                  "description": "Plan id."
-                },
-                "invalidation": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "Stable invalidation codes, e.g. `\"close_below_vwap_2bars\"`."
-                },
-                "outcome": {
-                  "$ref": "#/components/schemas/OutcomeEstimate",
-                  "description": "Outcome estimate."
-                },
-                "r_per_share": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Planned entry price − stop, > 0."
-                },
-                "ref_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Price the plan was built from (last completed close)."
-                },
-                "side": {
-                  "$ref": "#/components/schemas/Side",
-                  "description": "Direction."
-                },
-                "status": {
-                  "$ref": "#/components/schemas/PlanStatus",
-                  "description": "Current status."
-                },
-                "stop_px": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "Stop price."
-                },
-                "strategy": {
-                  "$ref": "#/components/schemas/StrategyRef",
-                  "description": "Proposing strategy."
-                },
-                "symbol": {
-                  "$ref": "#/components/schemas/SymbolId",
-                  "description": "Symbol."
-                },
-                "targets": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Target"
-                  },
-                  "description": "At least one target; ascending for longs."
-                },
-                "thesis": {
-                  "$ref": "#/components/schemas/PatternKind",
-                  "description": "Pattern the plan relies on."
-                },
-                "time_stop": {
-                  "$ref": "#/components/schemas/Ts",
-                  "description": "Position still open then → exit at market."
-                }
-              }
+              "description": "A closed trade with its ticker."
             }
           },
           "meta": {
@@ -8193,6 +8146,39 @@
           "paper",
           "live"
         ]
+      },
+      "EquityBandPoint": {
+        "type": "object",
+        "description": "One point of the across-seed equity band: session-close equity as a fraction of starting cash.",
+        "required": [
+          "day_index",
+          "p05",
+          "p50",
+          "p95"
+        ],
+        "properties": {
+          "day_index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Reported session, 0 for the first one.",
+            "minimum": 0
+          },
+          "p05": {
+            "type": "number",
+            "format": "double",
+            "description": "5th percentile across the seeds that have this session."
+          },
+          "p50": {
+            "type": "number",
+            "format": "double",
+            "description": "Median."
+          },
+          "p95": {
+            "type": "number",
+            "format": "double",
+            "description": "95th percentile."
+          }
+        }
       },
       "ErrorBody": {
         "type": "object",
@@ -8637,6 +8623,27 @@
         "description": "Per-run sequence number of a fill, starting at 1.",
         "minimum": 0
       },
+      "FillItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Fill",
+            "description": "The fill."
+          },
+          {
+            "type": "object",
+            "required": [
+              "ticker"
+            ],
+            "properties": {
+              "ticker": {
+                "type": "string",
+                "description": "Ticker of `symbol`."
+              }
+            }
+          }
+        ],
+        "description": "A fill with its ticker."
+      },
       "FirstConfident": {
         "type": "object",
         "description": "Distribution of the earliest checkpoint at which the true day type's probability exceeded 0.5.",
@@ -8948,7 +8955,7 @@
         "properties": {
           "series": {
             "type": "object",
-            "description": "Series by name (`vwap`, `ema9`, `ema20`, `bb_mid`, `bb_upper`, `bb_lower`, `atr`, `rsi`, `volume`).",
+            "description": "Series by key, one value per bar (`null` while warming up or where undefined). `set=` value →\nkeys: `vwap` → `vwap` (intraday timeframes only); `ema` → `ema9`, `ema20`; `bands` → `bb_mid`,\n`bb_upper`, `bb_lower`; `atr` → `atr`; `rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`\n(intraday timeframes, active run only: realised variance of today's one-minute log returns so far\nover the forecast variance for the same part of the session, at the bar's last minute).",
             "additionalProperties": {
               "type": "array",
               "items": {
@@ -9608,6 +9615,35 @@
           "settle"
         ]
       },
+      "ManualOrderAck": {
+        "type": "object",
+        "description": "`202` response of `POST /runs/{id}/orders`: the command acknowledgement and the order's reference.",
+        "required": [
+          "accepted",
+          "client_ref"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Always true."
+          },
+          "applies_after": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ts",
+                "description": "The clock after which the command applies (`null` before the first step)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_ref": {
+            "type": "string",
+            "description": "Server-generated reference (`mo-<n>`, unique within the run); the `RiskDecision` and the orders\nthe command produces carry it (`client_ref`, `intent.client_ref`)."
+          }
+        }
+      },
       "ManualOrderBody": {
         "type": "object",
         "description": "`POST /runs/{id}/orders`: a manual paper order, gated like any other.",
@@ -9688,8 +9724,8 @@
           "intraday_history_days": {
             "type": "integer",
             "format": "int32",
-            "description": "Sessions of minute history delivered at warm-up (10).",
-            "default": 10,
+            "description": "Sessions of minute history delivered at warm-up (22: the `rv_m` term of the volatility forecast).",
+            "default": 22,
             "minimum": 0
           },
           "premarket": {
@@ -9842,7 +9878,8 @@
           "market_model_version",
           "universe_size",
           "calendar",
-          "notice"
+          "notice",
+          "exercise"
         ],
         "properties": {
           "active_run": {
@@ -9860,6 +9897,10 @@
             "$ref": "#/components/schemas/CalendarBounds",
             "description": "Calendar bounds."
           },
+          "exercise": {
+            "type": "boolean",
+            "description": "True when the active run (or, without one, the server's default preset) is an exercise run."
+          },
           "feature_schema": {
             "type": "integer",
             "format": "int32",
@@ -9874,7 +9915,7 @@
           },
           "notice": {
             "type": "string",
-            "description": "The sentence every synthetic-market result carries."
+            "description": "The sentence every synthetic-market result carries (two sentences for an exercise run)."
           },
           "universe_size": {
             "type": "integer",
@@ -10032,12 +10073,12 @@
           "fills": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Fill"
+              "$ref": "#/components/schemas/FillItem"
             },
             "description": "Its fills."
           },
           "order": {
-            "$ref": "#/components/schemas/Order",
+            "$ref": "#/components/schemas/OrderItem",
             "description": "The order."
           }
         }
@@ -10065,6 +10106,13 @@
           "created"
         ],
         "properties": {
+          "client_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The manual order's `client_ref` (docs/04 §7); `None` for orders of plans and exits by rule."
+          },
           "created": {
             "$ref": "#/components/schemas/Ts",
             "description": "Creation time."
@@ -10142,6 +10190,27 @@
             "description": "Time in force."
           }
         }
+      },
+      "OrderItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Order",
+            "description": "The order (`intent.client_ref` carries a manual order's reference)."
+          },
+          {
+            "type": "object",
+            "required": [
+              "ticker"
+            ],
+            "properties": {
+              "ticker": {
+                "type": "string",
+                "description": "Ticker of `intent.symbol`."
+              }
+            }
+          }
+        ],
+        "description": "An order with its ticker."
       },
       "OrderKind": {
         "oneOf": [
@@ -10274,6 +10343,7 @@
           "exp_r_gross",
           "exp_r_net",
           "exp_r_net_lo",
+          "r2_net_lo",
           "r_quantiles",
           "mae_r_q50",
           "mae_r_q95",
@@ -10342,6 +10412,11 @@
             "type": "number",
             "format": "double",
             "description": "Neither within the horizon (`p_target.raw + p_stop + p_timeout = 1` before calibration)."
+          },
+          "r2_net_lo": {
+            "type": "number",
+            "format": "double",
+            "description": "Second moment `E[R_net²]` in R² under the same conservative reweighting as `exp_r_net_lo`\n(mass `p − lo` moved from the target to the stop outcome, costs subtracted from every outcome)."
           },
           "r_quantiles": {
             "type": "array",
@@ -10862,6 +10937,29 @@
                 ]
               }
             }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BurnInSummary",
+                "description": "The burn-in sessions are over (docs/11 §8); emitted first in the reported stream."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "burn_in_done"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "The burn-in sessions are over (docs/11 §8); emitted first in the reported stream."
           }
         ],
         "description": "Payload of an output event."
@@ -10938,6 +11036,46 @@
         "description": "Per-run sequence number of a trade plan, starting at 1.",
         "minimum": 0
       },
+      "PlanItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TradePlan",
+            "description": "The plan."
+          },
+          {
+            "type": "object",
+            "required": [
+              "ticker"
+            ],
+            "properties": {
+              "binding": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SizingBound",
+                    "description": "The bound that set `qty`; `null` with `qty`."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "qty": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Shares of the latest allocation (0 = not funded); `null` when the plan was never sized\n(shadow plans, plans not reached by allocation)."
+              },
+              "ticker": {
+                "type": "string",
+                "description": "Ticker of `symbol`."
+              }
+            }
+          }
+        ],
+        "description": "A plan as `GET …/plans` lists it: the plan, its ticker and its latest allocation."
+      },
       "PlanResolution": {
         "type": "object",
         "description": "The shadow tracker's result for one plan (one share, no impact, no participation limit).",
@@ -11002,7 +11140,9 @@
           "open",
           "closed",
           "expired",
-          "cancelled"
+          "cancelled",
+          "shadow",
+          "superseded"
         ]
       },
       "PlanTrailBody": {
@@ -11039,20 +11179,20 @@
           "fills": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Fill"
+              "$ref": "#/components/schemas/FillItem"
             },
             "description": "Fills of those orders."
           },
           "orders": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Order"
+              "$ref": "#/components/schemas/OrderItem"
             },
             "description": "Orders of the plan."
           },
           "plan": {
-            "$ref": "#/components/schemas/TradePlan",
-            "description": "The plan, with its current status."
+            "$ref": "#/components/schemas/PlanItem",
+            "description": "The plan, with its current status, ticker and latest allocation's `qty` and `binding`."
           },
           "resolution": {
             "oneOf": [
@@ -11068,7 +11208,7 @@
           "trade": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Trade",
+                "$ref": "#/components/schemas/TradeItem",
                 "description": "The closed trade, if any."
               },
               {
@@ -11335,6 +11475,11 @@
             "description": "True until the owner approves the bucket weights.",
             "default": true
           },
+          "kelly_enabled": {
+            "type": "boolean",
+            "description": "Size by the growth-optimal (Kelly) term (true); false gives fixed-fraction sizing at `risk_per_trade`.",
+            "default": true
+          },
           "kelly_fraction": {
             "type": "number",
             "format": "double",
@@ -11583,6 +11728,13 @@
             "$ref": "#/components/schemas/Money",
             "description": "Highest equity seen."
           },
+          "pending_settlements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementDue"
+            },
+            "description": "Unsettled sale proceeds by settlement day, ascending; their sum is `cash.unsettled`."
+          },
           "realized_day": {
             "$ref": "#/components/schemas/Money",
             "description": "Realised result today."
@@ -11679,6 +11831,34 @@
             "description": "Unrealised result."
           }
         }
+      },
+      "PositionItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Position",
+            "description": "The position."
+          },
+          {
+            "type": "object",
+            "required": [
+              "ticker"
+            ],
+            "properties": {
+              "ticker": {
+                "type": "string",
+                "description": "Ticker of `symbol`."
+              }
+            }
+          }
+        ],
+        "description": "An open position with its ticker."
+      },
+      "Preset": {
+        "type": "string",
+        "description": "A named set of configuration changes applied over the defaults before any override.",
+        "enum": [
+          "exercise"
+        ]
       },
       "Prob": {
         "type": "object",
@@ -11834,6 +12014,17 @@
           "limit"
         ],
         "properties": {
+          "binding": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SizingBound",
+                "description": "Evidence of a `ZeroQuantity` check on a plan: the sizing bound that reached zero (its allocation's\n`binding`); `None` on every other check."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "$ref": "#/components/schemas/RiskCode",
             "description": "Check."
@@ -11933,6 +12124,13 @@
               "$ref": "#/components/schemas/RiskCheck"
             },
             "description": "Every check that ran, in `RiskCode` order; failed ones are the rejection reasons."
+          },
+          "client_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The manual order's `client_ref` (docs/04 §7); `None` for plans, exits by rule and closes."
           },
           "id": {
             "$ref": "#/components/schemas/DecisionId",
@@ -12034,6 +12232,12 @@
           "config_hash"
         ],
         "properties": {
+          "burn_in_sessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Burn-in sessions stepped before `start_day` to fit the calibration maps (docs/11 §8);\nthey trade nothing and are not reported. 0 turns burn-in off.",
+            "minimum": 0
+          },
           "config_hash": {
             "type": "string",
             "description": "Hex SHA-256 of the canonical JSON of everything except `id`, `label` and `config_hash`\n(plus the market model version); see [`RunConfig::compute_hash`]."
@@ -12078,7 +12282,7 @@
           "sessions": {
             "type": "integer",
             "format": "int32",
-            "description": "Trading sessions to run after warm-up.",
+            "description": "Reported trading sessions, from `start_day`.",
             "minimum": 0
           },
           "siddhi": {
@@ -12087,7 +12291,7 @@
           },
           "start_day": {
             "$ref": "#/components/schemas/TradingDay",
-            "description": "First trading day after warm-up."
+            "description": "First reported trading day (after warm-up and burn-in)."
           },
           "starting_cash": {
             "$ref": "#/components/schemas/Money",
@@ -12114,6 +12318,17 @@
           "last_seq"
         ],
         "properties": {
+          "burn_in": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BurnInSummary",
+                "description": "What the burn-in sessions produced, once the first reported step has run (docs/11 §8)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "clock": {
             "oneOf": [
               {
@@ -12150,6 +12365,40 @@
             "description": "Status."
           }
         }
+      },
+      "RunListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RunInfo",
+            "description": "The run."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "net_pnl": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Money",
+                    "description": "Equity minus starting equity at the latest session close (`null` before the first close)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "trades": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "Closed trades at the latest session close (`null` before the first close).",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "description": "One entry of `GET /runs`: the run record with its headline result."
       },
       "RunMode": {
         "type": "string",
@@ -12522,21 +12771,13 @@
               "top_pattern": {
                 "oneOf": [
                   {
-                    "$ref": "#/components/schemas/PatternKind",
-                    "description": "Most probable intraday pattern."
+                    "$ref": "#/components/schemas/TopPattern",
+                    "description": "Most probable intraday pattern with its probability, calibration status and sample size."
                   },
                   {
                     "type": "null"
                   }
                 ]
-              },
-              "top_pattern_p": {
-                "type": [
-                  "number",
-                  "null"
-                ],
-                "format": "double",
-                "description": "Its calibrated probability."
               }
             }
           }
@@ -12810,6 +13051,24 @@
           "closed"
         ]
       },
+      "SettlementDue": {
+        "type": "object",
+        "description": "Sale proceeds that settle on one trading day (docs/09 §2): the sum of every unsettled sale due then.",
+        "required": [
+          "settle_day",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/Money",
+            "description": "Net proceeds due that day."
+          },
+          "settle_day": {
+            "$ref": "#/components/schemas/TradingDay",
+            "description": "Trading day on which the amount becomes settled cash."
+          }
+        }
+      },
       "ShadowOutcome": {
         "type": "string",
         "description": "Shadow resolution of a proposed plan, funded or not (docs/10 §6).",
@@ -12986,6 +13245,7 @@
           "bucket",
           "kelly",
           "slots",
+          "min_notional",
           "zero"
         ]
       },
@@ -13046,11 +13306,25 @@
             "default": 30,
             "minimum": 0
           },
+          "max_live_shadow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Live shadow plans in total; at this count no new ones are made (400).",
+            "default": 400,
+            "minimum": 0
+          },
           "max_plans_per_scan": {
             "type": "integer",
             "format": "int32",
             "description": "New plans per scan (6).",
             "default": 6,
+            "minimum": 0
+          },
+          "max_shadow_per_scan": {
+            "type": "integer",
+            "format": "int32",
+            "description": "New shadow plans per scan, highest `p_raw` first (12).",
+            "default": 12,
             "minimum": 0
           },
           "min_edge_r": {
@@ -13064,6 +13338,18 @@
             "format": "double",
             "description": "Minimum reward to risk (1.2).",
             "default": 1.2
+          },
+          "shadow_cooldown_min": {
+            "type": "integer",
+            "format": "int32",
+            "description": "No new shadow plan for a (strategy, symbol) for this long after its last shadow plan resolved, minutes (30).",
+            "default": 30,
+            "minimum": 0
+          },
+          "shadow_enabled": {
+            "type": "boolean",
+            "description": "Keep well-formed setups that fail the edge rule or the per-scan cap as shadow plans (true).",
+            "default": true
           },
           "strategies": {
             "type": "array",
@@ -13235,6 +13521,47 @@
             "type": "integer",
             "format": "int32",
             "description": "Cases.",
+            "minimum": 0
+          }
+        }
+      },
+      "StrategyCases": {
+        "type": "object",
+        "description": "Entered burn-in cases of one strategy and how they ended.",
+        "required": [
+          "strategy",
+          "entered",
+          "target",
+          "stop",
+          "timeout"
+        ],
+        "properties": {
+          "entered": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Entered cases.",
+            "minimum": 0
+          },
+          "stop": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ended at the stop.",
+            "minimum": 0
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/StrategyRef",
+            "description": "Strategy."
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ended at the target.",
+            "minimum": 0
+          },
+          "timeout": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ended at the time stop.",
             "minimum": 0
           }
         }
@@ -13608,6 +13935,24 @@
           }
         }
       },
+      "TopPattern": {
+        "type": "object",
+        "description": "The most probable day type of a symbol (`ScreenerRow.top_pattern`).",
+        "required": [
+          "kind",
+          "prob"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PatternKind",
+            "description": "Pattern."
+          },
+          "prob": {
+            "$ref": "#/components/schemas/Prob",
+            "description": "Its probability: value, raw value, 90% interval, calibration status and resolved cases."
+          }
+        }
+      },
       "Trade": {
         "type": "object",
         "description": "A completed round trip.",
@@ -13773,6 +14118,27 @@
         "description": "Per-run sequence number of a closed trade, starting at 1.",
         "minimum": 0
       },
+      "TradeItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Trade",
+            "description": "The trade."
+          },
+          {
+            "type": "object",
+            "required": [
+              "ticker"
+            ],
+            "properties": {
+              "ticker": {
+                "type": "string",
+                "description": "Ticker of `symbol`."
+              }
+            }
+          }
+        ],
+        "description": "A closed trade with its ticker."
+      },
       "TradePlan": {
         "type": "object",
         "description": "A conditional trade plan proposed by a strategy.",
@@ -13850,6 +14216,17 @@
             "type": "number",
             "format": "double",
             "description": "Price the plan was built from (last completed close)."
+          },
+          "shadow_reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AbstainCode",
+                "description": "Why this is a shadow plan (the abstention code it was made from); `None` for a real plan."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "side": {
             "$ref": "#/components/schemas/Side",

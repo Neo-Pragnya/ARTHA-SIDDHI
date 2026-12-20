@@ -54,9 +54,14 @@ impl<'a> KernelView<'a> {
         self.k.clock.in_session
     }
 
-    /// Sessions closed so far.
+    /// True while burn-in sessions are being stepped (docs/11 §8).
+    pub fn in_burn_in(&self) -> bool {
+        self.k.in_burn_in()
+    }
+
+    /// Reported sessions closed so far (burn-in sessions are not counted).
     pub fn sessions_done(&self) -> u32 {
-        self.k.clock.sessions_done
+        self.k.clock.sessions_done - self.k.burn_in.closed
     }
 
     /// The current bucket.
@@ -105,6 +110,18 @@ impl<'a> KernelView<'a> {
             .features
             .get(s.index())
             .map(|f| f.indicator_series(tf, set))
+    }
+
+    /// The session's volatility forecast of a symbol, set at the open: the standard deviation of the
+    /// day's open-to-close log return (a fraction), `None` before the first open or without a forecast.
+    pub fn sigma_open(&self, s: SymbolId) -> Option<f64> {
+        self.k.models.sigma_open.get(s.index()).copied().flatten()
+    }
+
+    /// The session's cumulative seasonal variance share `U_m` by minute of session (`U_0 = 0`), set at
+    /// the open; empty before the first open. `rv_pace` at minute `m` is `Σ r² / (σ_open² · U_m)`.
+    pub fn cum_share(&self) -> &'a [f64] {
+        &self.k.models.cum_share
     }
 
     /// Latest inference of a symbol (from the latest scan that covered it).

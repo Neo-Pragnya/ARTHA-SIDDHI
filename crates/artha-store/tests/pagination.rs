@@ -197,6 +197,7 @@ fn other_lists_filter() {
     let f = AbstentionFilter {
         strategy: Some("b".into()),
         code: Some(AbstainCode::NoSetup),
+        ..Default::default()
     };
     assert_eq!(r.abstentions(&run, &f, &all).unwrap().items.len(), 4);
     assert_eq!(
@@ -254,6 +255,7 @@ fn other_lists_filter() {
         strategy: None,
         bucket: Some(BucketId::PowerHour),
         exit_reason: Some(ExitReason::Stop),
+        ..Default::default()
     };
     let ids: Vec<u64> = r
         .trades(&run, &f, &all)

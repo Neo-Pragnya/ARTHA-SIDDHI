@@ -9,6 +9,7 @@
 
 mod common;
 
+use artha_core::money::tick_size;
 use artha_core::prelude::*;
 use artha_exec::{Broker, BrokerEvent, NoImpact, PaperBroker, rules::PX_EPS};
 use common::{bar, intent, quote, t};
@@ -163,6 +164,8 @@ proptest! {
                 let b = bars_at[&(f.ts, f.symbol)];
                 prop_assert!(f.ts > o.created, "fill in the creation step");
                 prop_assert!(f.qty > 0);
+                let ticks = f.px / tick_size(f.px);
+                prop_assert!((ticks - ticks.round()).abs() < 1e-6, "fill {} off the tick", f.px);
                 *per_sym.entry(f.symbol).or_insert(0) += f.qty;
                 *filled.entry(f.order).or_insert(0) += f.qty;
                 prop_assert!(filled[&f.order] <= o.intent.qty, "overfilled {:?}", o);
