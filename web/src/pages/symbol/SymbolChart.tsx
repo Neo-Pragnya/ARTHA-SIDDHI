@@ -89,7 +89,10 @@ export function SymbolChart({
   }, [allBars, startAt, day, tf]);
 
   const overlays = useMemo(
-    () => [...indicatorOverlays(ind.data, tf, data?.[0]?.ts), ...openingRangeOverlays(data ?? [], features.data?.intraday, day, tf)],
+    () => [
+      ...indicatorOverlays(ind.data, tf, data?.[0]?.ts),
+      ...openingRangeOverlays(data ?? [], features.data?.intraday, day, tf),
+    ],
     [ind.data, features.data, data, day, tf],
   );
   const events = useMemo(

@@ -88,9 +88,7 @@ export function indicatorOverlays(ind: IndicatorSeries | undefined, tf: Timefram
       label: d.label,
       tone: d.tone,
       dashed: d.dashed,
-      points: ind.ts
-        .map((ts, i) => ({ ts, value: values[i] ?? null }))
-        .filter((p) => (parseTs(p.ts) ?? 0) >= start),
+      points: ind.ts.map((ts, i) => ({ ts, value: values[i] ?? null })).filter((p) => (parseTs(p.ts) ?? 0) >= start),
     });
   }
   return out;
