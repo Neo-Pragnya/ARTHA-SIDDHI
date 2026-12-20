@@ -27,6 +27,7 @@ import type {
   TruthSymbolDay,
 } from '../src/lib/types.ts';
 import { CONFIG_DEFAULTS, POLICY_DEFAULTS, STRATEGIES_DEFAULTS } from './builders.ts';
+import { labRoute } from './lab.ts';
 import { backtestReport, calibrationReport, evalSummary, groupStats, truthReport } from './reports.ts';
 import { FIXTURE_RUN_ID, type FixtureSession } from './session.ts';
 import { inferenceHistory, rsiSeries } from './symbol-depth.ts';
@@ -431,8 +432,11 @@ on('GET', '/backtests/{id}', (s, m) =>
 on('DELETE', '/backtests/{id}', (s) => accepted(s, false));
 
 /** Routes one request (path relative to `/api/v1`). */
-export function route(s: FixtureSession, r: FixtureRequest): FixtureResponse {
-  if (r.variant === 'error') return fail('internal', 'Fixture error variant: the server failed on purpose.');
+export function route(s: FixtureSession, req: FixtureRequest): FixtureResponse {
+  if (req.variant === 'error') return fail('internal', 'Fixture error variant: the server failed on purpose.');
+  const lab = labRoute(s, req, { ok, accepted }); // WP-22: stored runs, backtests, switches (fixtures/lab.ts)
+  if (lab && 'status' in lab) return lab;
+  const r = lab ?? req;
   for (const [method, pattern, h] of routes) {
     if (method !== r.method) continue;
     const m = match(pattern, r.path);

@@ -1,0 +1,371 @@
+/**
+ * Lab, Evaluation and Settings fixtures (WP-22), consulted by `route()` before its own table:
+ * stored runs (`GET/DELETE /runs…`, run-scoped evaluation reads for a stored run), creating a paper run
+ * (`POST /runs`), backtests that progress while polled (`/backtests…`), strategy switches that stick
+ * (`POST /runs/{run}/strategies/{id}`), and the `empty` variant of the evaluation reads.
+ *
+ * Returns a response, a rewritten request (a stored run's other reads are served from the session), or null
+ * (not handled here). State lives per `FixtureSession`, so `POST /__fixture/reset` starts it afresh.
+ */
+import { toTs } from '../src/lib/time.ts';
+import type {
+  BacktestListItem,
+  BacktestReport,
+  ClockState,
+  CreateBacktestBody,
+  CreateRunBody,
+  RunInfo,
+  SeedResult,
+  Spread,
+  StrategyInfo,
+  StrategyToggleBody,
+} from '../src/lib/types.ts';
+import { runConfig, runInfo, STRATEGIES_DEFAULTS } from './builders.ts';
+import {
+  type StoredRun,
+  storedCalibration,
+  storedEquity,
+  storedGroups,
+  storedRuns,
+  storedSummary,
+  storedTrades,
+  weekdays,
+} from './lab-data.ts';
+import { stats, truthReport } from './reports.ts';
+import { type FixtureRequest, type FixtureResponse, fail } from './routes.ts';
+import { FIXTURE_RUN_ID, type FixtureSession } from './session.ts';
+
+interface Backtest {
+  item: BacktestListItem;
+  seeds: number[];
+  sessions: number;
+  done: number;
+  step: number;
+  hash: string;
+}
+
+interface LabState {
+  stored: StoredRun[];
+  backtests: Backtest[];
+  toggles: Map<string, boolean>;
+  created: number;
+  cache: Map<string, StoredRun>;
+}
+
+export interface LabHelpers {
+  ok: <T>(s: FixtureSession, data: T, status?: number, changed?: boolean) => FixtureResponse;
+  accepted: (s: FixtureSession, changed?: boolean) => FixtureResponse;
+}
+
+const states = new WeakMap<FixtureSession, LabState>();
+const BT_DAYS = weekdays('2025-01-02', 20);
+
+function state(s: FixtureSession): LabState {
+  let st = states.get(s);
+  if (!st) {
+    st = {
+      stored: storedRuns(),
+      backtests: [
+        {
+          item: {
+            report_id: 'bt_fixture01',
+            label: 'Fixture backtest',
+            status: 'completed',
+            created_wall: '2025-01-13T20:00:00.000Z',
+            seeds: 20,
+            net_median: null,
+          },
+          seeds: Array.from({ length: 20 }, (_, i) => i + 1),
+          sessions: 20,
+          done: 20,
+          step: 20,
+          hash: 'f3b1c0de9a7e44b2a1d05c6e8f9b2a7c4d3e1f0a9b8c7d6e5f4a3b2c1d0e9f8a',
+        },
+        {
+          item: {
+            report_id: 'bt_k3v9m2x7p4q1',
+            label: 'Wider targets sweep',
+            status: 'running',
+            created_wall: '2025-01-14T14:05:00.000Z',
+            seeds: 12,
+            net_median: null,
+          },
+          seeds: Array.from({ length: 12 }, (_, i) => i + 21),
+          sessions: 10,
+          done: 3,
+          step: 1,
+          hash: 'b7e2c4a9d1f05e38c6a2b9d4e7f1c03a5b8d2e6f9c4a7b1d0e3f6a9c2b5d8e17',
+        },
+      ],
+      toggles: new Map(),
+      created: 0,
+      cache: new Map(),
+    };
+    states.set(s, st);
+  }
+  return st;
+}
+
+const seedRunId = (seed: number) => `run_bt${String(seed).padStart(10, '0')}`;
+
+/** A backtest seed run, generated on first use. */
+function seedRun(st: LabState, bt: Backtest, seed: number): StoredRun {
+  const id = seedRunId(seed);
+  const hit = st.cache.get(id);
+  if (hit) return hit;
+  const days = BT_DAYS.slice(0, bt.sessions);
+  const cfg = { ...runConfig(id, seed, days[0]!, bt.sessions, bt.item.label), mode: 'backtest' as const };
+  cfg.env = 'backtest';
+  cfg.config_hash = bt.hash;
+  const trades = storedTrades(seed + 100, 26 + ((seed * 7) % 30), days);
+  const info = { ...runInfo(cfg, 'completed', trades.at(-1)?.exit_ts ?? null, days.length, 900 + seed) };
+  info.created_wall = bt.item.created_wall;
+  const run = { info, trades, days };
+  st.cache.set(id, run);
+  return run;
+}
+
+function findRun(st: LabState, id: string): StoredRun | null {
+  const stored = st.stored.find((r) => r.info.config.id === id);
+  if (stored) return stored;
+  for (const bt of st.backtests)
+    for (const seed of bt.seeds.slice(0, bt.done)) if (seedRunId(seed) === id) return seedRun(st, bt, seed);
+  return null;
+}
+
+function spread(xs: number[]): Spread {
+  const v = [...xs].sort((a, b) => a - b);
+  const q = (p: number) => v[Math.min(v.length - 1, Math.max(0, Math.round(p * (v.length - 1))))] ?? 0;
+  return { median: q(0.5), p05: q(0.05), p95: q(0.95) };
+}
+
+function report(s: FixtureSession, st: LabState, bt: Backtest): BacktestReport {
+  const runs = bt.seeds.slice(0, bt.done).map((seed) => seedRun(st, bt, seed));
+  const seeds: SeedResult[] = runs.map((r) => ({
+    seed: r.info.config.seed,
+    run_id: r.info.config.id,
+    summary: storedSummary(r.trades, r.days),
+    output_hash: `${r.info.config.seed.toString(16).padStart(4, '0')}${bt.hash.slice(4, 16)}`,
+  }));
+  const all = runs.flatMap((r) => r.trades);
+  const pooled = storedSummary(all, BT_DAYS.slice(0, bt.sessions), 100_000 * Math.max(1, runs.length));
+  pooled.sessions = bt.sessions * runs.length;
+  if (pooled.sharpe !== null) pooled.sharpe_note = `daily returns, ${pooled.sessions} seed-sessions, risk-free rate 0`;
+  const metric = (f: (x: SeedResult) => number | null) => spread(seeds.map(f).filter((x): x is number => x !== null));
+  return {
+    report_id: bt.item.report_id,
+    label: bt.item.label,
+    config_hash: bt.hash,
+    synthetic: true,
+    market_model_version: 1,
+    status: bt.item.status,
+    seeds,
+    net_return: metric((x) => x.summary.net_return),
+    expectancy_r: metric((x) => x.summary.overall.expectancy_r),
+    sharpe: metric((x) => x.summary.sharpe),
+    max_drawdown: metric((x) => x.summary.max_drawdown),
+    positive_share: seeds.length ? seeds.filter((x) => x.summary.net_return > 0).length / seeds.length : 0,
+    pooled,
+    groups: ['strategy', 'bucket', 'regime', 'thesis', 'exit_reason'].map((by) => ({
+      by,
+      stats: storedGroups(all, by),
+    })),
+    calibration: storedCalibration(Math.round(all.length * 1.8)),
+    truth: { ...truthReport(s), sessions: bt.sessions * runs.length },
+    trials: 4,
+    dsr: runs.length >= 2 ? 0.41 : null,
+    notice: 'Results are on a synthetic market and are not evidence about real markets.',
+  };
+}
+
+function listItem(s: FixtureSession, st: LabState, bt: Backtest): BacktestListItem {
+  if (bt.item.status !== 'completed') return bt.item;
+  return { ...bt.item, net_median: Math.round(report(s, st, bt).net_return.median * 100_000 * 100) / 100 };
+}
+
+/** Advances a running backtest by one poll. */
+function poll(bt: Backtest): void {
+  if (bt.item.status !== 'running') return;
+  bt.done = Math.min(bt.seeds.length, bt.done + bt.step);
+  if (bt.done >= bt.seeds.length) bt.item = { ...bt.item, status: 'completed' };
+}
+
+function strategies(s: FixtureSession, st: LabState, run: StoredRun | null): StrategyInfo[] {
+  const cfg = run?.info.config.strategies ?? STRATEGIES_DEFAULTS;
+  const a = s.account;
+  return cfg.strategies.map((c) => ({
+    id: c.id,
+    version: 1,
+    enabled: run ? c.enabled : (st.toggles.get(c.id) ?? c.enabled),
+    parameters: c.params,
+    counts: run
+      ? {
+          plans: Math.round(run.trades.filter((t) => t.strategy?.id === c.id).length * 2.6),
+          abstentions: Math.round(run.trades.filter((t) => t.strategy?.id === c.id).length * 6.7),
+          trades: run.trades.filter((t) => t.strategy?.id === c.id).length,
+        }
+      : {
+          plans: a.plans.filter((p) => p.strategy.id === c.id).length,
+          abstentions: a.abstentions.filter((x) => x.strategy.id === c.id).length,
+          trades: a.trades.filter((t) => t.strategy?.id === c.id).length,
+        },
+  }));
+}
+
+function runsList(s: FixtureSession, st: LabState, r: FixtureRequest): RunInfo[] {
+  if (r.variant === 'empty') return [];
+  const seedRuns = st.backtests.flatMap((bt) => bt.seeds.slice(0, bt.done).map((seed) => seedRun(st, bt, seed).info));
+  const all = [...(r.variant === 'norun' ? [] : [s.runInfo()]), ...st.stored.map((x) => x.info), ...seedRuns];
+  const mode = r.query.get('mode');
+  const status = r.query.get('status');
+  return all.filter((x) => (!mode || x.config.mode === mode) && (!status || x.status === status));
+}
+
+const intIn = (v: unknown, lo: number, hi: number) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+
+function createRun(s: FixtureSession, st: LabState, r: FixtureRequest, h: LabHelpers): FixtureResponse {
+  const b = r.body as CreateRunBody | undefined;
+  if (b?.mode !== 'paper') return fail('bad_request', 'mode must be "paper".');
+  if (!intIn(b.seed, 0, 2 ** 32 - 1)) return fail('unprocessable', 'seed must be a whole number ≥ 0.');
+  if (!intIn(b.sessions, 1, 250)) return fail('unprocessable', 'sessions must be between 1 and 250.');
+  if (!(typeof b.starting_cash === 'number' && b.starting_cash >= 1000))
+    return fail('unprocessable', 'starting_cash must be at least 1,000.');
+  if (r.variant !== 'norun' && !s.paused && !s.stopped) return fail('conflict', 'A paper run is already running.');
+  st.created++;
+  const id = `run_new${st.created.toString(36).padStart(7, '0')}`;
+  const cfg = runConfig(id, b.seed, s.market.day, b.sessions, b.label ?? null);
+  cfg.starting_cash = b.starting_cash;
+  cfg.market = { ...cfg.market, ...b.market };
+  cfg.policy = { ...cfg.policy, ...b.policy };
+  return h.ok(s, runInfo(cfg, 'created', null, 0, 0), 201, false);
+}
+
+function createBacktest(s: FixtureSession, st: LabState, r: FixtureRequest, h: LabHelpers): FixtureResponse {
+  const b = r.body as CreateBacktestBody | undefined;
+  const seeds = Array.isArray(b?.seeds)
+    ? b.seeds
+    : b?.seeds && intIn(b.seeds.from, 0, 2 ** 32 - 1) && intIn(b.seeds.count, 1, 100)
+      ? Array.from({ length: b.seeds.count }, (_, i) => (b.seeds as { from: number }).from + i)
+      : null;
+  if (!seeds || seeds.length === 0 || seeds.length > 100) return fail('unprocessable', 'Give 1 to 100 seeds.');
+  if (!intIn(b?.sessions, 1, 250)) return fail('unprocessable', 'sessions must be between 1 and 250.');
+  st.created++;
+  const id = `bt_new${st.created.toString(36).padStart(6, '0')}`;
+  st.backtests.unshift({
+    item: {
+      report_id: id,
+      label: b?.label || null,
+      status: 'running',
+      created_wall: toTs(s.market.now),
+      seeds: seeds.length,
+      net_median: null,
+    },
+    seeds,
+    sessions: Math.min(20, b?.sessions ?? 20),
+    done: 0,
+    step: Math.max(1, Math.ceil(seeds.length / 4)),
+    hash: `c0ffee${(st.created * 2654435761).toString(16).padStart(8, '0')}`.padEnd(64, '7'),
+  });
+  return h.ok(s, { report_id: id }, 202, false);
+}
+
+/** The final clock of a stored run (paused, after its last session). */
+function storedClock(run: StoredRun): ClockState {
+  return {
+    now: run.info.clock ?? toTs(0),
+    speed: 60,
+    paused: true,
+    day: run.days.at(-1) ?? '',
+    session: 'closed',
+    bucket: null,
+    minute_of_session: null,
+    sessions_done: run.days.length,
+    sessions: run.days.length,
+  };
+}
+
+function emptyEval(s: FixtureSession, sub: string, h: LabHelpers): FixtureResponse | null {
+  if (sub === '/evaluation') return h.ok(s, storedSummary([], []));
+  if (sub === '/evaluation/groups') return h.ok(s, [stats('all', [])]);
+  if (sub === '/evaluation/calibration') return h.ok(s, storedCalibration(0));
+  if (sub === '/truth/report') return h.ok(s, { ...truthReport(s), sessions: 0 });
+  return null;
+}
+
+/** WP-22 fixture routes; see the module comment. */
+export function labRoute(s: FixtureSession, r: FixtureRequest, h: LabHelpers): FixtureResponse | FixtureRequest | null {
+  const st = state(s);
+  const { method: m, path } = r;
+  if (path === '/runs' && m === 'GET') return h.ok(s, runsList(s, st, r));
+  if (path === '/runs' && m === 'POST') return createRun(s, st, r, h);
+  if (path === '/backtests' && m === 'GET')
+    return h.ok(s, r.variant === 'empty' ? [] : st.backtests.map((bt) => listItem(s, st, bt)));
+  if (path === '/backtests' && m === 'POST') return createBacktest(s, st, r, h);
+  const bm = /^\/backtests\/([^/]+)$/.exec(path);
+  if (bm) {
+    const bt = st.backtests.find((x) => x.item.report_id === bm[1]);
+    if (!bt) return fail('not_found', `No report ${bm[1]}.`);
+    if (m === 'DELETE') {
+      st.backtests = st.backtests.filter((x) => x !== bt);
+      return h.accepted(s, false);
+    }
+    const out = report(s, st, bt);
+    poll(bt);
+    return h.ok(s, out);
+  }
+  const rm = /^\/runs\/([^/]+)(\/.*)?$/.exec(path);
+  if (!rm) return null;
+  const id = rm[1]!;
+  const sub = rm[2] ?? '';
+  const current = id === 'current' || id === FIXTURE_RUN_ID;
+  if (current) {
+    if (id === 'current' && r.variant === 'norun') return null;
+    if (sub === '/strategies' && m === 'GET') return h.ok(s, strategies(s, st, null));
+    const sm = /^\/strategies\/([^/]+)$/.exec(sub);
+    if (sm && m === 'POST') {
+      const body = r.body as StrategyToggleBody | undefined;
+      if (typeof body?.enabled !== 'boolean') return fail('bad_request', 'enabled must be true or false.');
+      if (!STRATEGIES_DEFAULTS.strategies.some((c) => c.id === sm[1]))
+        return fail('not_found', `No strategy ${sm[1]}.`);
+      st.toggles.set(sm[1]!, body.enabled);
+      return h.accepted(s);
+    }
+    return r.variant === 'empty' && m === 'GET' ? emptyEval(s, sub, h) : null;
+  }
+  const run = findRun(st, id);
+  if (!run) return null;
+  if (m === 'DELETE' && sub === '') {
+    st.stored = st.stored.filter((x) => x !== run);
+    st.cache.delete(id);
+    return h.accepted(s, false);
+  }
+  if (m === 'GET') {
+    const by = r.query.get('by') ?? 'strategy';
+    const limit = Math.min(500, Math.max(1, Number(r.query.get('limit') ?? 50) || 50));
+    switch (sub) {
+      case '':
+        return h.ok(s, run.info);
+      case '/clock':
+        return h.ok(s, storedClock(run));
+      case '/evaluation':
+        return h.ok(s, storedSummary(run.trades, run.days));
+      case '/evaluation/groups':
+        return h.ok(s, storedGroups(run.trades, by));
+      case '/evaluation/calibration':
+        return h.ok(s, storedCalibration(Math.round(run.trades.length * 1.8)));
+      case '/trades':
+        return h.ok(s, [...run.trades].reverse().slice(0, limit));
+      case '/portfolio/history':
+        return h.ok(s, storedEquity(run.trades, run.info.config.starting_cash, run.days[0]));
+      case '/truth/report':
+        return h.ok(s, { ...truthReport(s), sessions: run.days.length });
+      case '/policy':
+        return h.ok(s, run.info.config.policy);
+      case '/strategies':
+        return h.ok(s, strategies(s, st, run));
+    }
+  }
+  if (m !== 'GET') return fail('refused', 'A stored run is read-only.');
+  return { ...r, path: `/runs/${FIXTURE_RUN_ID}${sub}` };
+}

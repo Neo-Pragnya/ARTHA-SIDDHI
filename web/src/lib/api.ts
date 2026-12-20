@@ -215,7 +215,7 @@ function method<M extends Method>(m: M) {
       body?: unknown;
       signal?: AbortSignal;
     };
-    type R = OpOf<P, M> extends Op<infer T> ? T : never;
+    type R = OpOf<P, M> extends { res: infer T } ? T : never;
     return call<R>(m.toUpperCase(), buildPath(path, o.params?.path, o.params?.query), o.body, o.signal);
   };
 }
