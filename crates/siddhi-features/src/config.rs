@@ -56,8 +56,10 @@ mod tests {
 
     #[test]
     fn retention_is_capped_at_the_default_and_the_market() {
-        let mut m = MarketConfig::default();
-        m.intraday_history_days = 22;
+        let mut m = MarketConfig {
+            intraday_history_days: 22,
+            ..MarketConfig::default()
+        };
         assert_eq!(FeatureConfig::from_market(&m).intraday_history_days, 10);
         m.intraday_history_days = 4;
         assert_eq!(FeatureConfig::from_market(&m).intraday_history_days, 4);

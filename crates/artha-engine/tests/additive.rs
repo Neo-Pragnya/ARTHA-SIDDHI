@@ -55,21 +55,23 @@ fn base(seed: u64) -> RunConfig {
 
 /// `(seed, digest, events)` measured on the code before shadow plans and burn-in (commit 9508543)
 /// with the market model 2 change (Bull loading, Range pull, 22 sessions of minute history)
-/// cherry-picked onto it, so that only shadow plans and burn-in differ.
+/// cherry-picked onto it, so that only shadow plans and burn-in differ. The Student-t table fix (no
+/// `sin_cos`, so debug and release builds agree) was applied on both sides; the digests are the same in
+/// debug and release.
 const PINNED: [(u64, &str, u64); 3] = [
     (
         7,
-        "fae86b11c0d5e3dfa73f7ee082097a0d9cb10b5d698c38b365b0f8e05e4007a5",
+        "78170d08f37c75a8d5ce07e4d01a5ba94054878a62b509e032f573f139826900",
         6964,
     ),
     (
         11,
-        "7809490f4ac531891156949fedaf188c379ebc91a9f164b14b0adc7b27f66eb0",
+        "4bea1ae6330242be33b57785257cccfd72611928b565e5c92f0157384bf65b93",
         7094,
     ),
     (
         23,
-        "81e37bd15eb1038e62bd0d1e9183e68a9c9f351d0eb0ccc58a23b541cfa3a18e",
+        "4248092dd16ebab911a60d505a60313ea1ff138a2c13784b88ed4f95b09a38e4",
         7061,
     ),
 ];
