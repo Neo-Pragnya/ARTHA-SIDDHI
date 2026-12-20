@@ -139,8 +139,15 @@ export function calibrationReport(_s: FixtureSession): CalibrationReport {
     ece: 0.034,
     bins: reliabilityBins(),
     by_strategy: [
-      { id: 'orb_long', n: 120, brier: 0.215, brier_baseline: 0.24 },
-      { id: 'vwap_pullback_long', n: 92, brier: 0.229, brier_baseline: 0.244 },
+      { id: 'orb_long', n: 120, brier: 0.215, brier_baseline: 0.24, offset_delta: 0.03, offset_weight: 120 / 170 },
+      {
+        id: 'vwap_pullback_long',
+        n: 92,
+        brier: 0.229,
+        brier_baseline: 0.244,
+        offset_delta: -0.03,
+        offset_weight: 92 / 142,
+      },
     ],
     status_counts: [
       { status: 'calibrated', count: 140 },

@@ -6120,6 +6120,17 @@ export interface components {
              * @description Cases.
              */
             n: number;
+            /**
+             * Format: double
+             * @description End-of-run playbook offset `δ_s` (docs/07 §7.2): the strategy's observed target rate minus the mean, over
+             *     its cases, of an isotonic map of the outcome on `p_raw` fitted to all the report's cases. `n` is `n_s`.
+             */
+            offset_delta?: number;
+            /**
+             * Format: double
+             * @description Weight of that offset, `n_s / (n_s + 50)`.
+             */
+            offset_weight?: number;
         };
         /** @description Entered burn-in cases of one strategy and how they ended. */
         StrategyCases: {

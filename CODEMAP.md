@@ -973,7 +973,7 @@ Test modules and macro bodies are skipped.
 - fn `KernelView::counts(&self) -> &'a RunCounts` — Run counters.
 - fn `KernelView::summary(&self) -> Option<&'a EvalSummary>` — The latest session summary.
 
-## artha-eval (`crates/artha-eval`, 62 items)
+## artha-eval (`crates/artha-eval`, 63 items)
 
 ### `src/aggregate.rs` — Multi-seed backtest aggregation (docs/11 §4.3–4.4, §8).
 - struct `SeedRun` — Everything one seed's run contributes to a backtest report.
@@ -989,6 +989,7 @@ Test modules and macro bodies are skipped.
 
 ### `src/calibration.rs` — Calibration of stated `P(target)` against shadow resolutions (docs/07 §7.3, docs/11 §3).
 - const `RELIABILITY_BINS: usize` — Number of equal-width bins of the reliability table.
+- const `OFFSET_PRIOR_CASES: f64` — Prior weight of a playbook offset (siddhi-models `OFFSET_PRIOR_CASES`, docs/07 §7.2).
 - fn `calibration(resolutions: &[(TradePlan, PlanResolution)]) -> CalibrationReport` — Calibration report of the stated `p_target.p` of every entered plan, real or shadow, against its shadow
 
 ### `src/input.rs` — Inputs of `summarize` and `groups` that are not in `artha-core`: run counters and grouping keys.
@@ -1912,7 +1913,7 @@ Test modules and macro bodies are skipped.
 - fn `RealizedVar::value(&self) -> Option<f64>` — Current sum, if at least one return has been seen.
 - fn `RealizedVar::count(&self) -> u32` — Returns counted so far.
 
-## siddhi-models (`crates/siddhi-models`, 128 items)
+## siddhi-models (`crates/siddhi-models`, 133 items)
 
 ### `src/calibration/isotonic.rs` — Isotonic regression by pool-adjacent-violators (Barlow et al. 1972) and the Wilson interval.
 - struct `IsotonicBlock` — One constant block of an isotonic map.
@@ -1925,14 +1926,19 @@ Test modules and macro bodies are skipped.
 - fn `isotonic_fit(pairs: &mut [(f64, f64)]) -> IsotonicMap` — Fits a non-decreasing map of `y` on `x` by pool-adjacent-violators. Sorts `pairs` by `x` in place.
 - fn `wilson(x: u32, m: u32, z: f64) -> (f64, f64)` — Wilson score interval `(lo, hi)` for `x` successes in `m` trials at normal quantile `z` (docs/07 §7.2).
 
-### `src/calibration/mod.rs` — Calibration (docs/07 §7): isotonic maps for `P(target)` with three statuses and Wilson intervals, and
+### `src/calibration/mod.rs` — Calibration (docs/07 §7): isotonic maps for `P(target)` with three statuses and Wilson intervals, the
 - const `Z90: f64` — Normal quantile of the 90% interval.
 - const `UNCALIBRATED_HALF: f64` — Half-width of the interval of an uncalibrated probability.
 - const `UNCALIBRATED_CLIP: (f64, f64)` — Clip range of the uncalibrated interval.
+- const `OFFSET_PRIOR_CASES: f64` — Prior weight `k` of a playbook offset: the offset's weight is `n_s / (n_s + k)` (docs/07 §7.2).
+- const `OFFSET_CLIP: (f64, f64)` — Clip range of a probability moved by a playbook offset.
+- struct `PlaybookOffset` — Empirical-Bayes offset of one playbook on the pooled map (docs/07 §7.2): fitted at a session open for a
+- fn `PlaybookOffset::new(n: u32, y_bar: f64, pooled_mean: f64) -> Self` — The offset of `n` cases with observed rate `y_bar` whose pooled probabilities average `pooled_mean`.
 - struct `CalCase` — One resolved plan that entered: its strategy, raw `P(target)` and whether the target was hit.
 - struct `Calibrator` — Isotonic maps per strategy and pooled, plus the day-type temperature; fitted at a session open, frozen for it.
 - fn `Calibrator::new(cfg: &SiddhiConfig) -> Self` — A calibrator with no resolved cases: every probability is `Uncalibrated`.
-- fn `Calibrator::fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self` — Fits the pooled map and a map per strategy from resolved, entered cases (non-finite `p_raw` ignored).
+- fn `Calibrator::fit(cfg: &SiddhiConfig, cases: &[CalCase]) -> Self` — Fits the pooled map, a map per strategy with at least `cal_full_cases` cases, and an offset per strategy
+- fn `Calibrator::offsets(&self) -> &BTreeMap<String, PlaybookOffset>` — The playbook offsets of this session, by strategy id.
 - fn `Calibrator::base_rate(&self) -> f64` — Overall frequency of `Target` among the cases (`p̄`); 0.5 with no cases.
 - fn `Calibrator::temperature(&self) -> TemperatureFit` — The day-type temperature in use.
 - fn `Calibrator::set_temperature(&mut self, t: TemperatureFit)` — Replaces the day-type temperature (see [`fit_day_temperature`]).

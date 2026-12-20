@@ -13697,6 +13697,16 @@
             "format": "int32",
             "description": "Cases.",
             "minimum": 0
+          },
+          "offset_delta": {
+            "type": "number",
+            "format": "double",
+            "description": "End-of-run playbook offset `δ_s` (docs/07 §7.2): the strategy's observed target rate minus the mean, over\nits cases, of an isotonic map of the outcome on `p_raw` fitted to all the report's cases. `n` is `n_s`."
+          },
+          "offset_weight": {
+            "type": "number",
+            "format": "double",
+            "description": "Weight of that offset, `n_s / (n_s + 50)`."
           }
         }
       },

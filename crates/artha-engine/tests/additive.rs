@@ -13,7 +13,9 @@
 //! before hashing (`-x + 0.0`, which also maps `-0.0` to the earlier `0.0`).
 //!
 //! WP-44 changed the exit of a timed-out shadow resolution to the bid of the close (docs/10 §6), so
-//! the `r` of `timeout` resolutions is dropped before hashing too; see `PINNED`.
+//! the `r` of `timeout` resolutions is dropped before hashing too; see `PINNED`. WP-44 also added the
+//! per-playbook calibration offsets (docs/07 §7.2), which change the stated probabilities and so the
+//! stream; the pins were re-measured for that, see `PINNED`.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod common;
@@ -88,22 +90,28 @@ fn base(seed: u64) -> RunConfig {
 /// WP-44 re-pinned them with the `r` of timed-out resolutions dropped (see `strip`): on `phase-1` at
 /// f876171, where the unstripped digests were the earlier pins (7 → 78170d08…, 11 → 4bea1ae6…,
 /// 23 → 4248092d…), the stripped digests are the values below, and the WP-44 code gives the same
-/// values, so its stream differs from the earlier one only in those `r` fields.
+/// values, so its stream differs from the earlier one only in those `r` fields. Those stripped pins were
+/// 7 → 4d5eb07c… (6964 events), 11 → 7e561229… (7094), 23 → 2537294e… (7061).
+///
+/// The playbook offsets of WP-44 then changed the stated `P(target)` of plans whose strategy has fewer than
+/// `cal_full_cases` cases, and with it sizing and the stream. With the offsets switched off in
+/// `Calibrator::calibrate` (a one-line local change, not committed) the WP-44 code gave the three stripped
+/// pins above exactly; with them on it gives the values below, which are the pins from WP-44 on.
 const PINNED: [(u64, &str, u64); 3] = [
     (
         7,
-        "4d5eb07ce90121b9453c885cb5d99c6204ceaafaf037ac43fe4cf71192e0fabb",
-        6964,
+        "d851a1d71c73dc53e9dc7f585853090b10bc8aa54ae0113cd7582e3f228790f5",
+        6940,
     ),
     (
         11,
-        "7e5612295aa617b32fdd04f56e38ed2bd9a4d441c99f75cac7403e060f51e653",
+        "41b721daeafceb4be2d8aaf4eac1a0ea485a89c644a2afed13e84bafa61521c5",
         7094,
     ),
     (
         23,
-        "2537294e3f49a0d5afea631be7751ed1d13290c9c1cdf62b6e33a5b35c8c4bd0",
-        7061,
+        "fb67a18ba91212b87b15f4291612391c3eba192444ac43df07dc1105d2bfd19e",
+        7019,
     ),
 ];
 

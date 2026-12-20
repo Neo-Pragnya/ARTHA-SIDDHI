@@ -139,3 +139,28 @@ fn cases_are_counted_by_where_they_came_from() {
     let r = calibration(&cases);
     assert_eq!((r.n, r.from_burn_in, r.from_shadow), (3, 1, 1));
 }
+
+/// WP-44: each strategy's row carries its end-of-run offset against the pooled isotonic map of `p_raw`.
+#[test]
+fn strategy_rows_carry_their_offsets() {
+    use ShadowOutcome::{Stop, Target};
+    let mut cases: Vec<_> = [("a", Target), ("a", Target), ("a", Target), ("a", Stop)]
+        .into_iter()
+        .chain([("b", Target), ("b", Stop), ("b", Stop), ("b", Stop)])
+        .map(|(id, o)| resolved(id, 0.4, o))
+        .collect();
+    for c in &mut cases {
+        c.0.outcome.p_target.raw = 0.3;
+    }
+    // a raw value above the rest, hit: its own block at 1, so it moves nothing
+    cases.push(resolved("c", 0.9, Target));
+    cases[8].0.outcome.p_target.raw = 0.8;
+    let r = calibration(&cases);
+    let row = |id: &str| r.by_strategy.iter().find(|s| s.id == id).unwrap().clone();
+    // pooled map at raw 0.3: 4 of 8 → 0.5; a's rate 0.75, b's 0.25
+    assert!((row("a").offset_delta - 0.25).abs() < 1e-12);
+    assert!((row("b").offset_delta + 0.25).abs() < 1e-12);
+    assert!((row("a").offset_weight - 4.0 / 54.0).abs() < 1e-12);
+    assert!(row("c").offset_delta.abs() < 1e-12);
+    assert!((row("c").offset_weight - 1.0 / 51.0).abs() < 1e-12);
+}

@@ -129,6 +129,12 @@ export function CalibrationPanel({
                     Baseline
                   </th>
                   <th scope="col">Against baseline</th>
+                  <th scope="col" className="text-right" title="End-of-run playbook offset against the pooled map">
+                    Offset δ
+                  </th>
+                  <th scope="col" className="text-right" title="Weight of the offset, n / (n + 50)">
+                    Weight w
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -149,6 +155,8 @@ export function CalibrationPanel({
                         '✕ worse'
                       )}
                     </td>
+                    <td className="num max-w-none">{num(x.offset_delta ?? 0, 3)}</td>
+                    <td className="num max-w-none text-muted">{num(x.offset_weight ?? 0, 2)}</td>
                   </tr>
                 ))}
               </tbody>
