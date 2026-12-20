@@ -33,6 +33,7 @@ pub fn run_info(n: u64, mode: RunMode, created_wall: &str) -> RunInfo {
         sessions_done: 0,
         last_seq: 0,
         burn_in: None,
+        truth_revealed: false,
     }
 }
 

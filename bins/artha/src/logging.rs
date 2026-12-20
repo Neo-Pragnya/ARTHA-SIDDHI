@@ -1,5 +1,8 @@
 //! Structured logging (docs/02 §12): human-readable lines on standard error, and JSON lines in
-//! `<data_dir>/logs/artha.log` when `log.json_file` is set.
+//! `<data_dir>/logs/artha.log` when `log.json_file` is set. `RUST_LOG` overrides `log.level`, for example
+//! `RUST_LOG=info,artha_engine::event=debug` logs every plan, abstention, gate decision, order, fill and trade.
+//! The stage-timing layer (`artha_api::stage_times`) is always installed; it feeds `/metrics` and
+//! `artha backtest --timing`.
 
 use anyhow::{Context, Result};
 use artha_core::config::app::LogConfig;
@@ -35,6 +38,7 @@ pub fn init(cfg: &LogConfig, data_dir: &Path) -> Result<()> {
     tracing_subscriber::registry()
         .with(stderr)
         .with(json)
+        .with(artha_api::stage_times::layer())
         .try_init()
         .ok();
     Ok(())

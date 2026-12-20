@@ -347,6 +347,7 @@ pub fn new_run_info(config: RunConfig, status: RunStatus) -> RunInfo {
         sessions_done: 0,
         last_seq: 0,
         burn_in: None,
+        truth_revealed: false,
     }
 }
 

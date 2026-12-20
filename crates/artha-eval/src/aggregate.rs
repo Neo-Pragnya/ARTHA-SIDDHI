@@ -67,6 +67,12 @@ fn spread(values: &[f64]) -> Spread {
     }
 }
 
+/// The spread of the values that exist; `None` when there are none (so a report never shows 0 for "no value").
+fn spread_some(values: impl Iterator<Item = Option<f64>>) -> Option<Spread> {
+    let v: Vec<f64> = values.flatten().collect();
+    (!v.is_empty()).then(|| spread(&v))
+}
+
 fn mean_some(xs: impl Iterator<Item = Option<f64>>) -> Option<f64> {
     mean(&xs.flatten().collect::<Vec<_>>())
 }
@@ -142,13 +148,8 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
         market_model_version: meta.market_model_version,
         status: meta.status.clone(),
         net_return: spread(&summaries.iter().map(|s| s.net_return).collect::<Vec<_>>()),
-        expectancy_r: spread(
-            &summaries
-                .iter()
-                .filter_map(|s| s.overall.expectancy_r)
-                .collect::<Vec<_>>(),
-        ),
-        sharpe: spread(&summaries.iter().filter_map(|s| s.sharpe).collect::<Vec<_>>()),
+        expectancy_r: spread_some(summaries.iter().map(|s| s.overall.expectancy_r)),
+        sharpe: spread_some(summaries.iter().map(|s| s.sharpe)),
         max_drawdown: spread(&summaries.iter().map(|s| s.max_drawdown).collect::<Vec<_>>()),
         positive_share: if summaries.is_empty() {
             0.0

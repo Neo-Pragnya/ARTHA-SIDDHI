@@ -24,6 +24,7 @@ pub mod regen;
 pub mod routes;
 pub mod rows;
 pub mod rvpace;
+pub mod stage_times;
 pub mod state;
 pub mod store;
 pub mod ws;

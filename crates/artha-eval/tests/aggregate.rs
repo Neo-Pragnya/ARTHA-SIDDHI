@@ -169,6 +169,20 @@ fn empty_backtest() {
     assert_eq!(r.pooled.overall.trades, 0);
     assert!(r.dsr.is_none());
     assert_eq!(r.net_return.median, 0.0);
+    // No seed has an expectancy or a Sharpe: the spreads are absent, not zeros.
+    assert_eq!(r.expectancy_r, None);
+    assert_eq!(r.sharpe, None);
+}
+
+#[test]
+fn spreads_cover_only_seeds_with_a_value() {
+    // 15 sessions give 30 trades per seed: each seed has an expectancy.
+    let r = aggregate(vec![seed_run(1, 0.10, 15), seed_run(2, -0.05, 15)], &meta(vec![]));
+    assert!(r.expectancy_r.is_some());
+    // 5 sessions give 10 trades: below the 30-trade gate, so no seed has one and the spread is None.
+    let few = aggregate(vec![seed_run(1, 0.10, 5), seed_run(2, -0.05, 5)], &meta(vec![]));
+    assert!(few.seeds.iter().all(|s| s.summary.overall.expectancy_r.is_none()));
+    assert_eq!(few.expectancy_r, None);
 }
 
 /// WP-33 item 12: one band point per reported session, of session-close equity ÷ starting cash, across

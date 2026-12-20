@@ -184,8 +184,12 @@ impl Driver {
             DriverMsg::Reveal(day, reply) => {
                 self.collect_truth();
                 let found = self.truth.iter().find(|t| t.day == day).cloned();
-                if found.is_some() {
+                if found.is_some() && !self.extras.truth_revealed {
                     self.extras.truth_revealed = true;
+                    let run = self.run.config.id.clone();
+                    let _ = self
+                        .store
+                        .call_blocking(move |w| w.set_truth_revealed(&run).map_err(|e| e.to_string()));
                     self.publish();
                 }
                 let _ = reply.send(found);
@@ -240,6 +244,8 @@ impl Driver {
     /// One advance of the session.
     fn step(&mut self, unit: StepUnit) {
         self.out.clear();
+        let _run =
+            tracing::info_span!("run", run = %self.run.config.id, seed = self.run.config.seed).entered();
         let t0 = Instant::now();
         self.session.advance(unit, &mut self.out);
         self.run.stats.record(t0.elapsed(), self.out.len());

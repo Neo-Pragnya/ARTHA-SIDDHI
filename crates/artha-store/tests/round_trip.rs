@@ -169,6 +169,13 @@ fn run_crud_round_trips() {
     let got = r.run(&info.config.id).unwrap().unwrap();
     assert_eq!(got.status, RunStatus::Running);
     assert_eq!(got.config.label.as_deref(), Some("renamed"));
+    assert!(!got.truth_revealed);
+    w.set_truth_revealed(&info.config.id).unwrap();
+    assert!(r.run(&info.config.id).unwrap().unwrap().truth_revealed);
+    assert!(matches!(
+        w.set_truth_revealed(&RunId::from_u64(98)),
+        Err(StoreError::NotFound(_))
+    ));
     assert!(matches!(
         w.set_run_status(&RunId::from_u64(99), RunStatus::Failed),
         Err(StoreError::NotFound(_))

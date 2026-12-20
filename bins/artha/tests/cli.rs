@@ -66,6 +66,62 @@ fn backtest_writes_a_report() {
     );
 }
 
+/// Abstentions stored for every run of a one-seed, one-session backtest in `data`.
+fn stored_abstentions(data: &std::path::Path, keep_events: bool) -> usize {
+    let mut cmd = artha(data);
+    cmd.args([
+        "backtest",
+        "--seeds",
+        "7",
+        "--sessions",
+        "1",
+        "--universe",
+        "50",
+        "--burn-in-sessions",
+        "0",
+    ]);
+    if keep_events {
+        cmd.arg("--keep-events");
+    }
+    let out = cmd.output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let reader = artha_store::Reader::open(&data.join("artha.db")).unwrap();
+    let page = artha_store::Page::first(500);
+    let runs = reader
+        .runs(&artha_store::RunFilter::default(), &page)
+        .unwrap()
+        .items;
+    assert_eq!(runs.len(), 1, "one seed, one run");
+    reader
+        .abstentions(
+            &runs[0].config.id,
+            &artha_store::AbstentionFilter::default(),
+            &page,
+        )
+        .unwrap()
+        .items
+        .len()
+}
+
+#[test]
+fn keep_events_stores_the_whole_run_of_a_backtest() {
+    let summary = tempfile::tempdir().unwrap();
+    let full = tempfile::tempdir().unwrap();
+    assert_eq!(
+        stored_abstentions(summary.path(), false),
+        0,
+        "a backtest keeps trades and summaries only (docs/03 §10)"
+    );
+    assert!(
+        stored_abstentions(full.path(), true) > 0,
+        "--keep-events stores every event"
+    );
+}
+
 #[test]
 fn serve_starts_in_under_three_seconds() {
     let dir = tempfile::tempdir().unwrap();

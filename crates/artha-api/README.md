@@ -23,6 +23,7 @@ body carries `meta.synthetic = true`: Phase 1 runs on the synthetic market only,
 - `items`: wire wrappers that add `ticker` (and, for plans, the latest allocation's `qty`/`binding`) to
   core items (`PlanItem`, `OrderItem`, `FillItem`, `TradeItem`, `PositionItem`), `RunListItem` (with
   `net_pnl`, `trades`) and `ManualOrderAck` (with `client_ref`). `rvpace`: the `rv_pace` series.
+- `stage_times`: a `tracing` layer (`layer()`) that times the engine's stage spans into a process-wide table (`global().table()` → `StageTiming` rows, in pipeline order); `/metrics` serves it as `stages` and `artha backtest --timing` prints it. Each paper step and backtest seed runs inside a `run` span (run id, seed).
 - `openapi::document()`: the utoipa document committed as `web/openapi.json` (`artha openapi --check`).
 - `console` (feature `console`, default): web/dist embedded with SPA fallback; `assets/` cached as
   immutable, the rest `no-cache`; a plain "console not built" page when web/dist is absent.

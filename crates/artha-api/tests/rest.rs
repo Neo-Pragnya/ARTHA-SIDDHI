@@ -367,6 +367,9 @@ async fn every_endpoint_validates_against_the_schema() {
     .await;
     let meta = s.get_ok("/api/v1/meta", "/api/v1/meta").await;
     assert_eq!(meta["data"]["active_run"]["truth_revealed"], json!(true));
+    // The mark is stored with the run, so it is still there after a restart (read back from the store here).
+    let stored = s.get_ok(&r(""), &base).await;
+    assert_eq!(stored["data"]["truth_revealed"], json!(true));
 
     // Commands. A manual market buy (with its protective stop) goes through the gate and fills.
     let close = last["c"].as_f64().unwrap();

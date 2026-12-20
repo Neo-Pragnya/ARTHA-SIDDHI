@@ -252,6 +252,10 @@ pub struct RunInfo {
     /// What the burn-in sessions produced, once the first reported step has run (docs/11 §8).
     #[serde(default)]
     pub burn_in: Option<crate::events::BurnInSummary>,
+    /// True once a paper run's hidden labels were revealed before the clock passed their day (docs/04 §8).
+    /// Stored, so the mark survives a restart.
+    #[serde(default)]
+    pub truth_revealed: bool,
 }
 
 #[cfg(test)]

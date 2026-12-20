@@ -98,6 +98,9 @@ pub struct Metrics {
     pub clients_dropped: u64,
     /// Backtests queued or running.
     pub backtests_running: u64,
+    /// Wall time per pipeline stage in this process (paper runs and backtests), in pipeline order; empty until
+    /// a run has stepped (docs/02 §12).
+    pub stages: Vec<crate::stage_times::StageTiming>,
 }
 
 /// `GET /config/defaults`: the configuration a new run starts from.

@@ -103,6 +103,16 @@ impl Writer {
         found(n, run)
     }
 
+    /// Marks a paper run `truth_revealed` (its hidden labels were shown before the clock passed their day).
+    /// The mark is permanent: nothing clears it.
+    pub fn set_truth_revealed(&mut self, run: &RunId) -> StoreResult<()> {
+        let n = self.conn.execute(
+            "UPDATE runs SET truth_revealed = 1 WHERE run_id = ?1",
+            params![run.as_str()],
+        )?;
+        found(n, run)
+    }
+
     /// Sets a run's label.
     pub fn set_run_label(&mut self, run: &RunId, label: Option<&str>) -> StoreResult<()> {
         let n = self.conn.execute(

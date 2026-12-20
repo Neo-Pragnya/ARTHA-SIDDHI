@@ -60,6 +60,7 @@ pub async fn create_backtest(
         report_id: rid.clone(),
         label: body.label,
         configs,
+        keep_events: false,
     };
     state
         .0

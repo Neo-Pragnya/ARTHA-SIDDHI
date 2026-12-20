@@ -29,6 +29,9 @@ pub struct BacktestPlan {
     pub label: Option<String>,
     /// One configuration per seed (hashed; ids assigned).
     pub configs: Vec<RunConfig>,
+    /// Store every event of each seed's run, not only trades, summaries and session-close
+    /// portfolio rows (`artha backtest --keep-events`, docs/03 §10).
+    pub keep_events: bool,
 }
 
 impl BacktestPlan {
@@ -68,7 +71,7 @@ pub fn run_report(
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(cfg) = plan.configs.get(i) else { break };
-                    let r = run_seed(store, cfg);
+                    let r = run_seed(store, cfg, plan.keep_events);
                     done.fetch_add(1, Ordering::Relaxed);
                     results.lock().push(r);
                 }
@@ -135,15 +138,23 @@ fn other_trials(store: &StoreHandle, label: Option<&str>, hash: &str) -> ApiResu
 }
 
 /// One seed: run record, events in batches, final status.
-fn run_seed(store: &StoreHandle, cfg: &RunConfig) -> ApiResult<SeedRun> {
+fn run_seed(store: &StoreHandle, cfg: &RunConfig, keep_events: bool) -> ApiResult<SeedRun> {
     let info = new_run_info(cfg.clone(), RunStatus::Running);
-    store.call_blocking(move |w| w.create_run(&info))??;
+    let id = cfg.id.clone();
+    store.call_blocking(move |w| {
+        w.create_run(&info)?;
+        if keep_events {
+            w.set_retention(&id, artha_store::Retention::Full);
+        }
+        Ok::<_, artha_store::StoreError>(())
+    })??;
     run_stored(store, cfg)
 }
 
 /// Runs an already stored backtest run to the end: events in batches, then its final status. Blocking.
 pub fn run_stored(store: &StoreHandle, cfg: &RunConfig) -> ApiResult<SeedRun> {
     let id = cfg.id.clone();
+    let _run = tracing::info_span!("run", run = %id, seed = cfg.seed).entered();
     let mut buf: Vec<OutputEvent> = Vec::new();
     let outcome = artha_engine::run_backtest_with(cfg, |evs| {
         buf.extend_from_slice(evs);

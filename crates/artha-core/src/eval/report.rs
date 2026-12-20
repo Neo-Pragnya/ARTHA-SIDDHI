@@ -257,10 +257,12 @@ pub struct BacktestReport {
     pub seeds: Vec<SeedResult>,
     /// Net return across seeds.
     pub net_return: Spread,
-    /// Expectancy across seeds.
-    pub expectancy_r: Spread,
-    /// Sharpe across seeds.
-    pub sharpe: Spread,
+    /// Expectancy across seeds (seeds with at least 30 trades); `None` when no seed has a value.
+    #[serde(default)]
+    pub expectancy_r: Option<Spread>,
+    /// Sharpe across seeds (seeds where it is defined); `None` when no seed has a value.
+    #[serde(default)]
+    pub sharpe: Option<Spread>,
     /// Maximum drawdown across seeds.
     pub max_drawdown: Spread,
     /// Share of seeds with a positive net result.

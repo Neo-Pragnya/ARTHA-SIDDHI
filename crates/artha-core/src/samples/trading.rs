@@ -156,6 +156,7 @@ pub fn run_info() -> RunInfo {
         sessions_done: 1,
         last_seq: 99,
         burn_in: Some(burn_in()),
+        truth_revealed: false,
     }
 }
 

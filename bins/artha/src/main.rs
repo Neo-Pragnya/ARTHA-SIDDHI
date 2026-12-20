@@ -66,6 +66,12 @@ pub enum Cmd {
         /// Print the whole report as JSON.
         #[arg(long)]
         json: bool,
+        /// Print the wall time spent in each pipeline stage (summed over the worker threads).
+        #[arg(long)]
+        timing: bool,
+        /// Store every event of each seed's run (plans, decisions, orders, …), not only trades and summaries.
+        #[arg(long)]
+        keep_events: bool,
     },
     /// Generate synthetic sessions and print a summary, or one symbol's minute bars as CSV.
     Gen {

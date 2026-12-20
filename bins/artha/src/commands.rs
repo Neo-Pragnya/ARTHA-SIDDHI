@@ -39,9 +39,11 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
             burn_in_sessions,
             preset,
             json,
+            timing,
+            keep_events,
         } => {
             logging::init(&loaded.app.log, &data_dir)?;
-            backtest(
+            let code = backtest(
                 &loaded,
                 &data_dir,
                 &seeds,
@@ -53,7 +55,12 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
                 burn_in_sessions,
                 preset.as_deref(),
                 json,
-            )
+                keep_events,
+            )?;
+            if timing {
+                print_stage_times();
+            }
+            Ok(code)
         }
         Cmd::Gen {
             seed,
@@ -132,6 +139,7 @@ fn backtest(
     burn_in_sessions: Option<u32>,
     preset: Option<&str>,
     json: bool,
+    keep_events: bool,
 ) -> Result<ExitCode> {
     let preset = preset.map(Preset::parse).transpose().map_err(|e| anyhow!(e))?;
     let seeds = parse_seeds(seeds)?;
@@ -167,6 +175,7 @@ fn backtest(
         report_id: report_id(stamp | 0xff),
         label,
         configs,
+        keep_events,
     };
     let done = AtomicU32::new(0);
     let t0 = std::time::Instant::now();
@@ -187,6 +196,25 @@ fn backtest(
         println!("file      {}", path.display());
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// The per-stage wall-time table of this process (`--timing`).
+fn print_stage_times() {
+    let rows = artha_api::stage_times::global().table();
+    let total: f64 = rows.iter().map(|r| r.total_ms).sum();
+    println!("stage          count     total ms   share   p50 ms   p99 ms");
+    for r in &rows {
+        let share = if total > 0.0 {
+            r.total_ms / total * 100.0
+        } else {
+            0.0
+        };
+        println!(
+            "{:<13} {:>7} {:>12.1} {:>6.1}% {:>8.4} {:>8.4}",
+            r.stage, r.count, r.total_ms, share, r.p50_ms, r.p99_ms
+        );
+    }
+    println!("(wall time on the worker threads, summed; the market generation and the store are not stages)");
 }
 
 fn parse_day(s: &str) -> Result<TradingDay> {
@@ -212,15 +240,35 @@ fn print_headline(r: &BacktestReport) {
             .collect::<Vec<_>>()
             .join(",")
     );
-    println!("trades    {}", o.trades);
+    println!();
+    println!("seed      trades   net return   expectancy   max drawdown");
+    for s in &r.seeds {
+        let m = &s.summary;
+        println!(
+            "{:<9} {:>6}   {:>+9.2}%   {:>10}   {:>11.2}%",
+            s.seed,
+            m.overall.trades,
+            m.net_return * 100.0,
+            m.overall
+                .expectancy_r
+                .map_or_else(|| "n<30".to_owned(), |e| format!("{e:+.3} R")),
+            m.max_drawdown * 100.0
+        );
+    }
+    println!();
+    println!("trades    {} (all seeds)", o.trades);
     println!(
-        "net       median {:+.4}  p05 {:+.4}  p95 {:+.4}",
-        r.net_return.median, r.net_return.p05, r.net_return.p95
+        "net       median {:+.2}%  p05 {:+.2}%  p95 {:+.2}% (across seeds)",
+        r.net_return.median * 100.0,
+        r.net_return.p05 * 100.0,
+        r.net_return.p95 * 100.0
     );
     println!(
         "expect.   {}",
-        o.expectancy_r
-            .map_or_else(|| "n/a (fewer than 30 trades)".into(), |e| format!("{e:+.3} R"))
+        o.expectancy_r.map_or_else(
+            || "n too small (fewer than 30 trades pooled)".into(),
+            |e| format!("{e:+.3} R pooled")
+        )
     );
     println!("notice    {}", r.notice);
 }
@@ -315,7 +363,10 @@ fn gen_market(
 fn report(data_dir: &Path, id: Option<&str>, json: bool) -> Result<ExitCode> {
     let db = ServerOptions::new(data_dir).db_path();
     if !db.exists() {
-        bail!("no database at {}", db.display());
+        bail!(
+            "no database at {} (nothing has been run with this data directory yet; `artha backtest` creates it)",
+            db.display()
+        );
     }
     let reader = artha_store::Reader::open(&db).map_err(|e| anyhow!("{e}"))?;
     if let Some(id) = id {

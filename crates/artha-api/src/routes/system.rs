@@ -110,6 +110,7 @@ pub async fn metrics(State(state): State<AppState>) -> Ok200<Metrics> {
             clients: state.0.hub_counters.clients.load(Ordering::Relaxed),
             clients_dropped: state.0.hub_counters.dropped.load(Ordering::Relaxed),
             backtests_running: state.0.backtests.running(),
+            stages: crate::stage_times::global().table(),
         },
         Meta::system(),
     )
