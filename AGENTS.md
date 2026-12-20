@@ -64,9 +64,21 @@ Headless browsers: use one shared copy outside `~/Documents`, and serve pages ov
 
 See [docs/12-frontend.md](docs/12-frontend.md). In short: logic in pure `model.ts` modules with tests, thin components, tokens only, state in the URL, generated API types, one WebSocket.
 
+## Documentation is part of the work
+
+The owner reads the documentation to follow the build and to debug. A package is not done until its documentation is, and "current" means in depth, not a line saying it was touched.
+
+1. **The specification states what the code does.** When you build or change behaviour, update the matching page in `docs/01`–`14` so it reads as settled fact: formulas, defaults and why they have those values, units, sign conventions, rounding, call order, what happens at the edges (first session, no data, halts, zero quantity, early close), and what is deliberately not handled. Put implementation-specific detail in that page's "How the implementation reads this page" section. A reader must not need the code to learn a rule.
+2. **Every nuance you had to discover goes in writing.** A reading of an ambiguous sentence, a trap in call order, a value that surprised you, a test that needed a particular seed and why, a workaround and what would remove it: record each in the page it concerns and, in one line, in [docs/plan/findings.md](docs/plan/findings.md).
+3. **A record per package** in `docs/plan/reports/<wp-id>.md` with these headings: Goal · What was built (by module, with file paths) · Public surface · Behaviour and nuances · Deviations from the specification (each also in `contract-changes.md`) · Tests and what each group proves · Commands run and real results · Measurements · Not done / stubbed · Open questions · Who built it (model, branch, commits, date). Reports written only in the workbench do not count; the repository copy is the record.
+4. **The status board** [docs/plan/progress.md](docs/plan/progress.md): update your package's row (state, branch, merge commit, test counts, headline findings) when you start, when you finish and when you merge. Integration passes add their own rows.
+5. **Crate and folder READMEs** describe the module layout, the public surface, invariants and how to run that part's tests and benchmarks.
+6. **Guides** in `docs/guides/` are corrected whenever a command, flag, path or screen they show changes. Run a documented command before you leave it in a guide.
+7. `make docs-site` must stay green (it builds the site from `docs/` and checks links).
+
 ## Done means
 
 - The package's acceptance list passes and `make check` (or `make web-check`) is clean on your branch.
-- The crate `README.md`, the code map and the matching docs page are current.
+- The documentation is done as the section above requires: specification page, package record, status board, findings, READMEs, code map, guides.
 - Your final report lists: what was built, the commands run with their real results, anything stubbed, contract-change requests, and open questions.
 - Commits are small and described in plain sentences, ending with the trailer for the model that did the work.
