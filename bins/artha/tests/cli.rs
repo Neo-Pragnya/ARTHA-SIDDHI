@@ -84,11 +84,7 @@ fn stored_abstentions(data: &std::path::Path, keep_events: bool) -> usize {
         cmd.arg("--keep-events");
     }
     let out = cmd.output().unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let reader = artha_store::Reader::open(&data.join("artha.db")).unwrap();
     let page = artha_store::Page::first(500);
     let runs = reader

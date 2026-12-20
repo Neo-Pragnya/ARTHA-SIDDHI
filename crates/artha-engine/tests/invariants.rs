@@ -38,15 +38,26 @@ fn ledger_properties_hold_over_20_seeds_by_20_sessions() {
                 })
             })
             .collect();
-        handles.into_iter().map(|h| h.join().expect("seed thread")).collect()
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("seed thread"))
+            .collect()
     });
     let mut trades = 0;
     for (seed, n, sessions, failures) in &results {
-        println!("seed {seed:>2}: {sessions} sessions, {n} trades, {} invariant failures", failures.len());
+        println!(
+            "seed {seed:>2}: {sessions} sessions, {n} trades, {} invariant failures",
+            failures.len()
+        );
         assert_eq!(*sessions, SESSIONS, "seed {seed} stopped early");
         assert_eq!(failures, &Vec::<String>::new(), "seed {seed}");
         trades += n;
     }
-    println!("{SEEDS} seeds × {SESSIONS} sessions × {UNIVERSE} symbols: {trades} trades, no invariant failure");
-    assert!(trades as u64 > SEEDS * u64::from(SESSIONS), "the runs must trade to test the ledger");
+    println!(
+        "{SEEDS} seeds × {SESSIONS} sessions × {UNIVERSE} symbols: {trades} trades, no invariant failure"
+    );
+    assert!(
+        trades as u64 > SEEDS * u64::from(SESSIONS),
+        "the runs must trade to test the ledger"
+    );
 }

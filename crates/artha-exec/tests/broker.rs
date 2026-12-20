@@ -126,7 +126,10 @@ fn triggered_stop_cancels_target_and_its_remainder_trades_at_market() {
     assert_eq!(f[0].qty, 700);
     assert_px(f[0].px, 10.19, "market remainder");
     assert_eq!(status(&br, s).0, OrderStatus::Filled);
-    assert!(br.triggered_stops().is_empty(), "a filled stop is no longer working");
+    assert!(
+        br.triggered_stops().is_empty(),
+        "a filled stop is no longer working"
+    );
     assert_eq!(br.position(SYM), 0);
 }
 
