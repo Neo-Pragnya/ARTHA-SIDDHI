@@ -1,0 +1,383 @@
+//! The subcommands. Results are on a synthetic market and say so.
+
+use crate::config::{Loaded, load};
+use crate::{Cli, Cmd, logging};
+use anyhow::{Context, Result, anyhow, bail};
+use artha_api::backtest::{BacktestPlan, report_id, run_report};
+use artha_api::state::RunOverrides;
+use artha_api::{AppState, ServerOptions, StoreHandle, check_bind};
+use artha_core::eval::{BacktestReport, SYNTHETIC_NOTICE};
+use artha_core::run::RunMode;
+use artha_core::time::TradingDay;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::atomic::AtomicU32;
+
+/// Default path of the committed contract.
+const OPENAPI_PATH: &str = "web/openapi.json";
+
+/// Runs one subcommand.
+pub fn run(cli: Cli) -> Result<ExitCode> {
+    if let Cmd::Openapi { check, out } = &cli.command {
+        return openapi(*check, out.as_deref());
+    }
+    let loaded = load(&cli.config)?;
+    let data_dir = cli
+        .data_dir
+        .clone()
+        .unwrap_or_else(|| PathBuf::from(&loaded.app.data_dir));
+    match cli.command {
+        Cmd::Serve { bind } => serve(&loaded, &data_dir, bind),
+        Cmd::Backtest {
+            seeds,
+            sessions,
+            universe,
+            label,
+            workers,
+            start_day,
+            json,
+        } => {
+            logging::init(&loaded.app.log, &data_dir)?;
+            backtest(
+                &loaded,
+                &data_dir,
+                &seeds,
+                sessions,
+                universe,
+                label,
+                workers,
+                start_day.as_deref(),
+                json,
+            )
+        }
+        Cmd::Gen {
+            seed,
+            sessions,
+            universe,
+            symbol,
+        } => gen_market(&loaded, seed, sessions, universe, symbol.as_deref()),
+        Cmd::Report { id, json } => report(&data_dir, id.as_deref(), json),
+        Cmd::Openapi { .. } => Ok(ExitCode::SUCCESS),
+    }
+}
+
+fn serve(loaded: &Loaded, data_dir: &Path, bind: Option<String>) -> Result<ExitCode> {
+    let bind = bind.unwrap_or_else(|| loaded.app.server.bind.clone());
+    let addr: SocketAddr = bind.parse().with_context(|| format!("bad bind address {bind}"))?;
+    check_bind(addr, &loaded.app.server).map_err(|e| anyhow!(e))?;
+    logging::init(&loaded.app.log, data_dir)?;
+    let mut opts = ServerOptions::new(data_dir);
+    if loaded.app.server.allow_remote {
+        opts.access_token = Some(loaded.app.server.access_token.clone());
+    }
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    rt.block_on(async move {
+        let state = AppState::new(opts, loaded.defaults.clone()).map_err(|e| anyhow!(e))?;
+        let listener = tokio::net::TcpListener::bind(addr)
+            .await
+            .with_context(|| format!("binding {addr}"))?;
+        let local = listener.local_addr()?;
+        println!("artha: listening on http://{local} (synthetic market; no live trading)");
+        tracing::info!(%local, console = artha_api::console::is_built(), "server started");
+        let shutdown = async {
+            let _ = tokio::signal::ctrl_c().await;
+        };
+        artha_api::serve(listener, state, shutdown).await?;
+        Ok::<_, anyhow::Error>(())
+    })?;
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Parses `1..3` (inclusive), `1,2,3` or `7`.
+pub fn parse_seeds(s: &str) -> Result<Vec<u64>> {
+    let s = s.trim();
+    if let Some((a, b)) = s.split_once("..") {
+        let a: u64 = a.trim().parse().context("seed range start")?;
+        let b: u64 = b
+            .trim_start_matches('=')
+            .trim()
+            .parse()
+            .context("seed range end")?;
+        if b < a {
+            bail!("seed range {s} is empty");
+        }
+        return Ok((a..=b).collect());
+    }
+    s.split(',')
+        .map(|x| x.trim().parse::<u64>().with_context(|| format!("bad seed {x}")))
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn backtest(
+    loaded: &Loaded,
+    data_dir: &Path,
+    seeds: &str,
+    sessions: u32,
+    universe: Option<u32>,
+    label: Option<String>,
+    workers: Option<usize>,
+    start_day: Option<&str>,
+    json: bool,
+) -> Result<ExitCode> {
+    let seeds = parse_seeds(seeds)?;
+    let start_day = start_day.map(parse_day).transpose()?;
+    let overrides = RunOverrides {
+        market: universe.map(|u| serde_json::json!({ "universe_size": u })),
+        ..RunOverrides::default()
+    };
+    let opts = ServerOptions::new(data_dir);
+    let store = StoreHandle::open(opts.db_path()).map_err(|e| anyhow!("opening the store: {e}"))?;
+    let stamp = u64::try_from(artha_api::envelope::wall_now().0).unwrap_or(0) << 8;
+    let mut configs = Vec::new();
+    for (i, seed) in seeds.iter().enumerate() {
+        let id = artha_core::ids::RunId::from_u64(stamp | (i as u64 & 0xff));
+        let cfg = loaded
+            .defaults
+            .config(
+                id,
+                RunMode::Backtest,
+                *seed,
+                sessions,
+                start_day,
+                None,
+                label.clone(),
+                &overrides,
+            )
+            .map_err(|e| anyhow!(e))?;
+        configs.push(cfg);
+    }
+    let plan = BacktestPlan {
+        report_id: report_id(stamp | 0xff),
+        label,
+        configs,
+    };
+    let done = AtomicU32::new(0);
+    let t0 = std::time::Instant::now();
+    let report = run_report(
+        &store,
+        &plan,
+        workers.unwrap_or(opts.backtest_workers),
+        &done,
+        Some(data_dir),
+    )
+    .map_err(|e| anyhow!(e))?;
+    let path = data_dir.join("runs").join(&report.report_id).join("report.json");
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        print_headline(&report);
+        println!("seconds   {:.1}", t0.elapsed().as_secs_f64());
+        println!("file      {}", path.display());
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn parse_day(s: &str) -> Result<TradingDay> {
+    let d = chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").with_context(|| format!("bad day {s}"))?;
+    TradingDay::from_ymd(
+        chrono::Datelike::year(&d),
+        chrono::Datelike::month(&d),
+        chrono::Datelike::day(&d),
+    )
+    .ok_or_else(|| anyhow!("bad day {s}"))
+}
+
+fn print_headline(r: &BacktestReport) {
+    let o = &r.pooled.overall;
+    println!("report    {}", r.report_id);
+    println!("label     {}", r.label.as_deref().unwrap_or("-"));
+    println!("status    {}", r.status);
+    println!(
+        "seeds     {}",
+        r.seeds
+            .iter()
+            .map(|s| s.seed.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    println!("trades    {}", o.trades);
+    println!(
+        "net       median {:+.4}  p05 {:+.4}  p95 {:+.4}",
+        r.net_return.median, r.net_return.p05, r.net_return.p95
+    );
+    println!(
+        "expect.   {}",
+        o.expectancy_r
+            .map_or_else(|| "n/a (fewer than 30 trades)".into(), |e| format!("{e:+.3} R"))
+    );
+    println!("notice    {}", r.notice);
+}
+
+fn gen_market(
+    loaded: &Loaded,
+    seed: u64,
+    sessions: u32,
+    universe: Option<u32>,
+    symbol: Option<&str>,
+) -> Result<ExitCode> {
+    let overrides = RunOverrides {
+        market: universe.map(|u| serde_json::json!({ "universe_size": u })),
+        ..RunOverrides::default()
+    };
+    let cfg = loaded
+        .defaults
+        .config(
+            artha_core::ids::RunId::from_u64(seed),
+            RunMode::Backtest,
+            seed,
+            sessions,
+            None,
+            None,
+            None,
+            &overrides,
+        )
+        .map_err(|e| anyhow!(e))?;
+    let data = artha_api::regen::RegenData::generate(&cfg, sessions).map_err(|e| anyhow!(e))?;
+    let from = artha_core::calendar::et_instant(cfg.start_day, 0, 0);
+    if let Some(t) = symbol {
+        let s = data
+            .universe
+            .by_ticker(t)
+            .ok_or_else(|| anyhow!("unknown ticker {t}"))?;
+        println!("ts,o,h,l,c,v,vwap,n,session");
+        for b in data
+            .bars(s.id, artha_core::time::Timeframe::M1)
+            .iter()
+            .filter(|b| b.ts >= from)
+        {
+            let session = serde_json::to_value(b.session)?;
+            println!(
+                "{},{},{},{},{},{},{},{},{}",
+                b.ts.to_rfc3339(),
+                b.o,
+                b.h,
+                b.l,
+                b.c,
+                b.v,
+                b.vwap,
+                b.n,
+                session.as_str().unwrap_or("")
+            );
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    println!(
+        "# synthetic market: seed {seed}, {} symbols, {} sessions from {}",
+        data.universe.len(),
+        data.sessions,
+        cfg.start_day.date()
+    );
+    println!("# {SYNTHETIC_NOTICE}");
+    println!("ticker,sector,day,open,high,low,close,volume");
+    for info in &data.universe.symbols {
+        for b in data
+            .bars(info.id, artha_core::time::Timeframe::D1)
+            .iter()
+            .filter(|b| b.ts >= from)
+        {
+            let day =
+                artha_core::calendar::Calendar::trading_day_of(&artha_core::calendar::UsEquityCalendar, b.ts);
+            let sector = serde_json::to_value(info.sector)?;
+            println!(
+                "{},{},{},{:.4},{:.4},{:.4},{:.4},{:.0}",
+                info.ticker,
+                sector.as_str().unwrap_or(""),
+                day.date(),
+                b.o,
+                b.h,
+                b.l,
+                b.c,
+                b.v
+            );
+        }
+    }
+    println!("# catalysts {}, halts {}", data.catalysts.len(), data.halts.len());
+    Ok(ExitCode::SUCCESS)
+}
+
+fn report(data_dir: &Path, id: Option<&str>, json: bool) -> Result<ExitCode> {
+    let db = ServerOptions::new(data_dir).db_path();
+    if !db.exists() {
+        bail!("no database at {}", db.display());
+    }
+    let reader = artha_store::Reader::open(&db).map_err(|e| anyhow!("{e}"))?;
+    if let Some(id) = id {
+        let r = reader
+            .report(id)
+            .map_err(|e| anyhow!("{e}"))?
+            .ok_or_else(|| anyhow!("report {id} not found"))?;
+        if json {
+            println!("{}", serde_json::to_string_pretty(&r)?);
+        } else {
+            print_headline(&r);
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    let mut page = artha_store::Page::first(artha_store::MAX_LIMIT);
+    println!("report_id,label,status,seeds,net_median");
+    loop {
+        let p = reader.reports(&page).map_err(|e| anyhow!("{e}"))?;
+        for r in &p.items {
+            println!(
+                "{},{},{},{},{:+.4}",
+                r.report_id,
+                r.label.as_deref().unwrap_or(""),
+                r.status,
+                r.seeds.len(),
+                r.net_return.median
+            );
+        }
+        match p.next_cursor {
+            Some(c) => page = artha_store::Page::after(artha_store::MAX_LIMIT, c),
+            None => break,
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn openapi(check: bool, out: Option<&Path>) -> Result<ExitCode> {
+    let doc = artha_api::openapi::document();
+    if check {
+        let path = out.unwrap_or(Path::new(OPENAPI_PATH));
+        let committed =
+            std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        if committed != doc {
+            eprintln!(
+                "artha openapi --check: {} differs from the generated document; run `artha openapi --out {}`",
+                path.display(),
+                path.display()
+            );
+            return Ok(ExitCode::FAILURE);
+        }
+        println!("artha openapi --check: {} is up to date", path.display());
+        return Ok(ExitCode::SUCCESS);
+    }
+    match out {
+        Some(path) => {
+            if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(path, &doc).with_context(|| format!("writing {}", path.display()))?;
+            println!("wrote {}", path.display());
+        }
+        None => print!("{doc}"),
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seeds_parse() {
+        assert_eq!(parse_seeds("1..3").unwrap(), vec![1, 2, 3]);
+        assert_eq!(parse_seeds("1..=2").unwrap(), vec![1, 2]);
+        assert_eq!(parse_seeds("4,9").unwrap(), vec![4, 9]);
+        assert_eq!(parse_seeds("7").unwrap(), vec![7]);
+        assert!(parse_seeds("3..1").is_err());
+        assert!(parse_seeds("x").is_err());
+    }
+}
