@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { codeText, money, moneySigned, multiple, num, pct, price, rMultiple } from '../../lib/format.ts';
+import { entryPrice } from '../../lib/plan.ts';
 import { formatDuration, formatTime, minutesBetween } from '../../lib/time.ts';
 import type {
   FeatureSet,
@@ -20,24 +21,15 @@ import { BUCKET_META } from '../../ui/buckets.ts';
 import { ProbBar } from '../../ui/charts/svg.tsx';
 import { EvidenceList } from '../../ui/evidence/EvidenceList.tsx';
 import { ProbCell } from '../../ui/evidence/ProbCell.tsx';
-import { Badge, ErrorBox, Missing, Skeleton, StateBadge } from '../../ui/kit.tsx';
-import { entryPrice } from '../symbol/chart-model.ts';
+import { InspectorSection } from '../../ui/inspector.tsx';
+import { Badge, Empty, ErrorBox, Keys, Missing, Skeleton, StateBadge } from '../../ui/kit.tsx';
 import { byProbability, evidenceChoice, inspectorPlans, regimeSlices } from './model.ts';
 
 function Section({ id, title, meta, children }: { id: string; title: string; meta?: ReactNode; children: ReactNode }) {
   return (
-    <details open className="group border-b border-border" data-testid={`inspector-${id}`}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-1.5 hover:bg-surface-2">
-        <h3 className="m-0 flex items-center gap-1 text-row font-semibold">
-          <span aria-hidden="true" className="inline-block text-muted transition-transform group-open:rotate-90">
-            ›
-          </span>
-          {title}
-        </h3>
-        {meta && <span className="truncate text-meta text-muted">{meta}</span>}
-      </summary>
-      <div className="px-3 pb-2">{children}</div>
-    </details>
+    <InspectorSection collapsible title={title} aside={meta} testId={`inspector-${id}`}>
+      {children}
+    </InspectorSection>
   );
 }
 
@@ -155,16 +147,16 @@ export function Inspector(p: InspectorProps) {
 
   if (!p.ticker)
     return (
-      <aside aria-label="Inspector" className="flex min-h-0 flex-col border-l border-border bg-surface p-3 text-muted">
-        Select a symbol in the screener to inspect it.
-      </aside>
+      <div className="p-3">
+        <Empty title="Select a symbol to inspect it.">
+          Use <Keys keys={['j']} />/<Keys keys={['k']} /> or the arrow keys in the screener; the inspector shows its
+          regime, patterns, volatility, plans and evidence.
+        </Empty>
+      </div>
     );
 
   return (
-    <aside
-      aria-label={`Inspector for ${p.ticker}`}
-      className="flex min-h-0 min-w-0 flex-col border-l border-border bg-surface"
-    >
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="desk-inspector">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <Section id="regime" title="Regime" meta={p.regime ? `${p.regime.state.toUpperCase()}` : undefined}>
           <RegimeBar regime={p.regime} />
@@ -278,7 +270,7 @@ export function Inspector(p: InspectorProps) {
                       <span className="grid grid-cols-3 gap-1 text-meta tabular">
                         <span>
                           <span className="text-muted">E </span>
-                          {price(entryPrice(pl.entry, pl.ref_px))}
+                          {price(entryPrice(pl))}
                         </span>
                         <span>
                           <span className="text-muted">S </span>
@@ -383,6 +375,6 @@ export function Inspector(p: InspectorProps) {
         )}
       </div>
       <div className="flex-none border-t border-border">{p.footer}</div>
-    </aside>
+    </div>
   );
 }

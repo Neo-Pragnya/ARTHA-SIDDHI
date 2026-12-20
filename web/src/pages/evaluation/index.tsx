@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ApiError, useRunId } from '../../lib/api.ts';
 import { int, moneySigned } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
+import { useTrades } from '../../lib/queries.ts';
 import { formatDateTime, formatDay } from '../../lib/time.ts';
 import { EquityChart } from '../../ui/charts/EquityChart.tsx';
 import { SignedBars } from '../../ui/charts/stats.tsx';
@@ -18,15 +19,7 @@ import { CalibrationPanel } from './Calibration.tsx';
 import { CoveragePanel } from './Coverage.tsx';
 import { Excursions, RHistogram } from './Distributions.tsx';
 import { calibrationNote, dailyBars, parseGroupBy } from './model.ts';
-import {
-  useCalibration,
-  useEquity,
-  useEvalSummary,
-  useEvaluationLive,
-  useGroups,
-  useRun,
-  useTrades,
-} from './queries.ts';
+import { useCalibration, useEquity, useEvalSummary, useEvaluationLive, useGroups, useRun } from './queries.ts';
 import { HeadlineTiles } from './Tiles.tsx';
 import { TradesTable } from './Trades.tsx';
 

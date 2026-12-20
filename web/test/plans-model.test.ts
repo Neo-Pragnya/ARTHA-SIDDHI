@@ -7,7 +7,6 @@ import {
   abstentionHeadline,
   abstentionKey,
   abstentionSummary,
-  entryPrice,
   entryShort,
   entryText,
   evidenceLine,
@@ -82,11 +81,6 @@ describe('prices', () => {
     expect(entryText({ type: 'market' })).toBe('market');
     expect(entryShort({ type: 'stop_limit', trigger: 12.3, limit: 12.35 })).toBe('stp 12.30');
     expect(entryShort({ type: 'market' })).toBe('mkt');
-  });
-  it('uses the limit, the trigger or the reference price as E', () => {
-    expect(entryPrice({ entry: { type: 'limit', px: 10 }, ref_px: 9 })).toBe(10);
-    expect(entryPrice({ entry: { type: 'stop_limit', trigger: 11, limit: 11.1 }, ref_px: 9 })).toBe(11);
-    expect(entryPrice({ entry: { type: 'market' }, ref_px: 9 })).toBe(9);
   });
   it('reads targets and reward to risk', () => {
     expect(targetText([{ px: 12.8, frac: 1 }])).toBe('12.80');

@@ -3,19 +3,13 @@
  * channels refresh them (lib/live-core.ts INVALIDATIONS). Lists ask for the API maximum of 500 rows.
  */
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { api, unwrap, useRunId } from '../../lib/api.ts';
 import { runScope } from '../../lib/keys.ts';
-import type { PlanTrailResponse, SymbolInfo } from '../../lib/types.ts';
-import { useSymbols } from '../../ui/shell/queries.ts';
+import { MAX_PAGE } from '../../lib/queries.ts';
+import type { PlanTrailResponse } from '../../lib/types.ts';
 
-export const LIST_LIMIT = 500;
-
-/** Symbol id → `SymbolInfo` for the run (ticker, tick, sector). */
-export function useSymbolIndex(): Map<number, SymbolInfo> {
-  const { data } = useSymbols();
-  return useMemo(() => new Map((data ?? []).map((s) => [s.id, s])), [data]);
-}
+export const LIST_LIMIT = MAX_PAGE;
 
 export function usePlans() {
   const run = useRunId();
@@ -63,14 +57,5 @@ export function useAbstentions() {
           params: { path: { run_id: run }, query: { limit: LIST_LIMIT } },
         }),
       ),
-  });
-}
-
-export function usePolicy() {
-  const run = useRunId();
-  return useQuery({
-    queryKey: runScope(run, 'policy'),
-    staleTime: 5 * 60_000,
-    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/policy', { params: { path: { run_id: run } } })),
   });
 }

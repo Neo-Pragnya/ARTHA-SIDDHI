@@ -6,18 +6,20 @@
 import { forwardRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { codeText, int, money, moneySigned, num, price, prob as probText, rMultiple } from '../../lib/format.ts';
+import { entryPrice } from '../../lib/plan.ts';
 import { formatDateTime, formatDuration, formatTime } from '../../lib/time.ts';
 import type { PlanTrailResponse, Policy, SymbolInfo } from '../../lib/types.ts';
+import { BucketMark } from '../../ui/BucketMark.tsx';
 import { ProbBar } from '../../ui/charts/svg.tsx';
 import { CheckList } from '../../ui/evidence/CheckList.tsx';
 import { EvidenceList } from '../../ui/evidence/EvidenceList.tsx';
 import { checkLabel, RISK_CODE_MEANING } from '../../ui/evidence/model.ts';
 import { PlanTrail } from '../../ui/evidence/PlanTrail.tsx';
+import { type Fact, Facts, InspectorSection as Section } from '../../ui/inspector.tsx';
 import { Badge, Empty, ErrorBox, Skeleton, StateBadge } from '../../ui/kit.tsx';
 import { orderKindText, relationText } from '../orders/model.ts';
 import {
   BOUND_LABEL,
-  entryPrice,
   entryText,
   hrefWithRun,
   missingStepText,
@@ -27,7 +29,6 @@ import {
   targetText,
   trailOrders,
 } from './model.ts';
-import { BucketMark, type Fact, Facts, Section } from './parts.tsx';
 
 function Note({ tone, children }: { tone: 'muted' | 'warn'; children: string }) {
   return (

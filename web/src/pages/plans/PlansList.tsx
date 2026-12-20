@@ -3,11 +3,11 @@ import { useMemo } from 'react';
 import { codeText, int, price, rMultiple } from '../../lib/format.ts';
 import { formatTime } from '../../lib/time.ts';
 import type { PlanTrailResponse, SymbolInfo, TradePlan } from '../../lib/types.ts';
+import { BucketMark } from '../../ui/BucketMark.tsx';
 import { ProbCell } from '../../ui/evidence/ProbCell.tsx';
 import { Empty, Missing, StateBadge } from '../../ui/kit.tsx';
 import { type Column, DataTable } from '../../ui/table/DataTable.tsx';
 import { BOUND_LABEL, BOUND_SHORT, entryShort, entryText, PIPELINE, targetText } from './model.ts';
-import { BucketMark } from './parts.tsx';
 
 export interface PlanRow {
   plan: TradePlan;
@@ -57,7 +57,7 @@ const columns: Column<PlanRow>[] = [
     filterText: (r) => r.plan.strategy.id,
     cell: (r) => (
       <span className="mono text-meta" title={`${r.plan.strategy.id} v${r.plan.strategy.version}`}>
-        {r.plan.strategy.id.replace(/_long$/, '')}
+        {r.plan.strategy.id}
       </span>
     ),
     className: 'w-28',

@@ -9,6 +9,7 @@ import { ApiError, useRunId } from '../../lib/api.ts';
 import { change, multiple, num, pct, price } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
 import { useChannels, useLive } from '../../lib/live.ts';
+import { useTrades } from '../../lib/queries.ts';
 import { formatTime, parseTs, tradingDayOf } from '../../lib/time.ts';
 import type { FeatureSet, SymbolLive, Ts } from '../../lib/types.ts';
 import { Badge, ErrorBox, PageHeader, Skeleton, Tabs, useTab } from '../../ui/kit.tsx';
@@ -26,7 +27,6 @@ import {
   useInferenceHistory,
   useSymbolDetail,
   useSymbolPlans,
-  useTrades,
 } from './queries.ts';
 import { SymbolChart } from './SymbolChart.tsx';
 import { TruthTab } from './TruthTab.tsx';

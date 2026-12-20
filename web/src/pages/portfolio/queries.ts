@@ -8,14 +8,6 @@ import { runScope } from '../../lib/keys.ts';
 import { announce } from '../../ui/store.ts';
 import { LIST_LIMIT } from '../plans/queries.ts';
 
-export function usePositions() {
-  const run = useRunId();
-  return useQuery({
-    queryKey: runScope(run, 'positions'),
-    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/positions', { params: { path: { run_id: run } } })),
-  });
-}
-
 export function useLedger() {
   const run = useRunId();
   return useQuery({

@@ -7,19 +7,20 @@ import { useMemo, useRef } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { codeText, int, price } from '../../lib/format.ts';
 import { useChannels } from '../../lib/live.ts';
+import { parseId } from '../../lib/plan.ts';
+import { useSymbolIndex } from '../../lib/queries.ts';
 import { formatTime } from '../../lib/time.ts';
 import type { Order, SymbolInfo } from '../../lib/types.ts';
+import { FilterBar } from '../../ui/filters.tsx';
+import { InspectorPane, InspectorToggle, useInspectorDrawer } from '../../ui/inspector.tsx';
 import { Empty, Missing, PageHeader, StateBadge } from '../../ui/kit.tsx';
 import { useReadOnly } from '../../ui/shell/queries.ts';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { hrefWithRun } from '../plans/model.ts';
-import { FilterBar } from '../plans/parts.tsx';
-import { useSymbolIndex } from '../plans/queries.ts';
 import {
   filledText,
   matchesStatus,
   orderKindText,
-  parsePlanParam,
   parseStatusFilter,
   ROLE_LABEL,
   relationText,
@@ -50,7 +51,7 @@ const columns: Column<Row>[] = [
     id: 'time',
     header: 'Time ET',
     sortValue: (r) => r.o.created,
-    cell: (r) => <span className="tabular">{formatTime(r.o.created, { seconds: true, suffix: false })}</span>,
+    cell: (r) => <span className="tabular">{formatTime(r.o.created, { suffix: false })}</span>,
     className: 'w-20',
   },
   {
@@ -175,7 +176,7 @@ export default function OrdersPage() {
   const q = useOrders();
   const symbols = useSymbolIndex();
   const status = parseStatusFilter(sp.get('status'));
-  const plan = parsePlanParam(sp.get('plan'));
+  const plan = parseId(sp.get('plan'));
   const scope = useMemo(
     () => (q.data ? q.data.filter((o) => plan === null || o.intent.plan === plan) : undefined),
     [q.data, plan],
@@ -189,10 +190,11 @@ export default function OrdersPage() {
   }, [visible, allRows]);
 
   const [sel, setSel] = useUrlSelection('order');
-  const selId = sel !== null && Number.isInteger(Number(sel)) ? Number(sel) : null;
+  const selId = parseId(sel);
   const detail = useOrder(selId);
   const cancel = useCancelOrder();
   const heading = useRef<HTMLHeadingElement>(null);
+  const drawer = useInspectorDrawer();
 
   const clearPlan = () => {
     const next = new URLSearchParams(sp);
@@ -214,6 +216,7 @@ export default function OrdersPage() {
               label="Filter orders by status"
               options={STATUS_FILTERS.map((f) => ({ id: f, label: FILTER_LABEL[f], count: counts[f] }))}
             />
+            {selId !== null && <InspectorToggle drawer={drawer}>Show order {selId}</InspectorToggle>}
             {plan !== null && (
               <span className="inline-flex items-center gap-2 rounded-1 border border-accent bg-accent-bg px-2 text-row">
                 Orders of <Link to={hrefWithRun('/plans', { plan: String(plan) }, loc.search)}>plan {plan}</Link>
@@ -230,8 +233,14 @@ export default function OrdersPage() {
             rowKey={(r) => String(r.o.id)}
             rowLabel={(r) => `order ${r.o.id} ${r.ticker} ${ROLE_LABEL[r.o.intent.role]} ${codeText(r.o.status)}`}
             selected={sel}
-            onSelect={setSel}
-            onOpen={() => heading.current?.focus()}
+            onSelect={(k) => {
+              setSel(k);
+              if (k !== null) drawer.show();
+            }}
+            onOpen={() => {
+              drawer.show();
+              requestAnimationFrame(() => heading.current?.focus());
+            }}
             defaultSort="time:desc,id:desc"
             filterable
             live
@@ -253,10 +262,7 @@ export default function OrdersPage() {
             }
           />
         </div>
-        <aside
-          aria-label="Order detail"
-          className="flex-none border-t border-border bg-surface xl:w-[var(--as-inspector-w)] xl:overflow-y-auto xl:border-t-0 xl:border-l 2xl:w-[clamp(var(--as-inspector-w),28%,36rem)]"
-        >
+        <InspectorPane label="Order detail" drawer={drawer}>
           <OrderPanel
             ref={heading}
             orderId={selId}
@@ -272,7 +278,7 @@ export default function OrdersPage() {
             onCancel={(id) => cancel.mutate(id)}
             onSelect={(id) => setSel(String(id))}
           />
-        </aside>
+        </InspectorPane>
       </div>
     </div>
   );

@@ -66,7 +66,7 @@ const COLUMNS: Column<GroupStats>[] = [
     header: '5–95% interval',
     numeric: true,
     cell: (g) => groupCells(g).ci ?? <span className="text-muted">—</span>,
-    className: 'w-44',
+    className: 'hidden w-44 xl:table-cell',
   },
   {
     id: 'pf',
@@ -121,7 +121,13 @@ const COLUMNS: Column<GroupStats>[] = [
     sortValue: (g) => g.median_hold_min,
     cell: (g) => groupCells(g).hold,
   },
-  { id: 'slip', header: 'Slip in / out', numeric: true, cell: (g) => groupCells(g).slip, className: 'w-40' },
+  {
+    id: 'slip',
+    header: 'Slip in / out',
+    numeric: true,
+    cell: (g) => groupCells(g).slip,
+    className: 'hidden w-40 xl:table-cell',
+  },
 ];
 
 export function Attribution({

@@ -8,13 +8,14 @@ import { useRunId } from '../../lib/api.ts';
 import { moneySigned, pctSigned } from '../../lib/format.ts';
 import { runScope } from '../../lib/keys.ts';
 import { useChannels } from '../../lib/live.ts';
+import { usePolicy, usePositions, useSymbolIndex } from '../../lib/queries.ts';
 import { formatTime } from '../../lib/time.ts';
 import { Badge, Card, PageHeader } from '../../ui/kit.tsx';
 import { useClock, usePortfolio, useReadOnly } from '../../ui/shell/queries.ts';
-import { LIST_LIMIT, usePlans, usePolicy, useSymbolIndex } from '../plans/queries.ts';
+import { LIST_LIMIT, usePlans } from '../plans/queries.ts';
 import { BucketsCard } from './Buckets.tsx';
 import { equityAtOpen, ledgerRows, positionRows } from './model.ts';
-import { useClosePosition, useLedger, usePositions } from './queries.ts';
+import { useClosePosition, useLedger } from './queries.ts';
 import { CashCard, ExposureCard } from './Summary.tsx';
 import { LedgerTable, PositionsTable } from './Tables.tsx';
 

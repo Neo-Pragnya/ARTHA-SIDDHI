@@ -113,12 +113,12 @@ export function GlobalBar() {
     >
       <span className="flex items-center gap-2 font-semibold tracking-wide whitespace-nowrap">
         <span aria-hidden="true" className="inline-block h-3 w-3 rounded-1 bg-accent" />
-        ARTHA SIDDHI
+        <span className="sr-only xl:not-sr-only">ARTHA SIDDHI</span>
       </span>
       <RunBadge />
       <TransportControls />
       <span className="flex items-baseline gap-1 whitespace-nowrap">
-        <span className="text-meta text-muted">Virtual</span>
+        <span className="sr-only text-meta text-muted xl:not-sr-only">Virtual</span>
         <time className="tabular font-semibold" dateTime={clock?.now} data-testid="virtual-clock">
           {formatClock(clock?.now)}
         </time>

@@ -47,7 +47,11 @@ function ScoreCell({ score }: { score: number }) {
 }
 
 const missing = (why: string) => <Missing why={why} />;
-/** Cells that size to their content instead of truncating. */
+/**
+ * Cells that size to their content instead of truncating. The screener has 44% of the screen, so the secondary
+ * columns (gap, ATR, dollar volume, spread, tags) appear only where they fit without sideways scrolling; tags show
+ * as chips above the chart and every value is on the Symbol page.
+ */
 const FIT = 'max-w-none';
 
 function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
@@ -110,7 +114,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'gap',
-      className: FIT,
+      className: `${FIT} hidden 2xl:table-cell`,
       header: 'Gap',
       numeric: true,
       firstDir: 'desc',
@@ -129,7 +133,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'atr',
-      className: FIT,
+      className: `${FIT} hidden 2xl:table-cell`,
       header: 'ATR%',
       numeric: true,
       firstDir: 'desc',
@@ -139,7 +143,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'dv',
-      className: FIT,
+      className: `${FIT} hidden xl:table-cell`,
       header: '$Vol',
       numeric: true,
       firstDir: 'desc',
@@ -149,7 +153,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
     },
     {
       id: 'spread',
-      className: FIT,
+      className: `${FIT} hidden min-[112.5rem]:table-cell`,
       header: 'Sprd',
       numeric: true,
       sortValue: (r) => r.spread_bps,
@@ -190,7 +194,7 @@ function columnsFor(tab: ScreenerTab): Column<ScreenerRow>[] {
       : {
           id: 'tags',
           header: 'Tags',
-          className: 'max-w-36',
+          className: 'hidden max-w-36 min-[150rem]:table-cell',
           cell: (r) =>
             r.tags.length ? (
               <span title={r.tags.map(tagText).join(', ')}>{r.tags.map(tagText).join(', ')}</span>

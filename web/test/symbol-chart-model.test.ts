@@ -5,7 +5,6 @@ import {
   alignToBars,
   bucketGuides,
   chartEvents,
-  entryPrice,
   indicatorOverlays,
   levelRows,
   openingRangeOverlays,
@@ -106,11 +105,6 @@ const plan = {
 } as unknown as TradePlan;
 
 describe('plan levels', () => {
-  it('uses the limit, the trigger or the reference price as entry', () => {
-    expect(entryPrice({ type: 'limit', px: 9.9 }, 10)).toBe(9.9);
-    expect(entryPrice({ type: 'stop_limit', trigger: 10.3, limit: 10.4 }, 10)).toBe(10.3);
-    expect(entryPrice({ type: 'market' }, 10)).toBe(10);
-  });
   it('draws entry, stop and every target labelled with the plan id', () => {
     const l = planLevels(plan);
     expect(l.map((x) => [x.kind, x.price, x.label])).toEqual([

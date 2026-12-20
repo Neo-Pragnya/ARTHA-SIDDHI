@@ -4,6 +4,7 @@
  */
 import { AreaSeries, createChart, HistogramSeries, type IChartApi, type UTCTimestamp } from 'lightweight-charts';
 import { useEffect, useRef } from 'react';
+import { money } from '../../lib/format.ts';
 import { useTheme } from '../../lib/theme.ts';
 import { chartTime } from '../../lib/time.ts';
 import type { PortfolioPoint } from '../../lib/types.ts';
@@ -33,6 +34,8 @@ export function EquityChart({
       grid: { vertLines: { color: c.border }, horzLines: { color: c.border } },
       rightPriceScale: { borderColor: c.control, scaleMargins: { top: 0.08, bottom: 0.3 } },
       timeScale: { borderColor: c.control, timeVisible: true },
+      // Money on the axis reads like every other money figure: thousands separators, whole units.
+      localization: { priceFormatter: (v: number) => money(v) },
     });
     const eq = ch.addSeries(AreaSeries, {
       lineColor: c.accent,

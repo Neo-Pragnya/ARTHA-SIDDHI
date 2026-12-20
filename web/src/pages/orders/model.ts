@@ -136,9 +136,3 @@ export const filledText = (o: Pick<Order, 'filled_qty' | 'intent'>) => `${int(o.
 
 /** Whether "Cancel" is offered: working orders only, never in a read-only (stored) run. */
 export const canCancel = (o: Pick<Order, 'status'>, readOnly: boolean) => !readOnly && WORKING.has(o.status);
-
-/** A plan id from the query string. */
-export function parsePlanParam(s: string | null | undefined): number | null {
-  const n = Number(s);
-  return s && Number.isInteger(n) && n > 0 ? n : null;
-}

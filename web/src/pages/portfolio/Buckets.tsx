@@ -5,10 +5,10 @@
  */
 import { money, moneySigned, pct } from '../../lib/format.ts';
 import type { BucketId, BucketState, BucketWindow } from '../../lib/types.ts';
+import { BucketMark } from '../../ui/BucketMark.tsx';
 import { BUCKET_META } from '../../ui/buckets.ts';
 import { BucketBar } from '../../ui/charts/svg.tsx';
 import { Badge, Card, Empty, Skeleton } from '../../ui/kit.tsx';
-import { BucketMark } from '../plans/parts.tsx';
 import { type BucketRow, type BucketStatus, bucketRows, bucketTotals } from './model.ts';
 
 const STATUS_BADGE: Record<BucketStatus, { tone: 'accent' | 'muted' | 'neutral' | 'warn'; text: string } | null> = {
@@ -106,7 +106,7 @@ export function BucketsCard({
           <caption className="sr-only">Bucket envelopes</caption>
           <thead>
             <tr>
-              <th scope="col" className="w-60">
+              <th scope="col" className="w-44 xl:w-60">
                 Bucket
               </th>
               <th scope="col" className="w-28">
@@ -133,7 +133,7 @@ export function BucketsCard({
               <th scope="col" className="text-right">
                 Realised
               </th>
-              <th scope="col" className="w-64">
+              <th scope="col" className="w-48 xl:w-64">
                 Used · reserved · free
               </th>
             </tr>

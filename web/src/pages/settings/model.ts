@@ -3,7 +3,7 @@
  * the bucket table. Pure; the page only draws.
  */
 import { bps, codeText, int, money, num, pct } from '../../lib/format.ts';
-import type { BucketWindow, Policy, WallTime } from '../../lib/types.ts';
+import type { BucketId, BucketWindow, Policy, WallTime } from '../../lib/types.ts';
 
 /** Keys that hold a fraction of equity (or another share) and read as percentages. */
 const FRACTION =
@@ -64,7 +64,7 @@ export function configRows(obj: object, defaults?: object | null, skip: readonly
 }
 
 export interface BucketRow {
-  id: string;
+  id: BucketId;
   label: string;
   window: string;
   weight: string;

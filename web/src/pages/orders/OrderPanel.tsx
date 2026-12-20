@@ -7,9 +7,9 @@ import { Link, useLocation } from 'react-router';
 import { codeText, int, money, moneySigned, price } from '../../lib/format.ts';
 import { formatTime } from '../../lib/time.ts';
 import type { Fill, Order, SymbolInfo } from '../../lib/types.ts';
+import { Facts, InspectorSection as Section } from '../../ui/inspector.tsx';
 import { Badge, Button, Empty, ErrorBox, Skeleton, StateBadge } from '../../ui/kit.tsx';
 import { hrefWithRun } from '../plans/model.ts';
-import { Facts, Section } from '../plans/parts.tsx';
 import {
   avgFillPrice,
   avgSlippage,

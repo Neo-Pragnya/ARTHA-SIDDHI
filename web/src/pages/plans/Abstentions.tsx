@@ -8,6 +8,8 @@ import { codeText, int } from '../../lib/format.ts';
 import { formatTime } from '../../lib/time.ts';
 import type { Abstention, SymbolInfo } from '../../lib/types.ts';
 import { EvidenceList } from '../../ui/evidence/EvidenceList.tsx';
+import { FilterBar } from '../../ui/filters.tsx';
+import { Facts, InspectorSection as Section } from '../../ui/inspector.tsx';
 import { Badge, Empty } from '../../ui/kit.tsx';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
 import {
@@ -18,7 +20,6 @@ import {
   evidenceLine,
   parseAbstainCode,
 } from './model.ts';
-import { Facts, FilterBar, Section } from './parts.tsx';
 
 interface Row {
   a: Abstention;

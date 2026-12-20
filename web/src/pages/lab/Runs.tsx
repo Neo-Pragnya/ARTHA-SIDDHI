@@ -9,7 +9,8 @@ import { errorText } from '../../lib/api.ts';
 import { int } from '../../lib/format.ts';
 import { formatDateTime } from '../../lib/time.ts';
 import type { EvalSummary, RunInfo } from '../../lib/types.ts';
-import { Button, Dialog, Empty, StateBadge, Tabs, useTab } from '../../ui/kit.tsx';
+import { FilterBar } from '../../ui/filters.tsx';
+import { Button, Dialog, Empty, StateBadge, useTab } from '../../ui/kit.tsx';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { headline, parseCompare, toggleCompare } from './model.ts';
 import { NewRunForm } from './NewRunForm.tsx';
@@ -38,6 +39,12 @@ export function RunsTab() {
     () => (runs.data ?? []).filter((r) => mode === 'all' || r.config.mode === mode),
     [runs.data, mode],
   );
+  const modeCounts = useMemo(() => {
+    const all = runs.data ?? [];
+    const out: Record<string, number | undefined> = runs.data ? { all: all.length, paper: 0, backtest: 0 } : {};
+    for (const r of all) out[r.config.mode] = (out[r.config.mode] ?? 0) + 1;
+    return out;
+  }, [runs.data]);
   const summaries = useRunSummaries(rows.slice(0, 60).map((r) => r.config.id));
   const byId = new Map<string, EvalSummary | undefined>(
     rows.slice(0, 60).map((r, i) => [r.config.id, summaries[i]?.data]),
@@ -167,7 +174,11 @@ export function RunsTab() {
         </p>
       )}
       {formOpen && <NewRunForm onCancel={() => setParam('new', null)} />}
-      <Tabs tabs={MODES} param="mode" label="Run mode" />
+      <FilterBar
+        param="mode"
+        label="Filter runs by mode"
+        options={MODES.map((m) => ({ id: m.id, label: m.label, count: modeCounts[m.id] }))}
+      />
       <DataTable
         caption="Runs"
         rows={rows}

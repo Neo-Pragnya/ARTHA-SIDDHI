@@ -6,15 +6,17 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useRunId } from '../../lib/api.ts';
-import { change, price } from '../../lib/format.ts';
+import { change, codeText, price } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
 import { quoteKey, useLive } from '../../lib/live.ts';
+import { usePositions } from '../../lib/queries.ts';
 import type { QuoteRow } from '../../lib/types.ts';
-import { Badge } from '../../ui/kit.tsx';
+import { InspectorPane, InspectorToggle, useInspectorDrawer } from '../../ui/inspector.tsx';
+import { Badge, PageHeader } from '../../ui/kit.tsx';
 import { useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { planLevels } from '../symbol/chart-model.ts';
 import { plansOf } from '../symbol/model.ts';
-import { usePositions, useSymbolDetail, useSymbolPlans } from '../symbol/queries.ts';
+import { useSymbolDetail, useSymbolPlans } from '../symbol/queries.ts';
 import { SymbolChart } from '../symbol/SymbolChart.tsx';
 import { Inspector } from './Inspector.tsx';
 import { effectiveSelection, levelsPlan, tagText } from './model.ts';
@@ -44,6 +46,7 @@ export default function DeskPage() {
   const [sp] = useSearchParams();
   const [sel, setSel] = useUrlSelection('sel');
   const [hovered, setHovered] = useState<number | null>(null);
+  const drawer = useInspectorDrawer();
   const { snapshot, query } = useScreener();
   const { regime } = useRegime();
   const rows = snapshot?.candidates;
@@ -68,14 +71,11 @@ export default function DeskPage() {
 
   return (
     <div className="flex min-h-full flex-col xl:h-full">
-      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-border px-4 py-2">
-        <h1 className="m-0 text-title font-semibold">Desk</h1>
-        <p className="m-0 text-meta text-muted">
-          Screener, chart and inspector{readOnly ? ' · stored run, read-only' : ' · active paper run'}. Select with j/k,
-          open with Enter, filter with /.
-        </p>
-      </header>
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)_22.5rem] min-[112.5rem]:grid-cols-[minmax(0,44%)_minmax(0,1fr)_26rem]">
+      <PageHeader
+        title="Desk"
+        subtitle={`Screener, chart and inspector${readOnly ? ' · stored run, read-only' : ' · active paper run'}. Select with j/k, open with Enter, filter with /. Synthetic market.`}
+      />
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,58%)_minmax(0,1fr)] border-t border-border xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)_22.5rem] min-[112.5rem]:grid-cols-[minmax(0,44%)_minmax(0,1fr)_26rem]">
         <div className="flex min-h-0 min-w-0 flex-col p-3">
           <Screener
             snapshot={snapshot}
@@ -100,15 +100,18 @@ export default function DeskPage() {
                   <LiveLast ticker={ticker} fallback={row?.last ?? detail.data?.last ?? null} />
                   {detail.data && <span className="truncate text-meta text-muted">{detail.data.info.name}</span>}
                 </div>
-                <Link to={symbolHref(ticker)} className="text-meta text-accent underline">
-                  Open {ticker} in depth
-                </Link>
+                <span className="flex items-center gap-2">
+                  <InspectorToggle drawer={drawer}>Show inspector</InspectorToggle>
+                  <Link to={symbolHref(ticker)} className="text-meta text-accent underline">
+                    Open {ticker} in depth
+                  </Link>
+                </span>
               </div>
               {row && (row.tags.length > 0 || row.rejections.length > 0) && (
                 <div className="flex flex-wrap gap-1">
                   {row.rejections.map((c) => (
                     <Badge key={c} tone="danger">
-                      ✕ {c.replace(/_/g, ' ')}
+                      ✕ {codeText(c)}
                     </Badge>
                   ))}
                   {row.tags.map((t) => (
@@ -138,7 +141,7 @@ export default function DeskPage() {
             <p className="m-0 text-muted">{query.isLoading ? 'Loading…' : 'Select a symbol in the screener.'}</p>
           )}
         </section>
-        <div className="col-span-2 min-h-0 min-w-0 xl:col-span-1">
+        <InspectorPane label={ticker ? `Inspector for ${ticker}` : 'Inspector'} drawer={drawer} fill>
           <Inspector
             ticker={ticker}
             row={row}
@@ -163,7 +166,7 @@ export default function DeskPage() {
               ) : null
             }
           />
-        </div>
+        </InspectorPane>
       </div>
     </div>
   );

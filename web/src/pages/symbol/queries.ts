@@ -101,15 +101,6 @@ export function useHalts() {
   });
 }
 
-export function usePolicy() {
-  const run = useRunId();
-  return useQuery({
-    queryKey: runScope(run, 'policy'),
-    staleTime: 5 * 60_000,
-    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/policy', { params: { path: { run_id: run } } })),
-  });
-}
-
 /** Plans of one symbol (`?symbol=`). */
 export function useSymbolPlans(ticker: string) {
   const run = useRunId();
@@ -132,24 +123,6 @@ export function useFills() {
     queryKey: runScope(run, 'fills'),
     queryFn: async () =>
       unwrap(await api.GET('/runs/{run_id}/fills', { params: { path: { run_id: run }, query: { limit: 500 } } })),
-  });
-}
-
-/** Recent trades of the run (no symbol filter on the endpoint; callers filter by symbol id). */
-export function useTrades() {
-  const run = useRunId();
-  return useQuery({
-    queryKey: runScope(run, 'trades'),
-    queryFn: async () =>
-      unwrap(await api.GET('/runs/{run_id}/trades', { params: { path: { run_id: run }, query: { limit: 500 } } })),
-  });
-}
-
-export function usePositions() {
-  const run = useRunId();
-  return useQuery({
-    queryKey: runScope(run, 'positions'),
-    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/positions', { params: { path: { run_id: run } } })),
   });
 }
 

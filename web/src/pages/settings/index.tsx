@@ -8,7 +8,9 @@ import { Link } from 'react-router';
 import { ApiError, useRunId } from '../../lib/api.ts';
 import { int } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
+import { usePolicy } from '../../lib/queries.ts';
 import type { RunInfo } from '../../lib/types.ts';
+import { BucketMark } from '../../ui/BucketMark.tsx';
 import { Card, Empty, ErrorBox, PageHeader, Skeleton, StateBadge, Tabs, useTab } from '../../ui/kit.tsx';
 import { useReadOnly } from '../../ui/shell/queries.ts';
 import { useRun } from '../evaluation/queries.ts';
@@ -16,7 +18,6 @@ import { useDefaults } from '../lab/queries.ts';
 import { AppearancePanel, ShortcutList } from './Appearance.tsx';
 import { ConfigTable } from './ConfigTable.tsx';
 import { bucketRows, configRows } from './model.ts';
-import { usePolicy } from './queries.ts';
 import { StrategiesPanel } from './Strategies.tsx';
 
 const TABS = [
@@ -87,11 +88,13 @@ function PolicyTab({ run, info }: { run: string; info: RunInfo }) {
             {bucketRows(p).map((b) => (
               <tr key={b.id}>
                 <th scope="row" className="font-normal text-text">
-                  {b.label}
+                  <BucketMark bucket={b.id} />
                 </th>
                 <td className="tabular">{b.window}</td>
                 <td className="num">{b.weight}</td>
-                <td>{b.enabled ? '✓ yes' : <span className="text-muted">✕ disabled</span>}</td>
+                <td>
+                  <StateBadge state={b.enabled ? 'enabled' : 'disabled'} />
+                </td>
                 <td>{b.entries}</td>
                 <td>{b.cutoff}</td>
               </tr>

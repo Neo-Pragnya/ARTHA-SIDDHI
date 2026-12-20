@@ -4,13 +4,13 @@
  */
 import { useNavigate } from 'react-router';
 import { codeText, money, moneySigned, num, price, probValue, rMultiple } from '../../lib/format.ts';
+import { entryPrice } from '../../lib/plan.ts';
 import { formatDateTime, formatDuration, formatTime } from '../../lib/time.ts';
 import type { CatalystItem, Trade, TradePlan } from '../../lib/types.ts';
 import { BUCKET_META } from '../../ui/buckets.ts';
 import { ProbCell } from '../../ui/evidence/ProbCell.tsx';
 import { Empty, Missing, StateBadge } from '../../ui/kit.tsx';
 import { type Column, DataTable, useUrlSelection } from '../../ui/table/DataTable.tsx';
-import { entryPrice } from './chart-model.ts';
 import { conservativeR, patternLabel } from './model.ts';
 
 const PLAN_COLUMNS: Column<TradePlan>[] = [
@@ -46,7 +46,7 @@ const PLAN_COLUMNS: Column<TradePlan>[] = [
     id: 'entry',
     header: 'Entry',
     numeric: true,
-    cell: (p) => price(entryPrice(p.entry, p.ref_px)),
+    cell: (p) => price(entryPrice(p)),
   },
   { id: 'stop', header: 'Stop', numeric: true, cell: (p) => price(p.stop_px) },
   {

@@ -15,10 +15,15 @@ src/lib/live*.ts      WebSocket client: live store, sequence/heartbeat/backoff, 
 src/lib/format.ts     every number, price, percentage and probability on screen goes through here
 src/lib/time.ts       New York time display and chart time
 src/lib/keys.ts       query keys (runScope / globalKeys)
+src/lib/queries.ts    run resources several screens read (policy, positions, trades, symbol index): one cache entry each
+src/lib/plan.ts       plan facts shown on several screens (entry price E) and `parseId` for ids in the query string
 src/ui/kit.tsx        Button, Card, Badge, StateBadge, Missing, Field, Dialog, Tabs, ErrorBox, Empty, ...
 src/ui/table/         DataTable (sort, filter, keyboard, frozen live order) and its pure model
 src/ui/charts/        PriceChart, EquityChart (Lightweight Charts 5), SVG ProbBar/Histogram/Reliability/...
 src/ui/evidence/      EvidenceList, CheckList, ProbCell, PlanTrail
+src/ui/inspector.tsx  InspectorPane (docked from 1280 px, drawer below), InspectorSection, Facts, InspectorToggle
+src/ui/filters.tsx    FilterBar and UrlSelect: query-string filters
+src/ui/BucketMark.tsx a bucket as its letter mark on its hue plus the name
 src/ui/shell/         Layout, GlobalBar, Rail, CommandMenu, shortcuts, screens list
 src/pages/<screen>/   one folder per route; index.tsx default-exports the page
 fixtures/             deterministic fixture engine used by `dev:fixtures` and tests
@@ -33,7 +38,7 @@ test/                 Vitest (node) for pure modules;  e2e/  Playwright
 | `npm run dev:fixtures` | Same, with the fixture engine inside Vite (no Rust needed)                              |
 | `npm run check`        | Biome, `tsc --noEmit`, Vitest                                                           |
 | `npm run build`        | type check and production build into `dist/`                                            |
-| `npm run e2e`          | Playwright against `dev:fixtures` (first time: `npx playwright install chromium`)       |
+| `npm run e2e`          | Playwright against `dev:fixtures` (first time: `npx playwright install chromium`); `AS_E2E_PORT` sets the port |
 | `npm run contracts`    | regenerate `src/lib/schema.d.ts` from the engine's `openapi.json`                       |
 
 Open `/dev/kit` for the component gallery; `?state=empty|loading|error|long` shows other table states.

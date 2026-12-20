@@ -11,13 +11,6 @@ import { announce } from '../../ui/store.ts';
 
 const path = (run: RunId) => ({ params: { path: { run_id: run } } });
 
-export function usePolicy(run: RunId) {
-  return useQuery({
-    queryKey: runScope(run, 'policy'),
-    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/policy', path(run))),
-  });
-}
-
 export function useStrategies(run: RunId) {
   return useQuery({
     queryKey: runScope(run, 'strategies'),

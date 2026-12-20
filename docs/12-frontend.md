@@ -136,9 +136,9 @@ All in `tokens/tokens.css`, prefixed `--as-`, mirrored in `tokens.json`. Compone
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Global bar:** environment badge (`SYNTHETIC · PAPER`, `SYNTHETIC · BACKTEST` when viewing a stored run — then the whole console is read-only and the bar is tinted), run id, transport controls, speed, virtual clock, current bucket chip, headline portfolio figures, kill switch, command menu.
+- **Global bar:** environment badge from the run's mode (`SYNTHETIC · PAPER` or `SYNTHETIC · BACKTEST`; viewing any stored run makes the whole console read-only and tints the bar), run id, transport controls, speed, virtual clock, current bucket chip, headline portfolio figures, kill switch, command menu.
 - **Rail:** 56 px, icon and short label, one item per screen; the active item has a marker, not only colour.
-- **Inspector:** right-hand panel 360–420 px on Desk, Plans and Orders; resizable; collapses to a drawer below 1280 px.
+- **Inspector:** right-hand panel 360–420 px on Desk, Plans and Orders (`ui/inspector.tsx`); resizable; collapses to a non-modal drawer below 1280 px that opens on selecting a row, Enter or its "Show …" button, and closes with Escape or Close, returning focus.
 - Viewing a stored run: `?run=run_…` on any URL switches the console to that run; without it the active paper run is used.
 
 ## 5. Real-time handling

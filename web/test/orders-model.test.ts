@@ -8,7 +8,6 @@ import {
   filledText,
   matchesStatus,
   orderKindText,
-  parsePlanParam,
   parseStatusFilter,
   relations,
   relationText,
@@ -47,13 +46,9 @@ describe('status filters', () => {
     expect(c.all).toBe(orders.length);
     expect(c.working + c.filled + c.cancelled + c.rejected + c.expired).toBe(orders.length);
   });
-  it('parses filters and plan ids from the query string', () => {
+  it('parses the status filter from the query string', () => {
     expect(parseStatusFilter('filled')).toBe('filled');
     expect(parseStatusFilter('nope')).toBe('all');
-    expect(parsePlanParam('7')).toBe(7);
-    expect(parsePlanParam('x')).toBeNull();
-    expect(parsePlanParam('0')).toBeNull();
-    expect(parsePlanParam(null)).toBeNull();
   });
 });
 

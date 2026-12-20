@@ -38,15 +38,6 @@ export function useCalibration(run: RunId) {
   });
 }
 
-/** Closed trades, newest first, up to the API maximum of 500. */
-export function useTrades(run: RunId) {
-  return useQuery({
-    queryKey: runScope(run, 'trades', { limit: 500 }),
-    queryFn: async () =>
-      unwrap(await api.GET('/runs/{run_id}/trades', { params: { path: { run_id: run }, query: { limit: 500 } } })),
-  });
-}
-
 export function useEquity(run: RunId) {
   return useQuery({
     queryKey: runScope(run, 'portfolio-history', { every: '5m' }),

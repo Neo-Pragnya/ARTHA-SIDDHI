@@ -7,17 +7,20 @@ import { useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { codeText, int } from '../../lib/format.ts';
 import { useChannels } from '../../lib/live.ts';
+import { parseId } from '../../lib/plan.ts';
+import { usePolicy, useSymbolIndex } from '../../lib/queries.ts';
 import { formatDay, parseTs, tradingDayOf } from '../../lib/time.ts';
 import type { BucketId } from '../../lib/types.ts';
 import { BUCKET_META } from '../../ui/buckets.ts';
+import { FilterBar, UrlSelect } from '../../ui/filters.tsx';
+import { InspectorPane, InspectorToggle, useInspectorDrawer } from '../../ui/inspector.tsx';
 import { PageHeader, Tabs, useTab } from '../../ui/kit.tsx';
 import { useClock } from '../../ui/shell/queries.ts';
 import { useUrlSelection } from '../../ui/table/DataTable.tsx';
 import { AbstentionsView } from './Abstentions.tsx';
 import { PIPELINE, parseStatus, plansOfScope, statusCounts, strategiesOf } from './model.ts';
 import { PlansTable } from './PlansList.tsx';
-import { FilterBar, UrlSelect } from './parts.tsx';
-import { useAbstentions, usePlans, usePlanTrail, usePlanTrails, usePolicy, useSymbolIndex } from './queries.ts';
+import { useAbstentions, usePlans, usePlanTrail, usePlanTrails } from './queries.ts';
 import { TrailPanel } from './Trail.tsx';
 
 const TABS = [
@@ -76,9 +79,10 @@ export default function PlansPage() {
   );
 
   const [sel, setSel] = useUrlSelection('plan');
-  const selId = sel !== null && Number.isInteger(Number(sel)) ? Number(sel) : null;
+  const selId = parseId(sel);
   const trailQ = usePlanTrail(selId);
   const trailHeading = useRef<HTMLHeadingElement>(null);
+  const drawer = useInspectorDrawer();
 
   const strategies = useMemo(
     () => strategiesOf([...(plansQ.data ?? []), ...(abstQ.data ?? [])]),
@@ -134,19 +138,22 @@ export default function PlansPage() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
           <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-3 xl:overflow-y-auto">
-            <FilterBar
-              param="status"
-              label="Filter plans by status"
-              options={[
-                { id: 'all', label: 'All', count: scope.length },
-                ...PIPELINE.filter((s) => s !== 'cancelled' || counts.cancelled > 0).map((s) => ({
-                  id: s,
-                  label: codeText(s).replace(/^\w/, (c) => c.toUpperCase()),
-                  count: counts[s],
-                  before: BEFORE[s],
-                })),
-              ]}
-            />
+            <div className="flex flex-wrap items-center gap-3">
+              <FilterBar
+                param="status"
+                label="Filter plans by status"
+                options={[
+                  { id: 'all', label: 'All', count: scope.length },
+                  ...PIPELINE.filter((s) => s !== 'cancelled' || counts.cancelled > 0).map((s) => ({
+                    id: s,
+                    label: codeText(s).replace(/^\w/, (c) => c.toUpperCase()),
+                    count: counts[s],
+                    before: BEFORE[s],
+                  })),
+                ]}
+              />
+              {selId !== null && <InspectorToggle drawer={drawer}>Show trail of plan {selId}</InspectorToggle>}
+            </div>
             <PlansTable
               plans={visible}
               symbols={symbols}
@@ -156,8 +163,14 @@ export default function PlansPage() {
               error={plansQ.error}
               onRetry={() => void plansQ.refetch()}
               selected={sel}
-              onSelect={setSel}
-              onOpen={() => trailHeading.current?.focus()}
+              onSelect={(k) => {
+                setSel(k);
+                if (k !== null) drawer.show();
+              }}
+              onOpen={() => {
+                drawer.show();
+                requestAnimationFrame(() => trailHeading.current?.focus());
+              }}
               emptyText={
                 scope.length > 0
                   ? {
@@ -171,10 +184,7 @@ export default function PlansPage() {
               }
             />
           </div>
-          <aside
-            aria-label="Plan trail"
-            className="flex-none border-t border-border bg-surface xl:w-[var(--as-inspector-w)] 2xl:w-[clamp(var(--as-inspector-w),30%,40rem)] xl:overflow-y-auto xl:border-t-0 xl:border-l"
-          >
+          <InspectorPane label="Plan trail" drawer={drawer}>
             <TrailPanel
               ref={trailHeading}
               planId={selId}
@@ -185,7 +195,7 @@ export default function PlansPage() {
               symbols={symbols}
               policy={policy}
             />
-          </aside>
+          </InspectorPane>
         </div>
       )}
     </div>

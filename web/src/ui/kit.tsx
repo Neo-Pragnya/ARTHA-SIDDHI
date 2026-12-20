@@ -488,7 +488,7 @@ export function Tooltip({
       <span
         role="tooltip"
         id={id}
-        className="pointer-events-none invisible absolute bottom-full left-1/2 z-popover mb-1 -translate-x-1/2 whitespace-nowrap rounded-1 border border-control bg-surface-2 px-2 py-0.5 text-meta text-text opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+        className="pointer-events-none hidden absolute bottom-full left-1/2 z-popover mb-1 -translate-x-1/2 whitespace-nowrap rounded-1 border border-control bg-surface-2 px-2 py-0.5 text-meta text-text opacity-0 group-hover:block group-hover:opacity-100 group-focus-within:block group-focus-within:opacity-100"
       >
         {content}
       </span>

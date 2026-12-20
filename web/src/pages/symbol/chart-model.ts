@@ -4,12 +4,12 @@
  * and the small panes under the Symbol chart. No React, no fetching.
  */
 import { MISSING, price } from '../../lib/format.ts';
+import { entryPrice } from '../../lib/plan.ts';
 import { etInstant, formatTime, parseTs, toTs } from '../../lib/time.ts';
 import type {
   Bar,
   BucketWindow,
   CatalystItem,
-  EntrySpec,
   Fill,
   Halt,
   IndicatorSeries,
@@ -117,19 +117,12 @@ export function openingRangeOverlays(
 
 // ─────────────────────────── plan levels ───────────────────────────
 
-/** The entry price a plan aims for: the limit, the stop-limit trigger, or the reference price for market entries. */
-export function entryPrice(entry: EntrySpec, refPx: number): number {
-  if (entry.type === 'limit') return entry.px;
-  if (entry.type === 'stop_limit') return entry.trigger;
-  return refPx;
-}
-
 /** Entry, stop and every target as price lines labelled with the plan id. */
 export function planLevels(plan: TradePlan | null | undefined): ChartPriceLine[] {
   if (!plan) return [];
   const id = `#${plan.id}`;
   const lines: ChartPriceLine[] = [
-    { price: entryPrice(plan.entry, plan.ref_px), kind: 'entry', label: `${id} entry` },
+    { price: entryPrice(plan), kind: 'entry', label: `${id} entry` },
     { price: plan.stop_px, kind: 'stop', label: `${id} stop` },
   ];
   plan.targets.forEach((t, i) => {

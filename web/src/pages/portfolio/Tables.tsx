@@ -8,10 +8,11 @@ import { codeText, money, moneySigned, price, rMultiple } from '../../lib/format
 import { quoteKey, useLive } from '../../lib/live.ts';
 import { formatDay, formatDuration, formatTime } from '../../lib/time.ts';
 import type { QuoteRow, SymbolInfo } from '../../lib/types.ts';
+import { BucketMark } from '../../ui/BucketMark.tsx';
+import { FilterBar } from '../../ui/filters.tsx';
 import { Button, Dialog, Empty, Missing } from '../../ui/kit.tsx';
 import { type Column, DataTable } from '../../ui/table/DataTable.tsx';
 import { hrefWithRun } from '../plans/model.ts';
-import { BucketMark, FilterBar } from '../plans/parts.tsx';
 import { LEDGER_KINDS, LEDGER_MEANING, type LedgerRow, type PositionRow, parseLedgerKind } from './model.ts';
 
 /** Last price from the live quote when one has arrived, else the position's last price. */

@@ -9,6 +9,7 @@ import { useSearchParams } from 'react-router';
 import { useRunId } from '../../lib/api.ts';
 import { price } from '../../lib/format.ts';
 import { CURRENT } from '../../lib/keys.ts';
+import { usePolicy } from '../../lib/queries.ts';
 import { etInstant, formatTime, parseTs, tradingDayOf } from '../../lib/time.ts';
 import type { Timeframe } from '../../lib/types.ts';
 import { type ChartPriceLine, PriceChart } from '../../ui/charts/PriceChart.tsx';
@@ -30,7 +31,6 @@ import {
   useFills,
   useHalts,
   useIndicators,
-  usePolicy,
   useSymbolDetail,
   useSymbolPlans,
 } from './queries.ts';

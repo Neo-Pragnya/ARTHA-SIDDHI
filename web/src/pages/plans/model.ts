@@ -4,6 +4,7 @@
  * what each trail step means when it was not reached, and the abstentions summary ("why was nothing proposed").
  */
 import { codeText, int, money, num, price } from '../../lib/format.ts';
+import { entryPrice } from '../../lib/plan.ts';
 import { parseTs, tradingDayOf } from '../../lib/time.ts';
 import type {
   AbstainCode,
@@ -98,13 +99,6 @@ export function entryShort(e: EntrySpec, tick?: number): string {
   if (e.type === 'limit') return `lmt ${price(e.px, tick)}`;
   if (e.type === 'stop_limit') return `stp ${price(e.trigger, tick)}`;
   return 'mkt';
-}
-
-/** The entry reference price E of docs/09 §4.1: limit, trigger of a stop-limit, else the plan's reference price. */
-export function entryPrice(p: Pick<TradePlan, 'entry' | 'ref_px'>): number {
-  if (p.entry.type === 'limit') return p.entry.px;
-  if (p.entry.type === 'stop_limit') return p.entry.trigger;
-  return p.ref_px;
 }
 
 /** Targets: `12.80` for one, `12.80 (50%) · 13.10 (50%)` for several. */
