@@ -59,3 +59,14 @@ pub fn forced_trend_config(seed: u64, universe: u32, sessions: u32) -> RunConfig
     cfg.strategies.min_edge_r = -2.0;
     cfg.with_hash().expect("hashable")
 }
+
+/// [`forced_trend_config`] under the `exercise` preset (edge floor −1 instead of −2, fixed-fraction
+/// sizing) with `burn_in` burn-in sessions. Setups are rare on the default market (a 50-symbol,
+/// 3-session run of seed 7 has none), so the forced trend days stay; the preset replaces the −2 floor.
+pub fn exercise_config(seed: u64, universe: u32, sessions: u32, burn_in: u32) -> RunConfig {
+    let mut cfg = forced_trend_config(seed, universe, sessions);
+    artha_core::run::Preset::Exercise.apply(&mut cfg.strategies, &mut cfg.policy);
+    cfg.label = Some(artha_core::run::Preset::Exercise.label(cfg.label.as_deref()));
+    cfg.burn_in_sessions = burn_in;
+    cfg.with_hash().expect("hashable")
+}

@@ -88,6 +88,7 @@ pub fn run_report(
         status: "completed".into(),
         other_trial_sharpes,
         seed: first_seed,
+        exercise: plan.configs.iter().any(RunConfig::is_exercise),
     };
     let report = aggregate(seeds, &meta);
     let stored = report.clone();

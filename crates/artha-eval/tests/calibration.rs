@@ -123,3 +123,19 @@ fn empty_set() {
     assert!(r.bins.is_empty() && r.by_strategy.is_empty());
     assert_eq!(r.status_counts.len(), 3);
 }
+
+#[test]
+fn cases_are_counted_by_where_they_came_from() {
+    use artha_core::plan::AbstainCode;
+    let mut cases = vec![
+        resolved("a", 0.5, ShadowOutcome::Target),
+        resolved("a", 0.5, ShadowOutcome::Stop),
+        resolved("a", 0.5, ShadowOutcome::Timeout),
+        resolved("a", 0.5, ShadowOutcome::NotEntered), // not scored
+    ];
+    cases[0].0.shadow_reason = Some(AbstainCode::BurnIn);
+    cases[1].0.shadow_reason = Some(AbstainCode::NegativeEdge);
+    cases[3].0.shadow_reason = Some(AbstainCode::BurnIn);
+    let r = calibration(&cases);
+    assert_eq!((r.n, r.from_burn_in, r.from_shadow), (3, 1, 1));
+}

@@ -74,6 +74,7 @@ fn meta(others: Vec<f64>) -> BacktestMeta {
         status: "completed".into(),
         other_trial_sharpes: others,
         seed: 9,
+        exercise: false,
     }
 }
 
@@ -114,6 +115,11 @@ fn spreads_and_pooled_figures() {
     assert!(r.synthetic);
     assert_eq!(r.notice, SYNTHETIC_NOTICE);
     assert_eq!(r.trials, 1);
+    let mut ex = meta(vec![]);
+    ex.exercise = true;
+    let e = aggregate(vec![seed_run(1, 0.10, 15)], &ex);
+    assert!(e.notice.starts_with(SYNTHETIC_NOTICE));
+    assert!(e.notice.ends_with(artha_core::eval::EXERCISE_NOTICE));
     // Pooled: 90 trades over 45 sessions; equity summed.
     assert_eq!(r.pooled.overall.trades, 90);
     assert_eq!(r.pooled.sessions, 45);

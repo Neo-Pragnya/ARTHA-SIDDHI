@@ -73,7 +73,7 @@ pub struct CalibrationReport {
     pub by_strategy: Vec<StrategyBrier>,
     /// Probabilities by calibration status.
     pub status_counts: Vec<StatusCount>,
-    /// Cases from shadow plans (burn-in included); the rest are real plans.
+    /// Cases from shadow plans of the reported sessions; with `from_burn_in`, the rest are real plans.
     #[serde(default)]
     pub from_shadow: u32,
     /// Cases from shadow plans made during burn-in sessions.

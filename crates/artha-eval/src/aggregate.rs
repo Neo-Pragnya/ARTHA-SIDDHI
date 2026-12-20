@@ -8,7 +8,7 @@ use crate::sharpe::{SESSIONS_PER_YEAR, deflated_sharpe, psr, sharpe, sharpe_dail
 use crate::stats::{mean, percentile_sorted, sorted};
 use crate::truth::TruthTally;
 use artha_core::eval::{
-    AbstainCount, BacktestReport, EvalSummary, GroupSet, RiskCodeCount, SYNTHETIC_NOTICE, SeedResult, Spread,
+    AbstainCount, BacktestReport, EvalSummary, GroupSet, RiskCodeCount, SeedResult, Spread,
 };
 use artha_core::money::Money;
 use artha_core::plan::{AbstainCode, TradePlan};
@@ -53,6 +53,8 @@ pub struct BacktestMeta {
     pub other_trial_sharpes: Vec<f64>,
     /// Seed of the pooled expectancy bootstrap.
     pub seed: u64,
+    /// The configurations exercise the machinery (`RunConfig::is_exercise`): the notice says so.
+    pub exercise: bool,
 }
 
 /// Median and 5th–95th percentile; zeros when no seed has a value.
@@ -163,7 +165,7 @@ pub fn aggregate(mut seeds: Vec<SeedRun>, meta: &BacktestMeta) -> BacktestReport
         truth: truth.report(),
         trials: meta.other_trial_sharpes.len() as u32 + 1,
         dsr,
-        notice: SYNTHETIC_NOTICE.to_owned(),
+        notice: artha_core::eval::notice(meta.exercise),
         pooled,
         seeds: seeds.into_iter().map(|s| s.result).collect(),
     }

@@ -10,7 +10,7 @@ use artha_core::money::Money;
 use artha_core::order::{Fill, Order, OrderKind, OrderSide};
 use artha_core::plan::TradePlan;
 use artha_core::risk::{AllocationDecision, RiskDecision};
-use artha_core::run::{RunMode, RunStatus};
+use artha_core::run::{Preset, RunMode, RunStatus};
 use artha_core::screener::{ScreenerCandidate, Tag};
 use artha_core::time::{BucketId, Session, TradingDay, Ts};
 use artha_core::trade::{PlanResolution, Trade};
@@ -135,6 +135,9 @@ pub struct CreateRunBody {
     /// Burn-in sessions stepped before `start_day` to fit the calibration maps (default 5; 0 = none).
     #[serde(default)]
     pub burn_in_sessions: Option<u32>,
+    /// Preset applied over the defaults before the overrides (`exercise`; default: the server's).
+    #[serde(default)]
+    pub preset: Option<Preset>,
     /// Market overrides (partial `MarketConfig`).
     #[serde(default)]
     #[schema(value_type = Option<Object>)]
@@ -458,6 +461,9 @@ pub struct CreateBacktestBody {
     /// Burn-in sessions per seed (default 5; 0 = none).
     #[serde(default)]
     pub burn_in_sessions: Option<u32>,
+    /// Preset applied over the defaults before the overrides (`exercise`; default: the server's).
+    #[serde(default)]
+    pub preset: Option<Preset>,
     /// Market overrides.
     #[serde(default)]
     #[schema(value_type = Option<Object>)]

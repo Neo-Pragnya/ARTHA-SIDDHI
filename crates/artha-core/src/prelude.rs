@@ -8,7 +8,8 @@ pub use crate::config::{
 pub use crate::cost::{ExecConfig, estimate_round_trip, fill_fees, impact};
 pub use crate::error::CoreError;
 pub use crate::eval::{
-    BacktestReport, CalibrationReport, EvalSummary, GroupStats, Interval, SYNTHETIC_NOTICE, TruthReport,
+    BacktestReport, CalibrationReport, EXERCISE_NOTICE, EvalSummary, GroupStats, Interval, SYNTHETIC_NOTICE,
+    TruthReport,
 };
 pub use crate::events::{Command, InputEvent, OutputBody, OutputEvent};
 pub use crate::features::{DailyFeatures, DataQuality, FEATURE_SCHEMA, FeatureSet, IntradayFeatures};

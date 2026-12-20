@@ -353,7 +353,7 @@ Test modules and macro bodies are skipped.
 - enum `ClientFrame` — A frame from the client.
 - fn `handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response` — Upgrades `GET /ws`.
 
-## artha-core (`crates/artha-core`, 346 items)
+## artha-core (`crates/artha-core`, 354 items)
 
 ### `src/calendar.rs` — Trading calendar and clock: the `Calendar` and `Clock` traits and `UsEquityCalendar` (docs/03 §2, docs/02 §7).
 - struct `SessionBounds` — The four boundaries of a trading day as instants (early closes included).
@@ -428,6 +428,8 @@ Test modules and macro bodies are skipped.
 
 ### `src/eval/mod.rs` — Evaluation types (docs/11 §6). Tuples of the specification are named structs here
 - const `SYNTHETIC_NOTICE: &str` — The sentence every synthetic-market result carries.
+- const `EXERCISE_NOTICE: &str` — The second sentence of every result of an `exercise` run (`strategies.min_edge_r < 0`).
+- fn `notice(exercise: bool) -> String` — The notice of a result: [`SYNTHETIC_NOTICE`], followed by [`EXERCISE_NOTICE`] for an exercise run.
 - struct `Interval` — A two-sided interval.
 - struct `GroupStats` — Trade statistics over a group of trades ("all", or one value of a grouping key).
 - fn `GroupStats::empty(key: impl Into<String>) -> Self` — A group with no trades.
@@ -658,8 +660,14 @@ Test modules and macro bodies are skipped.
 - enum `RunStatus` — Life-cycle state of a run.
 - struct `RunConfig` — Everything that determines a run's output.
 - const `DEFAULT_BURN_IN_SESSIONS: u32` — Default number of burn-in sessions.
+- enum `Preset` — A named set of configuration changes applied over the defaults before any override.
+- fn `Preset::as_str(self) -> &'static str` — The wire name.
+- fn `Preset::parse(s: &str) -> Result<Self, CoreError>` — Parses a wire name.
+- fn `Preset::apply(self, strategies: &mut StrategiesConfig, policy: &mut Policy)` — Applies the preset to the strategy and policy sections, and nothing else.
+- fn `Preset::label(self, label: Option<&str>) -> String` — The run label under the preset: `exercise: <label>` (or `exercise:` alone).
 - const `HASH_EXCLUDED_KEYS: [&str` — Top-level keys excluded from [`RunConfig::compute_hash`].
 - fn `RunConfig::compute_hash(&self) -> Result<String, CoreError>` — Hex SHA-256 over canonical JSON (keys sorted, no whitespace) of every field except
+- fn `RunConfig::is_exercise(&self) -> bool` — True for a run that exercises the machinery rather than tests a strategy: its edge floor
 - fn `RunConfig::with_hash(mut self) -> Result<Self, CoreError>` — Sets `config_hash` to [`RunConfig::compute_hash`] and returns the config.
 - fn `canonical_json(v: &serde_json::Value) -> String` — Canonical JSON text: object keys sorted by byte order, no whitespace, numbers as serde_json prints them.
 - struct `RunInfo` — A stored run and its progress.

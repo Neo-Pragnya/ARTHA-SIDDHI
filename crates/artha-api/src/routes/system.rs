@@ -7,7 +7,6 @@ use crate::error::ErrorBody;
 use crate::state::AppState;
 use artha_core::calendar::{TABLE_FIRST_YEAR, TABLE_LAST_YEAR};
 use artha_core::config::MARKET_MODEL_VERSION;
-use artha_core::eval::SYNTHETIC_NOTICE;
 use artha_core::features::FEATURE_SCHEMA;
 use artha_core::run::RunMode;
 use artha_core::time::TradingDay;
@@ -45,6 +44,10 @@ pub async fn meta(State(state): State<AppState>) -> Ok200<MetaInfo> {
             truth_revealed: s.truth_revealed,
         }
     });
+    let exercise = active.as_ref().map_or(
+        state.0.defaults.preset == Some(artha_core::run::Preset::Exercise),
+        |a| a.config.is_exercise(),
+    );
     let universe_size = active
         .as_ref()
         .map_or(state.0.defaults.market.universe_size, |a| a.universe.len() as u32);
@@ -70,7 +73,7 @@ pub async fn meta(State(state): State<AppState>) -> Ok200<MetaInfo> {
             active_run,
             universe_size,
             calendar,
-            notice: SYNTHETIC_NOTICE.to_owned(),
+            notice: artha_core::eval::notice(exercise),
         },
         meta,
     )

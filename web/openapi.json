@@ -3642,7 +3642,7 @@
           "from_shadow": {
             "type": "integer",
             "format": "int32",
-            "description": "Cases from shadow plans (burn-in included); the rest are real plans.",
+            "description": "Cases from shadow plans of the reported sessions; with `from_burn_in`, the rest are real plans.",
             "minimum": 0
           },
           "log_loss": {
@@ -4027,6 +4027,17 @@
             ],
             "description": "Policy overrides."
           },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "Preset applied over the defaults before the overrides (`exercise`; default: the server's)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "screener": {
             "type": [
               "object",
@@ -4125,6 +4136,17 @@
               "null"
             ],
             "description": "Policy overrides (partial `Policy`)."
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "Preset applied over the defaults before the overrides (`exercise`; default: the server's)."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "screener": {
             "type": [
@@ -4848,7 +4870,7 @@
               "from_shadow": {
                 "type": "integer",
                 "format": "int32",
-                "description": "Cases from shadow plans (burn-in included); the rest are real plans.",
+                "description": "Cases from shadow plans of the reported sessions; with `from_burn_in`, the rest are real plans.",
                 "minimum": 0
               },
               "log_loss": {
@@ -11871,6 +11893,13 @@
             "description": "Unrealised result."
           }
         }
+      },
+      "Preset": {
+        "type": "string",
+        "description": "A named set of configuration changes applied over the defaults before any override.",
+        "enum": [
+          "exercise"
+        ]
       },
       "Prob": {
         "type": "object",
