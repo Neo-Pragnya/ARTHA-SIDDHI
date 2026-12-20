@@ -38,7 +38,7 @@ export type Tint = "coral" | "lemon" | "lime" | "teal" | "lilac" | "sky" | "pink
 
 /**
  * Documentation sidebar: section → doc ids (paths under docs/ without .md). Docs not listed appear under "More".
- * A listed id whose file does not exist yet (guides/debugging, written by WP-42) is skipped until it exists.
+ * A listed id whose file does not exist is skipped.
  */
 export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: Tint }[] = [
   { section: "Overview", items: ["README"], shapes: "", tint: "sky" },

@@ -51,11 +51,14 @@ export function ProbBar({
   width = 80,
   showText = true,
   label,
+  wrap = false,
 }: {
   prob: Prob | null | undefined;
   width?: number;
   showText?: boolean;
   label?: string;
+  /** Let the text wrap onto a second line instead of cutting it (narrow panels such as the Desk inspector). */
+  wrap?: boolean;
 }) {
   const t = probText(prob);
   const h = 10;
@@ -99,7 +102,12 @@ export function ProbBar({
         )}
       </svg>
       {showText && (
-        <span className={`truncate text-meta tabular ${t.calibrated ? 'text-text' : 'text-muted'}`}>{t.text}</span>
+        <span
+          className={`${wrap ? 'min-w-0 whitespace-normal' : 'truncate'} text-meta tabular ${t.calibrated ? 'text-text' : 'text-muted'}`}
+          title={t.text}
+        >
+          {t.text}
+        </span>
       )}
     </span>
   );

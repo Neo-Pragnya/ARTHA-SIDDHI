@@ -105,7 +105,7 @@ function Hypotheses({
                 title="Show this hypothesis's evidence"
               >
                 <span className="truncate">{codeText(h.kind)}</span>
-                <ProbBar prob={h.prob} width={40} label={codeText(h.kind)} />
+                <ProbBar prob={h.prob} width={40} label={codeText(h.kind)} wrap />
               </button>
             </li>
           );

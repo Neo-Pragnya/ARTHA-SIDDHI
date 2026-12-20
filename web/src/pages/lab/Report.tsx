@@ -50,7 +50,7 @@ function Spread({ r }: { r: BacktestReport }) {
                 {x.label}
               </th>
               <td className="num max-w-none">{x.p05}</td>
-              <td className="num font-semibold">{x.median}</td>
+              <td className="num max-w-none font-semibold whitespace-nowrap">{x.median}</td>
               <td className="num max-w-none">{x.p95}</td>
               <td className="max-w-none">
                 {x.noValue ? (

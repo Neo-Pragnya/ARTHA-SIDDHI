@@ -163,6 +163,8 @@ function report(s: FixtureSession, st: LabState, bt: Backtest): BacktestReport {
   pooled.sessions = bt.sessions * runs.length;
   if (pooled.sharpe !== null) pooled.sharpe_note = `daily returns, ${pooled.sessions} seed-sessions, risk-free rate 0`;
   const metric = (f: (x: SeedResult) => number | null) => spread(seeds.map(f).filter((x): x is number => x !== null));
+  // As the engine: no spread when no seed has a value.
+  const some = (f: (x: SeedResult) => number | null) => (seeds.some((x) => f(x) !== null) ? metric(f) : null);
   return {
     report_id: bt.item.report_id,
     label: bt.item.label,
@@ -172,8 +174,8 @@ function report(s: FixtureSession, st: LabState, bt: Backtest): BacktestReport {
     status: bt.item.status,
     seeds,
     net_return: metric((x) => x.summary.net_return),
-    expectancy_r: metric((x) => x.summary.overall.expectancy_r),
-    sharpe: metric((x) => x.summary.sharpe),
+    expectancy_r: some((x) => x.summary.overall.expectancy_r),
+    sharpe: some((x) => x.summary.sharpe),
     max_drawdown: metric((x) => x.summary.max_drawdown),
     positive_share: seeds.length ? seeds.filter((x) => x.summary.net_return > 0).length / seeds.length : 0,
     pooled,
@@ -218,7 +220,7 @@ function listItem(s: FixtureSession, st: LabState, bt: Backtest): BacktestListIt
     ...bt.item,
     seeds_done: bt.seeds.length,
     net_median: Math.round(r.net_return.median * 100_000 * 100) / 100,
-    expectancy_r: r.expectancy_r.median,
+    expectancy_r: r.expectancy_r?.median ?? null,
   };
 }
 

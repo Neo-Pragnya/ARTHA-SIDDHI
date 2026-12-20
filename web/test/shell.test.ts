@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { clampInspectorWidth, INSPECTOR_MAX, INSPECTOR_MIN } from '../src/ui/kit-model.ts';
 import { type CommandItem, cycle, filterCommands, matchScore } from '../src/ui/shell/commands.ts';
 import { SCREENS, screenOf, withRun } from '../src/ui/shell/screens.ts';
 import { isTypingTarget, type KeyLike, resolveShortcut, SHORTCUTS } from '../src/ui/shell/shortcuts.ts';
@@ -96,5 +97,13 @@ describe('command filtering', () => {
     expect(cycle(0, -1, 3)).toBe(2);
     expect(cycle(2, 1, 3)).toBe(0);
     expect(cycle(0, 1, 0)).toBe(-1);
+  });
+});
+
+describe('inspector width', () => {
+  it('clamps a drag or key step to 320–720 px, whole pixels', () => {
+    expect(clampInspectorWidth(100)).toBe(INSPECTOR_MIN);
+    expect(clampInspectorWidth(5000)).toBe(INSPECTOR_MAX);
+    expect(clampInspectorWidth(401.6)).toBe(402);
   });
 });

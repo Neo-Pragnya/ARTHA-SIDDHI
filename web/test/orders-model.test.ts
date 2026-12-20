@@ -62,6 +62,10 @@ describe('order types', () => {
   it('reads filled of quantity and who may cancel', () => {
     const o = orders[0]!;
     expect(filledText(o)).toBe(`${o.filled_qty.toLocaleString('en-US')} / ${o.intent.qty.toLocaleString('en-US')}`);
+    // A stop reduced to nothing by its OCO sibling, and a child that never became active, say why they read 0 / 0.
+    const zero = { ...o, filled_qty: 0, intent: { ...o.intent, qty: 0 } };
+    expect(filledText({ ...zero, reason: 'oco' })).toBe('0 / 0 · sibling filled');
+    expect(filledText({ ...zero, reason: 'parent expired' })).toBe('0 / 0 · parent not filled');
     expect(canCancel({ status: 'new' }, false)).toBe(true);
     expect(canCancel({ status: 'held' }, false)).toBe(true);
     expect(canCancel({ status: 'new' }, true)).toBe(false);

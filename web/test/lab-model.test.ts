@@ -100,6 +100,12 @@ describe('backtests', () => {
       /held out/,
     );
     expect(validateBacktest({ from: 'a', count: '0', sessions: '', label: '', preset: '' }).body).toBeNull();
+    expect(
+      validateBacktest({ from: '1', count: '3', sessions: '20', universe: '100', label: '', preset: '' }).body,
+    ).toEqual({ seeds: { from: 1, count: 3 }, sessions: 20, market: { universe_size: 100 } });
+    expect(
+      validateBacktest({ from: '1', count: '3', sessions: '20', universe: '5', label: '', preset: '' }).errors.universe,
+    ).toMatch(/Between 10 and 500/);
   });
 });
 
@@ -117,6 +123,9 @@ describe('compare two runs', () => {
     expect(win.dir).toBeNull();
     const self = compareRows(a, a).find((r) => r.label === 'Win rate')!;
     expect(self.dir).toBe('flat');
+    // A drawdown difference of 0.00001 shows as 0.0 pp: flat, no sign, no arrow.
+    const tiny = compareRows(a, { ...a, max_drawdown: a.max_drawdown + 1e-5 }).find((r) => r.label === 'Max drawdown')!;
+    expect(tiny).toMatchObject({ dir: 'flat', diff: '0.0 pp' });
   });
 });
 
@@ -142,14 +151,8 @@ describe('truth model', () => {
   it('spread and DSR text carry their counts', () => {
     const r = (get('/backtests/bt_fixture01').body as Envelope<BacktestReport>).data;
     expect(spreadRows(r).map((x) => x.id)).toEqual(['net', 'exp', 'sharpe', 'dd']);
-    // Every seed below the gate: the engine's zero quantiles read "n too small".
-    const thin = {
-      ...r,
-      seeds: r.seeds.map((x) => ({
-        ...x,
-        summary: { ...x.summary, sharpe: null, overall: { ...x.summary.overall, expectancy_r: null } },
-      })),
-    };
+    // Every seed below the gate: the engine reports no spread (null), which reads "n too small".
+    const thin = { ...r, expectancy_r: null, sharpe: null };
     const rows = spreadRows(thin);
     expect(rows[1]).toMatchObject({ median: 'n too small', p05: '—', noValue: true });
     expect(rows[2]!.noValue).toBe(true);

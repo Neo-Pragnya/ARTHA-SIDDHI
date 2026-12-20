@@ -29,12 +29,14 @@ export function signedBars(
   const hi = Math.max(0, ...values);
   const y = linear(lo === hi ? [-1, 1] : [lo, hi], [height, 0]);
   const zero = y(0);
-  // Few values keep narrow bars (at most an eighth of the width each), so one session is not one block.
-  const bw = Math.min(width / values.length, width / 8);
+  // Few values keep narrow bars (at most a sixteenth of the width each), centred, so three sessions are three
+  // slim bars in the middle rather than blocks along the left edge.
+  const bw = Math.min(width / values.length, width / 16);
+  const left = (width - bw * values.length) / 2;
   const bars = values.map((v, i) => {
     const top = Math.min(y(v), zero);
     return {
-      x: round(i * bw + gap / 2),
+      x: round(left + i * bw + gap / 2),
       y: round(top),
       w: round(Math.max(0.5, bw - gap)),
       h: round(Math.max(v === 0 ? 0 : 0.5, Math.abs(y(v) - zero))),

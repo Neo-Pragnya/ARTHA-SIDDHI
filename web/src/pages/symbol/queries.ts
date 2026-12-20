@@ -3,7 +3,7 @@
  * catalysts, halts, the policy's bucket windows, plans for the symbol, fills, trades and truth. Keys come from
  * `runScope`, so the live layer's ids channels invalidate plans, fills and trades.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap, useRunId } from '../../lib/api.ts';
 import { runScope } from '../../lib/keys.ts';
 import type { Timeframe, TradingDay } from '../../lib/types.ts';
@@ -141,15 +141,20 @@ export function useSymbolTrades(ticker: string) {
 /** Hidden labels for one symbol-day; `reveal` asks the server to reveal a day the clock has not passed. */
 export function useTruth(ticker: string, day: TradingDay | null, reveal: boolean) {
   const run = useRunId();
+  const qc = useQueryClient();
   return useQuery({
     queryKey: runScope(run, 'truth', ticker, day ?? '', reveal),
     enabled: !!ticker && !!day,
     retry: false,
-    queryFn: async () =>
-      unwrap(
+    queryFn: async () => {
+      const data = unwrap(
         await api.GET('/runs/{run_id}/truth/symbols/{ticker}', {
           params: { ...path(run, ticker), query: { day: day ?? undefined, reveal: reveal ? 'true' : undefined } },
         }),
-      ),
+      );
+      // A reveal marks the run (stored); the run badge and the evaluation notice read the mark from the run.
+      if (reveal) void qc.invalidateQueries({ queryKey: runScope(run, 'run') });
+      return data;
+    },
   });
 }

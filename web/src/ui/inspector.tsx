@@ -3,9 +3,104 @@
  * non-modal drawer below that. The drawer opens from the screen (selecting a row, Enter, or the "Show …" button),
  * closes with Escape or its Close button, and gives focus back to what opened it. Also the inspector's section and
  * fact list, so every inspector reads the same way.
+ *
+ * The docked panel is resizable: drag its left edge, or focus the edge and use the arrow keys (Home restores the
+ * default). The width is one value for every screen, kept in `localStorage` (`as.inspectorWidth`) and applied as the
+ * CSS variable `--as-insp` on the root element; without it each screen keeps its default width.
  */
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from './kit.tsx';
+import { clampInspectorWidth, INSPECTOR_MAX, INSPECTOR_MIN, INSPECTOR_STEP } from './kit-model.ts';
+
+const WIDTH_KEY = 'as.inspectorWidth';
+
+/** Applies a stored inspector width (px) to the root element, or removes it (`null`: the screens' defaults). */
+export function applyInspectorWidth(w: number | null): void {
+  if (typeof document === 'undefined') return;
+  if (w === null) document.documentElement.style.removeProperty('--as-insp');
+  else document.documentElement.style.setProperty('--as-insp', `${w}px`);
+}
+
+function storedWidth(): number | null {
+  try {
+    const v = Number(localStorage.getItem(WIDTH_KEY));
+    return v ? clampInspectorWidth(v) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveWidth(w: number | null): void {
+  try {
+    if (w === null) localStorage.removeItem(WIDTH_KEY);
+    else localStorage.setItem(WIDTH_KEY, String(w));
+  } catch {
+    // Private mode: the width lasts for this page only.
+  }
+  applyInspectorWidth(w);
+}
+
+// The stored width applies from the first paint.
+applyInspectorWidth(storedWidth());
+
+/** The draggable left edge of the docked inspector (a focusable vertical separator). */
+function ResizeEdge({ label, paneRef }: { label: string; paneRef: React.RefObject<HTMLElement | null> }) {
+  const [now, setNow] = useState<number | null>(storedWidth);
+  const current = () => now ?? Math.round(paneRef.current?.getBoundingClientRect().width ?? 380);
+  const set = (w: number | null) => {
+    const v = w === null ? null : clampInspectorWidth(w);
+    setNow(v);
+    saveWidth(v);
+  };
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = current();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => set(startW + (startX - ev.clientX));
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? INSPECTOR_STEP * 4 : INSPECTOR_STEP;
+    if (e.key === 'ArrowLeft') set(current() + step);
+    else if (e.key === 'ArrowRight') set(current() - step);
+    else if (e.key === 'Home') set(null);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a focusable, value-carrying separator is the ARIA window-splitter pattern; <hr> cannot take focus or keys.
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${label.toLowerCase()}`}
+      aria-valuemin={INSPECTOR_MIN}
+      aria-valuemax={INSPECTOR_MAX}
+      aria-valuenow={current()}
+      tabIndex={0}
+      title="Drag, or use ← → (Home: default width)"
+      data-testid="inspector-resize"
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onDoubleClick={() => set(null)}
+      className="absolute inset-y-0 left-0 z-sticky hidden w-1.5 -translate-x-1/2 cursor-col-resize touch-none hover:bg-accent focus-visible:bg-accent xl:block"
+    />
+  );
+}
 
 /** Width at which the inspector stops being a drawer (Tailwind `xl`, 80rem = 1280 px). */
 export const INSPECTOR_WIDE = '(min-width: 80rem)';
@@ -53,6 +148,7 @@ export function InspectorPane({
   children: ReactNode;
 }) {
   const { open, hide } = drawer;
+  const paneRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -68,10 +164,11 @@ export function InspectorPane({
     ? 'fixed right-0 top-[var(--as-bar-h)] bottom-[var(--as-footer-h)] z-popover flex w-[min(var(--as-inspector-w),100%)] border-l border-control'
     : 'hidden';
   const wide = fill
-    ? 'xl:static xl:z-auto xl:flex xl:h-full xl:w-auto xl:border-l xl:border-border'
-    : 'xl:static xl:z-auto xl:flex xl:w-[var(--as-inspector-w)] xl:border-l xl:border-border 2xl:w-[clamp(var(--as-inspector-w),28%,36rem)]';
+    ? 'xl:relative xl:z-auto xl:flex xl:h-full xl:w-auto xl:border-l xl:border-border'
+    : 'xl:relative xl:z-auto xl:flex xl:w-[var(--as-insp,var(--as-inspector-w))] xl:border-l xl:border-border 2xl:w-[var(--as-insp,clamp(var(--as-inspector-w),28%,36rem))]';
   return (
     <aside
+      ref={paneRef}
       aria-label={label}
       data-testid="inspector"
       data-drawer={open ? 'open' : 'closed'}
@@ -83,6 +180,7 @@ export function InspectorPane({
           Close
         </Button>
       </div>
+      <ResizeEdge label={label} paneRef={paneRef} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
     </aside>
   );

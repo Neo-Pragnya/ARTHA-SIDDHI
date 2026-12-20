@@ -67,3 +67,15 @@ export const TONE_CLASS: Record<Tone, string> = {
   danger: 'bg-danger-bg text-danger border-danger',
   muted: 'bg-surface text-muted border-border',
 };
+
+/** Narrowest docked inspector width a drag or key can set, px (docs/12 §4 asks for 360–420 by default). */
+export const INSPECTOR_MIN = 320;
+/** Widest docked inspector width, px. */
+export const INSPECTOR_MAX = 720;
+/** One arrow-key step of the inspector's resize edge, px (Shift: four steps). */
+export const INSPECTOR_STEP = 16;
+
+/** Clamps an inspector width to [`INSPECTOR_MIN`, `INSPECTOR_MAX`], whole pixels. */
+export function clampInspectorWidth(w: number): number {
+  return Math.round(Math.min(INSPECTOR_MAX, Math.max(INSPECTOR_MIN, w)));
+}

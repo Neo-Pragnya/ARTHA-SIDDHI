@@ -232,6 +232,8 @@ export interface BacktestDraft {
   from: string;
   count: string;
   sessions: string;
+  /** Symbols per seed; blank keeps the server's default (`market.universe_size`). */
+  universe?: string;
   label: string;
   preset: PresetChoice;
 }
@@ -251,11 +253,15 @@ export function validateBacktest(d: BacktestDraft): {
   if (count === null) errors.count = 'Between 1 and 100 seeds.';
   const sessions = wholeIn(d.sessions, 1, 250);
   if (sessions === null) errors.sessions = 'Between 1 and 250 sessions.';
+  const universeText = (d.universe ?? '').trim();
+  const universe = universeText === '' ? undefined : wholeIn(universeText, 10, 500);
+  if (universe === null) errors.universe = 'Between 10 and 500 symbols, or blank for the default.';
   let warning: string | null = null;
   if (from !== null && count !== null && from + count - 1 >= HELD_OUT[0] && from <= HELD_OUT[1])
     warning = `Seeds ${HELD_OUT[0]}–${HELD_OUT[1]} are held out: run them only for a report, never while changing parameters.`;
-  if (from === null || count === null || sessions === null) return { errors, warning, body: null };
+  if (from === null || count === null || sessions === null || universe === null) return { errors, warning, body: null };
   const body: CreateBacktestBody = { seeds: { from, count }, sessions };
+  if (universe !== undefined) body.market = { universe_size: universe };
   if (d.label.trim()) body.label = d.label.trim();
   if (d.preset) body.preset = d.preset;
   return { errors, warning, body };
@@ -277,31 +283,27 @@ export interface SpreadRow {
 
 /**
  * The across-seed spread of docs/11 §4.4 as rows. Expectancy and Sharpe are null per seed below the sample-size
- * gate; when every seed's value is null the report's quantiles are zeros, so the row reads "n too small" instead.
+ * gate; when no seed has a value the report's spread is null and the row reads "n too small".
  */
 export function spreadRows(r: BacktestReport): SpreadRow[] {
   const row = (
     id: string,
     label: string,
-    s: BacktestReport['net_return'],
+    s: BacktestReport['net_return'] | null | undefined,
     f: (x: number) => string,
-    noValue = false,
   ): SpreadRow => ({
     id,
     label,
-    median: noValue ? 'n too small' : f(s.median),
-    p05: noValue ? '—' : f(s.p05),
-    p95: noValue ? '—' : f(s.p95),
-    raw: s,
-    noValue,
+    median: s ? f(s.median) : 'n too small',
+    p05: s ? f(s.p05) : '—',
+    p95: s ? f(s.p95) : '—',
+    raw: s ?? { median: 0, p05: 0, p95: 0 },
+    noValue: !s,
   });
-  const seeds = r.seeds.length > 0;
-  const noExp = seeds && r.seeds.every((x) => x.summary.overall.expectancy_r === null);
-  const noSharpe = seeds && r.seeds.every((x) => x.summary.sharpe === null);
   return [
     row('net', 'Net return', r.net_return, (x) => pctSigned(x, 2)),
-    row('exp', 'Expectancy', r.expectancy_r, (x) => rMultiple(x), noExp),
-    row('sharpe', 'Sharpe', r.sharpe, (x) => num(x, 2), noSharpe),
+    row('exp', 'Expectancy', r.expectancy_r, (x) => rMultiple(x)),
+    row('sharpe', 'Sharpe', r.sharpe, (x) => num(x, 2)),
     row('dd', 'Max drawdown', r.max_drawdown, (x) => pct(x)),
   ];
 }
@@ -342,12 +344,14 @@ export function compareRows(a: EvalSummary, b: EvalSummary): CompareRow[] {
   const nb = b.overall.trades;
   const plain = (label: string, va: number, vb: number, f: (x: number) => string, fd = f): CompareRow => {
     const d = vb - va;
+    // A difference that rounds to zero at the shown precision reads as flat, without a sign or an arrow.
+    const shownZero = !/[1-9]/.test(fd(Math.abs(d)));
     return {
       label,
       a: f(va),
       b: f(vb),
-      diff: signed(d, fd),
-      dir: Math.abs(d) < 1e-12 ? 'flat' : d > 0 ? 'up' : 'down',
+      diff: shownZero ? fd(0) : signed(d, fd),
+      dir: shownZero ? 'flat' : d > 0 ? 'up' : 'down',
     };
   };
   const ratio = (label: string, va: number | null, vb: number | null, f: (x: number) => string, fd = f): CompareRow => {

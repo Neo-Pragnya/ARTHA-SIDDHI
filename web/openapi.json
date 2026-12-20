@@ -3246,8 +3246,6 @@
           "status",
           "seeds",
           "net_return",
-          "expectancy_r",
-          "sharpe",
           "max_drawdown",
           "positive_share",
           "pooled",
@@ -3282,8 +3280,15 @@
             "description": "Session-close equity ÷ starting cash across seeds, one point per reported session."
           },
           "expectancy_r": {
-            "$ref": "#/components/schemas/Spread",
-            "description": "Expectancy across seeds."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Spread",
+                "description": "Expectancy across seeds (seeds with at least 30 trades); `None` when no seed has a value."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "groups": {
             "type": "array",
@@ -3338,8 +3343,15 @@
             "description": "Per-seed results."
           },
           "sharpe": {
-            "$ref": "#/components/schemas/Spread",
-            "description": "Sharpe across seeds."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Spread",
+                "description": "Sharpe across seeds (seeds where it is defined); `None` when no seed has a value."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "type": "string",
@@ -4752,8 +4764,6 @@
               "status",
               "seeds",
               "net_return",
-              "expectancy_r",
-              "sharpe",
               "max_drawdown",
               "positive_share",
               "pooled",
@@ -4788,8 +4798,15 @@
                 "description": "Session-close equity ÷ starting cash across seeds, one point per reported session."
               },
               "expectancy_r": {
-                "$ref": "#/components/schemas/Spread",
-                "description": "Expectancy across seeds."
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Spread",
+                    "description": "Expectancy across seeds (seeds with at least 30 trades); `None` when no seed has a value."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "groups": {
                 "type": "array",
@@ -4844,8 +4861,15 @@
                 "description": "Per-seed results."
               },
               "sharpe": {
-                "$ref": "#/components/schemas/Spread",
-                "description": "Sharpe across seeds."
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Spread",
+                    "description": "Sharpe across seeds (seeds where it is defined); `None` when no seed has a value."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "status": {
                 "type": "string",
@@ -5777,7 +5801,8 @@
               "store_lag_events",
               "clients",
               "clients_dropped",
-              "backtests_running"
+              "backtests_running",
+              "stages"
             ],
             "properties": {
               "backtests_running": {
@@ -5814,6 +5839,13 @@
                 "format": "int64",
                 "description": "Messages waiting for the store writer.",
                 "minimum": 0
+              },
+              "stages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StageTiming"
+                },
+                "description": "Wall time per pipeline stage in this process (paper runs and backtests), in pipeline order; empty until\na run has stepped (docs/02 §12)."
               },
               "step_ms_p50": {
                 "type": "number",
@@ -6504,6 +6536,10 @@
               "status": {
                 "$ref": "#/components/schemas/RunStatus",
                 "description": "Status."
+              },
+              "truth_revealed": {
+                "type": "boolean",
+                "description": "True once a paper run's hidden labels were revealed before the clock passed their day (docs/04 §8).\nStored, so the mark survives a restart."
               }
             }
           },
@@ -9963,7 +9999,8 @@
           "store_lag_events",
           "clients",
           "clients_dropped",
-          "backtests_running"
+          "backtests_running",
+          "stages"
         ],
         "properties": {
           "backtests_running": {
@@ -10000,6 +10037,13 @@
             "format": "int64",
             "description": "Messages waiting for the store writer.",
             "minimum": 0
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageTiming"
+            },
+            "description": "Wall time per pipeline stage in this process (paper runs and backtests), in pipeline order; empty until\na run has stepped (docs/02 §12)."
           },
           "step_ms_p50": {
             "type": "number",
@@ -12384,6 +12428,10 @@
           "status": {
             "$ref": "#/components/schemas/RunStatus",
             "description": "Status."
+          },
+          "truth_revealed": {
+            "type": "boolean",
+            "description": "True once a paper run's hidden labels were revealed before the clock passed their day (docs/04 §8).\nStored, so the mark survives a restart."
           }
         }
       },
@@ -13302,6 +13350,44 @@
             "type": "number",
             "format": "double",
             "description": "95th percentile."
+          }
+        }
+      },
+      "StageTiming": {
+        "type": "object",
+        "description": "One row of the stage table, durations in milliseconds.",
+        "required": [
+          "stage",
+          "count",
+          "total_ms",
+          "p50_ms",
+          "p99_ms"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Times the stage ran since the process started (or since the last reset).",
+            "minimum": 0
+          },
+          "p50_ms": {
+            "type": "number",
+            "format": "double",
+            "description": "Median of the last 4,096 runs of the stage, milliseconds."
+          },
+          "p99_ms": {
+            "type": "number",
+            "format": "double",
+            "description": "99th percentile of the same, milliseconds."
+          },
+          "stage": {
+            "type": "string",
+            "description": "Stage name (`broker`, `manage`, `features`, `screen`, `infer`, `propose`, `allocate`, `gate`,\n`checkpoints`, `limits`, `session_open`, `session_close`)."
+          },
+          "total_ms": {
+            "type": "number",
+            "format": "double",
+            "description": "Total wall time in the stage, milliseconds."
           }
         }
       },

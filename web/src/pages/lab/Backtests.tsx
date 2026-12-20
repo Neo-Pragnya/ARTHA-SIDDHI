@@ -27,7 +27,14 @@ export function ProgressBar({ fraction, text }: { fraction: number; text: string
 }
 
 function StartForm({ onStarted }: { onStarted: (id: string) => void }) {
-  const [d, setD] = useState<BacktestDraft>({ from: '1', count: '20', sessions: '20', label: '', preset: '' });
+  const [d, setD] = useState<BacktestDraft>({
+    from: '1',
+    count: '20',
+    sessions: '20',
+    universe: '',
+    label: '',
+    preset: '',
+  });
   const [submitted, setSubmitted] = useState(false);
   const start = useStartBacktest();
   const v = validateBacktest(d);
@@ -50,6 +57,9 @@ function StartForm({ onStarted }: { onStarted: (id: string) => void }) {
         </Field>
         <Field label="Sessions per seed" error={errors.sessions}>
           <input inputMode="numeric" value={d.sessions} onChange={set('sessions')} className="w-28" />
+        </Field>
+        <Field label="Universe size" error={errors.universe} hint="Blank: the server default">
+          <input inputMode="numeric" value={d.universe} onChange={set('universe')} className="w-28" />
         </Field>
         <Field label="Label" hint="Optional; trials are counted per label family">
           <input value={d.label} onChange={set('label')} className="w-64" />

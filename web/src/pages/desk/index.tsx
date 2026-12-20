@@ -76,7 +76,7 @@ function DeskScreen() {
         title="Desk"
         subtitle={`Screener, chart and inspector${readOnly ? ' · stored run, read-only' : ' · active paper run'}. Select with j/k, open with Enter, filter with /. Synthetic market.`}
       />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,58%)_minmax(0,1fr)] border-t border-border xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)_22.5rem] min-[112.5rem]:grid-cols-[minmax(0,44%)_minmax(0,1fr)_26rem]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,58%)_minmax(0,1fr)] border-t border-border xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)_var(--as-insp,22.5rem)] min-[112.5rem]:grid-cols-[minmax(0,44%)_minmax(0,1fr)_var(--as-insp,26rem)]">
         <div className="flex min-h-0 min-w-0 flex-col p-3">
           <Screener
             snapshot={snapshot}

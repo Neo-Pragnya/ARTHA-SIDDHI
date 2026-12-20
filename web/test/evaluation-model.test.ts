@@ -125,6 +125,12 @@ describe('stats geometry', () => {
     expect(bars[2]!.h).toBe(0);
     expect(signedBars([], 10, 10).bars).toEqual([]);
   });
+  it('keeps few bars slim and centred', () => {
+    const { bars } = signedBars([1, -1, 2], 480, 100);
+    expect(bars.every((b) => b.w <= 30)).toBe(true);
+    const mid = (bars[0]!.x + bars[2]!.x + bars[2]!.w) / 2;
+    expect(mid).toBeCloseTo(240, 0);
+  });
   it('pads domains and includes zero', () => {
     expect(domainOf([1, 3], [0], 0)).toEqual([0, 3]);
     const p = plotBox([0, 10], [0, 1], 100, 50, 10, 10, 0);

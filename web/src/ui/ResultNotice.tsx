@@ -7,7 +7,16 @@ import type { ReactNode } from 'react';
 import { splitNotice } from '../lib/notice.ts';
 import { Badge } from './kit.tsx';
 
-export function ResultNotice({ notice, extra }: { notice: string; extra?: ReactNode }) {
+export function ResultNotice({
+  notice,
+  extra,
+  truthRevealed = false,
+}: {
+  notice: string;
+  extra?: ReactNode;
+  /** The run's `truth_revealed` mark: hidden labels were shown before the clock passed their day. */
+  truthRevealed?: boolean;
+}) {
   const { synthetic, exercise } = splitNotice(notice);
   return (
     <div
@@ -19,6 +28,15 @@ export function ResultNotice({ notice, extra }: { notice: string; extra?: ReactN
         <span>{synthetic}</span>
         {extra}
       </p>
+      {truthRevealed && (
+        <p className="m-0 flex flex-wrap items-center gap-2" data-testid="truth-revealed-notice">
+          <Badge tone="warn">TRUTH REVEALED</Badge>
+          <span>
+            Hidden labels of this run were revealed before the clock passed their day; these results were watched with
+            knowledge the inference did not have.
+          </span>
+        </p>
+      )}
       {exercise && (
         <p className="m-0 flex flex-wrap items-center gap-2" data-testid="exercise-notice">
           <Badge tone="danger">EXERCISE</Badge>

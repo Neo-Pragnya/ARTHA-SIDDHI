@@ -391,6 +391,7 @@ export function runInfo(
     sessions_done: done,
     last_seq: seq,
     burn_in: BURN_IN_FIXTURE,
+    truth_revealed: false,
   };
 }
 

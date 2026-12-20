@@ -979,8 +979,7 @@ export interface components {
             dsr?: number | null;
             /** @description Session-close equity ÷ starting cash across seeds, one point per reported session. */
             equity_band?: components["schemas"]["EquityBandPoint"][];
-            /** @description Expectancy across seeds. */
-            expectancy_r: components["schemas"]["Spread"];
+            expectancy_r?: components["schemas"]["Spread"] | null;
             /** @description Grouped statistics. */
             groups: components["schemas"]["GroupSet"][];
             /** @description Label. */
@@ -1007,8 +1006,7 @@ export interface components {
             report_id: string;
             /** @description Per-seed results. */
             seeds: components["schemas"]["SeedResult"][];
-            /** @description Sharpe across seeds. */
-            sharpe: components["schemas"]["Spread"];
+            sharpe?: components["schemas"]["Spread"] | null;
             /** @description "running" | "completed" | "failed". */
             status: string;
             /** @description True for synthetic data. */
@@ -1674,8 +1672,7 @@ export interface components {
                 dsr?: number | null;
                 /** @description Session-close equity ÷ starting cash across seeds, one point per reported session. */
                 equity_band?: components["schemas"]["EquityBandPoint"][];
-                /** @description Expectancy across seeds. */
-                expectancy_r: components["schemas"]["Spread"];
+                expectancy_r?: components["schemas"]["Spread"] | null;
                 /** @description Grouped statistics. */
                 groups: components["schemas"]["GroupSet"][];
                 /** @description Label. */
@@ -1702,8 +1699,7 @@ export interface components {
                 report_id: string;
                 /** @description Per-seed results. */
                 seeds: components["schemas"]["SeedResult"][];
-                /** @description Sharpe across seeds. */
-                sharpe: components["schemas"]["Spread"];
+                sharpe?: components["schemas"]["Spread"] | null;
                 /** @description "running" | "completed" | "failed". */
                 status: string;
                 /** @description True for synthetic data. */
@@ -2143,6 +2139,11 @@ export interface components {
                  * @description Messages waiting for the store writer.
                  */
                 queue_depth: number;
+                /**
+                 * @description Wall time per pipeline stage in this process (paper runs and backtests), in pipeline order; empty until
+                 *     a run has stepped (docs/02 §12).
+                 */
+                stages: components["schemas"]["StageTiming"][];
                 /**
                  * Format: double
                  * @description Median wall duration of one driver step, milliseconds (last 4,096 steps).
@@ -2599,6 +2600,11 @@ export interface components {
                 sessions_done: number;
                 /** @description Status. */
                 status: components["schemas"]["RunStatus"];
+                /**
+                 * @description True once a paper run's hidden labels were revealed before the clock passed their day (docs/04 §8).
+                 *     Stored, so the mark survives a restart.
+                 */
+                truth_revealed?: boolean;
             };
             /** @description Run, clock and paging information. */
             meta: components["schemas"]["Meta"];
@@ -4225,6 +4231,11 @@ export interface components {
              */
             queue_depth: number;
             /**
+             * @description Wall time per pipeline stage in this process (paper runs and backtests), in pipeline order; empty until
+             *     a run has stepped (docs/02 §12).
+             */
+            stages: components["schemas"]["StageTiming"][];
+            /**
              * Format: double
              * @description Median wall duration of one driver step, milliseconds (last 4,096 steps).
              */
@@ -5318,6 +5329,11 @@ export interface components {
             sessions_done: number;
             /** @description Status. */
             status: components["schemas"]["RunStatus"];
+            /**
+             * @description True once a paper run's hidden labels were revealed before the clock passed their day (docs/04 §8).
+             *     Stored, so the mark survives a restart.
+             */
+            truth_revealed?: boolean;
         };
         /** @description One entry of `GET /runs`: the run record with its headline result. */
         RunListItem: components["schemas"]["RunInfo"] & {
@@ -5841,6 +5857,34 @@ export interface components {
              * @description 95th percentile.
              */
             p95: number;
+        };
+        /** @description One row of the stage table, durations in milliseconds. */
+        StageTiming: {
+            /**
+             * Format: int64
+             * @description Times the stage ran since the process started (or since the last reset).
+             */
+            count: number;
+            /**
+             * Format: double
+             * @description Median of the last 4,096 runs of the stage, milliseconds.
+             */
+            p50_ms: number;
+            /**
+             * Format: double
+             * @description 99th percentile of the same, milliseconds.
+             */
+            p99_ms: number;
+            /**
+             * @description Stage name (`broker`, `manage`, `features`, `screen`, `infer`, `propose`, `allocate`, `gate`,
+             *     `checkpoints`, `limits`, `session_open`, `session_close`).
+             */
+            stage: string;
+            /**
+             * Format: double
+             * @description Total wall time in the stage, milliseconds.
+             */
+            total_ms: number;
         };
         /** @description Count of probabilities with one calibration status. */
         StatusCount: {

@@ -131,8 +131,18 @@ export function avgFillPrice(fills: readonly Pick<Fill, 'qty' | 'px'>[]): number
   return q > 0 ? fills.reduce((s, f) => s + f.qty * f.px, 0) / q : null;
 }
 
-/** `120 / 200` filled. */
-export const filledText = (o: Pick<Order, 'filled_qty' | 'intent'>) => `${int(o.filled_qty)} / ${int(o.intent.qty)}`;
+/**
+ * `120 / 200` filled. The engine's `intent.qty` is the order's working quantity: a held bracket child is 0 until its
+ * parent fills, and a fill of one OCO member reduces the other, down to 0 when the sibling filled completely. Such
+ * orders say why they read `0 / 0` (docs/10 §2).
+ */
+export const filledText = (o: Pick<Order, 'filled_qty' | 'intent'> & { reason?: string | null }) => {
+  const base = `${int(o.filled_qty)} / ${int(o.intent.qty)}`;
+  if (o.intent.qty !== 0 || o.filled_qty !== 0) return base;
+  if (o.reason === 'oco') return `${base} · sibling filled`;
+  if (o.reason?.startsWith('parent')) return `${base} · parent not filled`;
+  return base;
+};
 
 /** Whether "Cancel" is offered: working orders only, never in a read-only (stored) run. */
 export const canCancel = (o: Pick<Order, 'status'>, readOnly: boolean) => !readOnly && WORKING.has(o.status);

@@ -148,7 +148,7 @@ export default function EvaluationPage() {
         }
       />
       <div className="flex min-w-0 flex-col gap-3 px-4">
-        {info.data && <ResultNotice notice={notice} />}
+        {info.data && <ResultNotice notice={notice} truthRevealed={info.data.truth_revealed ?? false} />}
         {summary.error ? (
           <ErrorBox error={summary.error} title="Could not load the results." onRetry={() => void summary.refetch()} />
         ) : (

@@ -115,7 +115,7 @@ export function GlobalBar() {
     >
       <span className="flex items-center gap-2 font-semibold tracking-wide whitespace-nowrap">
         <span aria-hidden="true" className="inline-block h-3 w-3 rounded-1 bg-accent" />
-        <span className="sr-only xl:not-sr-only">ARTHA SIDDHI</span>
+        <span className="sr-only 2xl:not-sr-only">ARTHA SIDDHI</span>
       </span>
       <RunBadge />
       {/* Once the run has ended the clock takes no commands (409): its status replaces the transport. */}
@@ -127,7 +127,7 @@ export function GlobalBar() {
         <TransportControls />
       )}
       <span className="flex items-baseline gap-1 whitespace-nowrap">
-        <span className="sr-only text-meta text-muted xl:not-sr-only">Virtual</span>
+        <span className="sr-only text-meta text-muted 2xl:not-sr-only">Virtual</span>
         <time className="tabular font-semibold" dateTime={clock?.now ?? undefined} data-testid="virtual-clock">
           {formatClock(clock?.now)}
         </time>

@@ -101,6 +101,37 @@ test('keyboard: j/k move the selection, Enter opens the symbol, / focuses the fi
   await expect(page.getByRole('heading', { level: 1, name: `Symbol ${back}` })).toBeVisible();
 });
 
+test('inspector: resized by keyboard and pointer, kept over a reload, reset by Home', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('as.e2e.kept')) localStorage.removeItem('as.inspectorWidth');
+  });
+  await openDesk(page);
+  const edge = page.getByTestId('inspector-resize');
+  const pane = page.locator('aside').filter({ has: edge });
+  const width = async () => Math.round((await pane.boundingBox())?.width ?? 0);
+  const start = await width();
+  expect(start).toBeGreaterThan(300);
+  await edge.focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect.poll(width).toBe(start + 64);
+  await expect(edge).toHaveAttribute('aria-valuenow', String(start + 64));
+  const box = await edge.boundingBox();
+  if (!box) throw new Error('resize edge not laid out');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(width).toBe(start + 24);
+  await page.evaluate(() => sessionStorage.setItem('as.e2e.kept', '1'));
+  await page.reload();
+  await expect.poll(width).toBe(start + 24);
+  await page.getByTestId('inspector-resize').focus();
+  await page.keyboard.press('Home');
+  await expect.poll(width).toBe(start);
+  for (let i = 0; i < 40; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await expect.poll(width).toBe(720);
+});
+
 test('tabs, tag filter and the paused sort hint', async ({ page }) => {
   await openDesk(page);
   const lists = page.getByRole('tablist', { name: 'Screener lists' });
