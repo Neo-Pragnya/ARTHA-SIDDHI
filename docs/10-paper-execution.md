@@ -11,16 +11,23 @@ pub trait Broker {
     /// Accept an intent. The order starts as New, or Held if its parent has not filled.
     fn submit(&mut self, intent: OrderIntent, now: Ts) -> Order;
     fn cancel(&mut self, order: OrderId, reason: &str, now: Ts) -> Option<Order>;
+    /// Expire the order (with its held children) at the first minute close at or after `at` — plan expiry.
+    fn set_expiry(&mut self, order: OrderId, at: Ts) -> bool;
     /// Advance by one minute close. Appends order updates and fills in OrderId order.
     fn on_minute(&mut self, ts: Ts, bars: &[(SymbolId, Bar)], quotes: &[(SymbolId, Quote)], liq: &dyn LiquidityLookup, out: &mut Vec<BrokerEvent>);
     fn on_halt(&mut self, halt: &Halt);
     fn on_session_close(&mut self, ts: Ts, out: &mut Vec<BrokerEvent>);      // Day orders expire
+    /// Changes caused by submit and cancel other than the returned order (cascaded child cancels).
+    fn take_events(&mut self, out: &mut Vec<BrokerEvent>);
     fn working(&self) -> &[Order];
     fn order(&self, id: OrderId) -> Option<&Order>;
 }
+pub trait LiquidityLookup { fn sigma_day(&self, s: SymbolId) -> Option<f64>; fn adv20(&self, s: SymbolId) -> Option<f64>; }
 pub enum BrokerEvent { Updated(Order), Filled(Fill) }
 pub struct PaperBroker { /* orders, per-symbol last quote, halt set, config */ }
 ```
+
+`OrderIntent` carries no expiry, so the kernel passes `plan.expiry` with `set_expiry` after submitting the entry. `LiquidityLookup` lives in `artha-exec`; a missing value means zero impact.
 
 A real broker adapter (Phase 2) implements the same trait from the shell side and delivers its events as kernel inputs.
 
@@ -179,6 +186,21 @@ pub struct ExecConfig {
 - **Halts:** nothing fills during a halt; the reopening gap is taken.
 - **Shadow:** on the same bars with unlimited liquidity, the shadow outcome matches the real broker's outcome for a one-share order.
 - **Costs:** the impact formula against hand-computed values; fee rounding.
+
+## 9. Implementation notes (`artha-exec`)
+
+Readings of this page the implementation makes, where the text above leaves a choice:
+
+- **Previous quote.** `half` uses the last quote received before the bar; for a symbol's very first bar, when none exists, the quote delivered with that bar is used. "Mid at decision time" is the last quote known at `submit`; without one, the reference is the limit (or trigger) price, or the fill bar's open for a market order.
+- **Impact price.** `px` in the impact formula is the bar's open.
+- **Range.** Every buy price is clamped into `[l, h]` (a limit traded through that lies above `h` fills at `h`). A sell limit gapped through keeps its limit even below `l` (§3.2, no improvement credited).
+- **Phase 1 kinds.** Fill rules exist for market (both sides), limit (both sides), sell stops and buy stop-limits; a buy stop or a sell stop-limit is rejected at submit.
+- **Sell check.** "Sell quantity not above the position plus working sells" is read as: a sell without a parent may not exceed the broker's position less the remaining quantity of working sells, an OCO group counted once. Bracket children are sized from the parent's fills and are not checked. An `Exit` for shares a bracket protects needs the bracket's children cancelled first.
+- **Triggered stop.** When a stop triggers (§3.3), its OCO siblings are cancelled at once (§3.5 rule 1 also stops the target filling in that bar, whatever the order ids). Its unfilled remainder is a market sell at the following bars' prices (§3.6), which can lie above the stop if the price has recovered; the bar that triggers it never fills above the stop.
+- **Bracket exit before the entry is done.** If a stop or target acts while its entry still works, the entry's remainder is cancelled, so no new shares are bought without protection.
+- **Session close.** Day orders expire, except a working stop-loss, which is carried with the position it protects (§3.7); its triggered remainder sells on the next session's first bars.
+- **`same_bar_stop`** switches §3.5 rule 2 (as §7 says); rule 1 always applies.
+- **Shadow.** Long plans only, first target only. `r = (exit − entry fill) / r_per_share`, gross, one share; excursions as in [11 §2](11-evaluation-and-backtest.md), the entry bar included. A plan still open at session close resolves there: `Timeout` at the last close if entered, otherwise `NotEntered`.
 
 ## References
 

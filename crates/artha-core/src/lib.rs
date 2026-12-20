@@ -31,6 +31,7 @@ pub mod trade;
 pub mod truth;
 
 #[cfg(any(test, feature = "samples"))]
+#[allow(clippy::expect_used)] // test builders: fixed literals that always parse
 pub mod samples;
 
 pub use error::CoreError;

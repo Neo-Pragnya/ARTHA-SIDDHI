@@ -157,6 +157,7 @@ name = "artha-exec"
 version = "0.1.0"
 dependencies = [
  "artha-core",
+ "proptest",
 ]
 
 [[package]]

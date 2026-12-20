@@ -406,9 +406,64 @@ Test modules and macro bodies are skipped.
 
 ### `src/lib.rs` — `artha-eval` — trade and run metrics, attribution, calibration and truth reports.
 
-## artha-exec (`crates/artha-exec`, 0 items)
+## artha-exec (`crates/artha-exec`, 41 items)
+
+### `src/broker.rs` — The broker contract (docs/10 §1): the trait, its events and the liquidity inputs of the cost model.
+- enum `BrokerEvent` — What a broker reports: an order changed, or an execution happened.
+- fn `BrokerEvent::order_id(&self) -> OrderId` — The order this event is about.
+- trait `LiquidityLookup` — Daily volatility and average volume per symbol, the inputs of the impact law (docs/10 §4).
+- struct `NoImpact` — A lookup that knows nothing: every fill has zero impact.
+- struct `LiquidityTable` — A fixed table of `(sigma_day, adv20)` per symbol.
+- fn `LiquidityTable::set(&mut self, symbol: SymbolId, sigma_day: f64, adv20: f64)` — Sets `sigma_day` (decimal) and `adv20` (shares) for a symbol.
+- trait `Broker` — A broker: the paper simulator in Phase 1, a real adapter in the shell later (docs/10 §1).
+
+### `src/halts.rs` — Which symbols are halted during a minute (docs/10 §3.7).
+- struct `HaltBook` — Known halts per symbol. A bar `[ts − 1 min, ts)` is halted when it overlaps `[start, end)`.
+- fn `HaltBook::record(&mut self, halt: &Halt)` — Records a halt start (`end = None`) or its end (matched to the open halt with the same start).
+- fn `HaltBook::is_halted(&self, symbol: SymbolId, ts: Ts) -> bool` — True when the minute bar closing at `ts` overlaps a halt of `symbol`.
+- fn `HaltBook::prune(&mut self, ts: Ts)` — Forgets halts that ended before the bar closing at `ts` began.
 
 ### `src/lib.rs` — `artha-exec` — broker trait, order state machine, the paper broker and its fill model.
+- mod `broker`
+- mod `halts`
+- mod `paper`
+- mod `rules`
+- mod `shadow`
+
+### `src/paper/mod.rs` — The paper broker: order state machine, brackets, OCO, expiry and the fill model (docs/10 §2–4).
+- struct `PaperBroker` — The Phase 1 simulator behind the [`Broker`] trait; pure and deterministic.
+- fn `PaperBroker::new(cfg: ExecConfig) -> Self` — An empty broker with the given fill and cost parameters.
+- fn `PaperBroker::config(&self) -> &ExecConfig` — The fill and cost parameters.
+- fn `PaperBroker::position(&self, symbol: SymbolId) -> i64` — Net shares held in `symbol` according to this broker's fills (and [`Self::set_position`]).
+- fn `PaperBroker::set_position(&mut self, symbol: SymbolId, qty: i64)` — Sets the shares held in `symbol` (a position carried in from an earlier session); used by
+- fn `PaperBroker::finished(&self) -> &[Order]` — Terminal orders in `OrderId` order.
+
+### `src/paper/step.rs` — One minute close of the paper broker: the fill loop of docs/10 §3.
+
+### `src/paper/validate.rs` — Validation of an intent at submission (docs/10 §2).
+
+### `src/rules.rs` — The fill rules of docs/10 §3 as pure functions of one bar. Prices are dollars.
+- const `PX_EPS: f64` — Price tolerance of every comparison, dollars.
+- struct `BarView` — One bar as an order sees it: open, high, low, close and the previous quote's half-spread.
+- fn `BarView::new(bar: &Bar, half: f64) -> Self` — The view of `bar` with half-spread `half` (negative or non-finite becomes 0).
+- fn `BarView::clamp(&self, side: OrderSide, px: f64) -> f64` — `px` kept inside what the bar allows: a buy within `[l, h]`, a sell not above `h`.
+- fn `stop_slip(stop: f64, cfg: &ExecConfig) -> f64` — Extra slippage of a stop filled inside the bar, dollars: `S × stop_slippage_bps / 1e4`.
+- fn `market(side: OrderSide, b: &BarView, imp: f64) -> f64` — §3.1 market: buy `min(h, o + half + imp)`, sell `max(l, o − half − imp)`.
+- fn `limit(side: OrderSide, px: f64, b: &BarView, imp: f64) -> Option<f64>` — §3.2 limit at `px`: marketable at the open, or traded through by a tick; a touch does not fill.
+- fn `stop_triggered(stop: f64, b: &BarView) -> bool` — True when a sell stop at `stop` triggers in this bar (`l ≤ S`, which includes a gap through).
+- fn `stop_sell(stop: f64, b: &BarView, imp: f64, slip: f64) -> Option<f64>` — §3.3 stop-loss sell at `stop`: a gap fills at the open, a trigger inside the bar at the stop
+- fn `stop_sell_inside(stop: f64, b: &BarView, imp: f64, slip: f64) -> f64` — §3.3 price of a stop triggered inside the bar: `max(l, S − half − imp − slip)` (also §3.5 rule 2).
+- enum `StopLimitResult` — Result of a stop-limit buy on one bar (§3.4).
+- fn `stop_limit_buy(trigger: f64, limit: f64, b: &BarView, imp: f64) -> StopLimitResult` — §3.4 stop-limit buy, trigger `trigger`, limit `limit ≥ trigger`.
+
+### `src/shadow.rs` — The shadow tracker (docs/10 §6): resolves every proposed plan, funded or not, with the fill
+- struct `ShadowTracker` — Follows proposed long plans to a [`PlanResolution`]; output in `PlanId` order.
+- fn `ShadowTracker::new(cfg: ExecConfig) -> Self` — An empty tracker; only `stop_slippage_bps` and `same_bar_stop` of `cfg` matter here.
+- fn `ShadowTracker::track(&mut self, plan: &TradePlan, now: Ts) -> bool` — Starts following `plan`, proposed at `now`; it can enter from the next minute close.
+- fn `ShadowTracker::open(&self) -> usize` — Plans not yet resolved.
+- fn `ShadowTracker::on_halt(&mut self, halt: &Halt)` — A halt starts or ends.
+- fn `ShadowTracker::on_minute(&mut self, ts: Ts, bars: &[(SymbolId, Bar)], quotes: &[(SymbolId, Quote)],…` — Advances by one minute close and appends the plans resolved at `ts`.
+- fn `ShadowTracker::on_session_close(&mut self, ts: Ts, out: &mut Vec<PlanResolution>)` — Session close: entered plans time out at their last close, the others are not entered.
 
 ## artha-market (`crates/artha-market`, 184 items)
 
