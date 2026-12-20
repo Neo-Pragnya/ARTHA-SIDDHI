@@ -28,7 +28,7 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 |---|---|---|
 | GET | `/health` | `{ "ok": true, "version": "…" }` |
 | GET | `/meta` | `version`, `feature_schema`, `market_model_version`, `active_run` (`run_id`, `status`, `mode`, `clock`, `sessions_done`, `sessions`, `truth_revealed`, or `null`), `universe_size`, `calendar` (`first_day`, `last_day`), `notice` (the synthetic-market sentence; a second sentence for an exercise run) and `exercise` (the active run, or without one the server's preset, is an exercise run) |
-| GET | `/metrics` | `step_ms_p50`, `step_ms_p99`, `steps`, `events`, `events_per_sec`, `queue_depth`, `store_lag_events`, `clients`, `clients_dropped`, `backtests_running` |
+| GET | `/metrics` | `step_ms_p50`, `step_ms_p99`, `steps`, `events`, `events_per_sec`, `queue_depth`, `store_lag_events`, `clients`, `clients_dropped`, `backtests_running`, and `stages`: one row per kernel stage in pipeline order (`stage`, `count`, `total_ms`, `p50_ms`, `p99_ms`) over everything the process has run, paper and backtest |
 | GET | `/config/defaults` | The sections a new run starts from: `market`, `policy`, `strategies`, `siddhi`, `screener`, plus `burn_in_sessions` (5) and `preset` (the server's `--preset`, or `null`) |
 | GET | `/openapi.json` | The contract |
 
@@ -127,7 +127,7 @@ The regime's state probabilities are a filtered model posterior ([07 §2](07-sid
 | GET | `/runs/{id}/evaluation/groups?by=strategy\|bucket\|regime\|thesis\|exit_reason\|day` | `GroupStats[]` |
 | GET | `/runs/{id}/evaluation/calibration` | `CalibrationReport` |
 | GET | `/runs/{id}/truth/report` | `TruthReport`: inference scored against the hidden labels |
-| GET | `/runs/{id}/truth/symbols/{ticker}?day=` | The hidden labels for one symbol-day, **only for days the clock has passed** (409 otherwise, unless `?reveal=true` in a paper run, which marks the run as `truth_revealed`) |
+| GET | `/runs/{id}/truth/symbols/{ticker}?day=` | The hidden labels for one symbol-day, **only for days the clock has passed** (409 otherwise, unless `?reveal=true` in a paper run, which marks the run as `truth_revealed`; the mark is stored and survives a restart) |
 | POST | `/backtests` | `{ "seeds": [1,2,3] \| { "from": 1, "count": 20 }, "sessions": 20, "label": "…", "starting_cash": …?, "start_day": …?, "burn_in_sessions": 5?, "preset": "exercise"?, "market"/"policy"/"strategies"/"siddhi"/"screener": {…}? }` → `202` with `{ "report_id": "…" }`; 1 to 1,000 seeds; runs on the worker pool |
 | GET | `/backtests` | `BacktestListItem[]`: `report_id`, `label`, `status` (`queued`, `running`, `completed`, `failed`), `seeds_total`, `seeds_done`, `seeds` (same as `seeds_total`), `net_median`, `expectancy_r`, `error`; queued and running ones first on the first page |
 | GET | `/backtests/{report_id}` | `BacktestReport` (`409` with `{ seeds, seeds_done }` in `details` while it runs). `equity_band` holds one point per reported session, `{ day_index, p05, p50, p95 }`: session-close equity ÷ starting cash across the seeds that have that session (`day_index` 0 = the first session) |
@@ -202,8 +202,10 @@ Breaking changes go to `/api/v2`. Additive fields do not bump the version. `arth
 
 ## 12. Changes after the first draft
 
-WP-31 built the API with these differences from the first draft of this page, all written above: the `symbol`, `portfolio`, `regime` and `alerts` frame types and payloads, the snapshot-on-subscribe frames, `pong` and `heartbeat` frames, `status` in the clock body, `start_day` and headless `backtest` runs in `POST /runs`, `stop` giving `interrupted`, the malformed-input rule, the remote-bind token, and `artha openapi --out`. The backtest `config_hash` is the run config hash computed with `seed = 0`, so every seed of a report shares it. `truth_revealed` is held in memory for the active run and is not stored.
+WP-31 built the API with these differences from the first draft of this page, all written above: the `symbol`, `portfolio`, `regime` and `alerts` frame types and payloads, the snapshot-on-subscribe frames, `pong` and `heartbeat` frames, `status` in the clock body, `start_day` and headless `backtest` runs in `POST /runs`, `stop` giving `interrupted`, the malformed-input rule, the remote-bind token, and `artha openapi --out`. The backtest `config_hash` is the run config hash computed with `seed = 0`, so every seed of a report shares it. (`truth_revealed` was then held in memory only; WP-42 stores it.)
 
 WP-32 added `burn_in_sessions` and `preset` to `POST /runs` and `POST /backtests`, `RunInfo.burn_in`, the `shadow` filter of `GET …/plans`, and the shadow plan and burn-in fields of the core types ([contract-changes.md](plan/contract-changes.md)).
 
 WP-33 added the console's needs: `ticker` on plan, order, fill, trade and position items; `qty` and `binding` on plan items; `day=` on plans and abstentions; `symbol=` on fills and trades; `top_pattern` as `{ kind, prob }` (replacing `top_pattern` + `top_pattern_p`); `rv_pace` in `/indicators` and the table of `set=` keys; the manual-order `client_ref`; `pending_settlements` in `PortfolioSnapshot`; `net_pnl` and `trades` on run list items; `seeds_total` on backtest list items; `equity_band` in `BacktestReport`; `every=day`; the sign of the loss checks; `burn_in_sessions` and `preset` in `/config/defaults` and `exercise` in `/meta`. The WebSocket channels are unchanged; the `portfolio` channel carries `pending_settlements` with the rest of the snapshot.
+
+WP-42 (acceptance) added `truth_revealed` to `RunInfo`, stored with the run (store migration 3) and set the first time a run's truth is revealed; `stages` to `/metrics`; and made a backtest report's across-seed `expectancy_r` and `sharpe` `null` when no seed has a value (they were a spread of zeros) ([contract-changes.md](plan/contract-changes.md)).

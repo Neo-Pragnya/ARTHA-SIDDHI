@@ -6,7 +6,7 @@ This page takes you from a fresh clone to a paper session in the console and a h
 > ARTHA SIDDHI runs on a **synthetic market**: every price is generated from a seed on your machine. There is no real data, no broker connection and no live trading in Phase 1. Nothing it shows is investment advice, and a result on the synthetic market says nothing about profit in a real one.
 
 > [!NOTE]
-> Phase 1 is still being built. The server, the `artha` command and the API exist on `phase-1`; the console screens are being connected to the real server on their own branch (`int/web`), so on `phase-1` the server answers `/` with a "console not built" page and the API is the way in. The [acceptance pass](../plan/work-packages.md#wp-42-acceptance) confirms every command on this page.
+> Every command on this page was run as written, from a fresh shell, in the [Phase 1 acceptance pass](../plan/reports/wp-42.md). The console is embedded in the `artha` binary when `web/dist` exists at build time; `make run` builds it first. If you build the binary yourself without `web/dist`, `/` answers with a "console not built" page and only the API is available.
 
 ## 1. Prerequisites
 
@@ -32,13 +32,13 @@ make check       # cargo fmt --check, clippy with warnings as errors, cargo test
 
 `make check` compiles the whole Rust workspace and runs its tests, so the first run takes several minutes. Every target puts `~/.cargo/bin` on the `PATH` itself.
 
-The console has its own check, which needs `web/` (it arrives with the console work packages):
+The console has its own check (it runs `npm ci` in `web/` on first use):
 
 ```bash
 make web-check   # Biome, TypeScript, Vitest inside web/
 ```
 
-`make gate` runs every check that exists today and lists the ones that are not available yet.
+`make gate` runs every check: `check`, `web-check`, `contracts`, `determinism`, `e2e` (the browser tests, on port 8797) and `docs-site`. On a laptop a first run from a fresh clone takes about 17 minutes.
 
 ## 3. Start the server and open the console
 
@@ -46,7 +46,7 @@ make web-check   # Biome, TypeScript, Vitest inside web/
 make run
 ```
 
-`make run` builds the console when `web/` has one (otherwise it says so), then starts the server in release mode. The default address is `http://127.0.0.1:8787`, set by `server.bind` in [`config/artha.toml`](configuration.md#arthatoml-the-server-process). The server binds only to the loopback address unless remote access is explicitly allowed and an access token is set ([02 §13](../02-architecture.md#13-security-in-phase-1)).
+`make run` installs the console's packages (`npm ci`), builds the console, then builds and starts the server in release mode (Ctrl-C stops it). The default address is `http://127.0.0.1:8787`, set by `server.bind` in [`config/artha.toml`](configuration.md#arthatoml-the-server-process). The server binds only to the loopback address unless remote access is explicitly allowed and an access token is set ([02 §13](../02-architecture.md#13-security-in-phase-1)).
 
 The same thing without `make`:
 
@@ -55,7 +55,7 @@ cargo run --release -p artha -- serve                      # default runs
 cargo run --release -p artha -- serve --preset exercise    # every new run that names no preset uses the exercise preset
 ```
 
-`artha serve` also takes `--bind <address>`, `--config <dir>` (default `config`) and `--data-dir <dir>`.
+`artha serve` also takes `--bind <address>`, `--config <dir>` (default `config`) and `--data-dir <dir>`. Any key of `config/artha.toml` can also be set from the environment, for example `ARTHA__SERVER__BIND=127.0.0.1:9000 cargo run --release -p artha -- serve`.
 
 Open `http://127.0.0.1:8787` in a browser. The console opens on **Desk**. Every screen shows a `SYNTHETIC` badge in the top bar, because every API response carries `meta.synthetic = true` ([04 §1](../04-api.md#1-conventions)).
 
@@ -75,6 +75,8 @@ curl -s -X POST http://127.0.0.1:8787/api/v1/runs \
 curl -s -X POST http://127.0.0.1:8787/api/v1/runs/current/clock \
   -H 'content-type: application/json' -d '{"action":"play","speed":60}'
 ```
+
+The speeds are 1, 10, 60, 300 and 600; `"speed":0` runs unpaced, as fast as the machine allows. Clock actions are `play`, `pause`, `step` and `stop`.
 
 The `POST /runs` answer comes after the run's **burn-in sessions** (5 by default) have been stepped: sessions before the first reported one in which the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled. Add `"burn_in_sessions": 0` for a cold start, or `"preset": "exercise"` for an exercise run (below). `GET /api/v1/runs/current` shows the burn-in summary in `burn_in` once the first reported step has run.
 
@@ -102,6 +104,8 @@ artha backtest --seeds 1..20 --sessions 20
 | `--burn-in-sessions N` | burn-in sessions before the first reported session (0 = none) | 5 |
 | `--preset exercise` | the exercise preset (tests the machinery, not a strategy) | none |
 | `--json` | print the whole report as JSON | off |
+| `--timing` | after the report, print the wall time spent in each pipeline stage | off |
+| `--keep-events` | store every event of each seed's run (plans, abstentions, decisions, orders), so the run can be followed in the API and the console; without it a backtest stores trades, session summaries and session-close portfolio rows | off |
 | `--config DIR`, `--data-dir DIR` | configuration directory, data directory | `config`, `data_dir` of `artha.toml` |
 
 Other configuration values are changed in the files under `config/` ([Configuration](configuration.md)).
@@ -112,7 +116,7 @@ From a clone, before installing the binary, put `cargo run --release -p artha --
 cargo run --release -p artha -- backtest --seeds 1..3 --sessions 3 --universe 50
 ```
 
-The command prints a short table per seed (net return, trades, expectancy, drawdown) and the spread across seeds, and stores a report you can open in **Lab → Backtests**. A backtest can also be started from the console or with `POST /api/v1/backtests` ([04 §8](../04-api.md#8-evaluation-truth-backtests)).
+The command prints a short table per seed (trades, net return, expectancy, drawdown; expectancy reads `n<30` below 30 trades) and the spread across seeds, and stores a report you can open in **Lab → Backtests**. A backtest can also be started from the console or with `POST /api/v1/backtests` ([04 §8](../04-api.md#8-evaluation-truth-backtests)).
 
 Two rules keep backtests honest ([13 §5](../13-testing-and-gates.md#5-rules-that-prevent-self-deception)):
 
@@ -138,8 +142,8 @@ Everything a run writes goes under the data directory, `data/` by default (`data
 | Path | What it holds |
 |---|---|
 | `data/artha.db` | the SQLite database: runs and their resolved configuration, plans, decisions, orders, fills, ledger entries, trades, evaluation, daily inference and screener snapshots, backtest reports ([02 §8](../02-architecture.md#8-storage)) |
-| `data/runs/<run_id>/` | large run artefacts: the full output-event stream when kept, the backtest report as JSON |
-| `data/logs/` | structured JSON logs, one span per pipeline stage with run, symbol and plan identifiers ([02 §12](../02-architecture.md#12-observability)) |
+| `data/runs/<report_id>/report.json` | each backtest report as JSON (the CLI prints the path on its `file` line) |
+| `data/logs/artha.log` | structured JSON log lines (when `log.json_file = true`), each inside a `run` span with the run id and seed. At the default level it holds only warnings and start-up lines; `RUST_LOG=info,artha_engine::event=debug` adds one line per decision-chain event ([Debugging](debugging.md#debug-logging-and-per-stage-timing), [02 §12](../02-architecture.md#12-observability)) |
 
 Bars and quotes are **not** stored. A run's market is a pure function of its market configuration and seed, so the server regenerates it when you open a stored run. That keeps a 200-symbol, 60-session run to a database of a few megabytes.
 
@@ -150,5 +154,6 @@ To start again from nothing, stop the server and delete `data/`.
 - [Concepts](concepts.md): what each stage of the pipeline does and the words the console uses.
 - [Console tour](console-tour.md): one section per screen.
 - [Configuration](configuration.md): the files in `config/` and the settings worth knowing.
+- [Debugging](debugging.md): following a plan, reproducing a run, logs and timing.
 - [Glossary](glossary.md).
 - The specification, starting with [vision and scope](../01-vision-and-scope.md) and [architecture](../02-architecture.md).

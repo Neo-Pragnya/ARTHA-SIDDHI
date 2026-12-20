@@ -109,7 +109,7 @@ pub fn allocate(plans: &[&TradePlan], pf: &PortfolioView<'_>, liq: &[Liquidity],
 pub fn evaluate(subject: &GateInput<'_>, pf: &PortfolioView<'_>, mkt: &MarketView<'_>, policy: &Policy, state: &mut GateState) -> RiskDecision;
 ```
 
-Every check runs every time (no short circuit) so the decision shows the whole picture; `approved` is true only when all pass. `value` and `limit` are recorded for each.
+Every check runs every time (no short circuit) so the decision shows the whole picture; `approved` is true only when all pass. `value` and `limit` are recorded for each, in the check's own unit: fractions of equity for `DailyLossLimit` and `DrawdownLimit`; dollars for `InsufficientCash`, `BucketEnvelope`, `PositionCap`, `SymbolConcentration`, `SectorCap`, `GrossExposure` and `OpenRisk` (the table below states their limits as fractions of equity; the gate records the dollar amounts those fractions give); shares for `LiquidityCap` and `ZeroQuantity`; seconds for `StaleData`; a count for `MaxOpenPositions`.
 
 **Sign of the loss checks.** Both loss checks state a loss as a positive fraction against a positive limit, and a check passes when `value ≤ limit`: the daily check compares the day's loss as a fraction of start-of-day equity with `max_daily_loss`, the drawdown check the drawdown from peak equity with `max_drawdown`. The comparison itself is made in integer micro-dollars (`floor(limit × equity)`), so the boundary is exact. The limit actions below trigger only past the limit (`>`), so at exactly the limit the gate passes and nothing is blocked. (Until WP-33 the daily check recorded `day_pnl / equity_at_open` against `−max_daily_loss` and passed strictly below the limit.)
 

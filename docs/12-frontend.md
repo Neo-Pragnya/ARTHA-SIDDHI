@@ -139,7 +139,7 @@ All in `tokens/tokens.css`, prefixed `--as-`, mirrored in `tokens.json`. Compone
 
 - **Global bar:** environment badge from the run's mode (`SYNTHETIC · PAPER` or `SYNTHETIC · BACKTEST`; viewing any stored run makes the whole console read-only and tints the bar), an `EXERCISE` badge beside it for as long as the run in view is an exercise run (`strategies.min_edge_r < 0`; its tooltip and screen-reader text carry the exercise notice), run id, transport controls, speed, virtual clock, current bucket chip, headline portfolio figures, kill switch, command menu.
 - **Rail:** 56 px, icon and short label, one item per screen; the active item has a marker, not only colour.
-- **Inspector:** right-hand panel 360–420 px on Desk, Plans and Orders (`ui/inspector.tsx`); resizable; collapses to a non-modal drawer below 1280 px that opens on selecting a row, Enter or its "Show …" button, and closes with Escape or Close, returning focus.
+- **Inspector:** right-hand panel 360–420 px on Desk, Plans and Orders (`ui/inspector.tsx`); resizable from 320 to 720 px by dragging its left edge or, with the edge focused (a `separator`), by the arrow keys (16 px, Shift for 64 px), Home or a double-click resetting it; the width is kept in `localStorage`; collapses to a non-modal drawer below 1280 px that opens on selecting a row, Enter or its "Show …" button, and closes with Escape or Close, returning focus.
 - Viewing a stored run: `?run=run_…` on any URL switches the console to that run; without it the active paper run is used.
 
 ## 5. Real-time handling
@@ -165,7 +165,7 @@ Three columns: **screener** (left, 44%), **chart** (centre), **inspector** (righ
 
 ### 6.2 Symbol
 
-Full-width chart with timeframe switch (1m, 5m, 15m, 1D) and panes (volume, RSI, probability history of the top hypothesis, realised-variance pace). RSI and the pace are the engine's indicator series (`rsi`, `rv_pace`); the pace pane says so, and says why it is empty for a stored run or daily bars. Below: tabs **Features** (the whole `FeatureSet` as a grouped table with missing/stale marks), **Plans**, **Trades**, **Catalysts**, **Truth** (after the session, or on explicit reveal: the hidden day type and episode next to what inference said, with lead time).
+Full-width chart with timeframe switch (1m, 5m, 15m, 1D) and panes (volume, RSI, probability history of the top hypothesis, realised-variance pace). RSI and the pace are the engine's indicator series (`rsi`, `rv_pace`); the pace pane says so, and says why it is empty for a stored run or daily bars. Below: tabs **Features** (the whole `FeatureSet` as a grouped table with missing/stale marks), **Plans**, **Trades**, **Catalysts**, **Truth** (after the session, or on explicit reveal: the hidden day type and episode next to what inference said, with lead time). A run whose truth was revealed before its sessions were over carries a `TRUTH` badge in the top bar and a "truth revealed" line on Evaluation, also after a restart.
 
 ### 6.3 Plans
 

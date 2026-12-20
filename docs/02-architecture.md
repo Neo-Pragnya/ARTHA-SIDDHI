@@ -212,8 +212,8 @@ Measured with `criterion` on the development machine; a regression of more than 
 
 ## 12. Observability
 
-- `tracing` spans per stage with run, symbol and plan identifiers; JSON logs to `data/logs/`.
-- `/api/v1/metrics`: step duration histogram per stage, events per second, queue depths, WebSocket clients, store lag.
+- `tracing` spans: a `run` span (run id, seed) around every step of a paper run and every backtest seed, and inside it one debug-level span per kernel stage (target `artha_engine::stage`: `session_open`, `broker`, `manage`, `features`, `screen`, `infer`, `propose`, `allocate`, `gate`, `checkpoints`, `limits`, `session_close`). Output events are logged at target `artha_engine::event`: the decision chain (plans, abstentions, allocations, risk decisions, orders, fills, trades, resolutions, kill switch, data faults) at debug, the rest at trace, each with `seq`, `ts`, `kind` and the body as JSON. Plan and symbol identifiers are in those bodies, not in span fields. JSON logs go to `data/logs/artha.log`; `RUST_LOG=info,artha_engine::event=debug` turns the event lines on. Logging has no effect on output.
+- Stage spans are timed whatever the log level (`artha_api::stage_times`). `/api/v1/metrics` gives step p50 and p99, `stages` (count, total, p50, p99 per stage), events per second, queue depth, WebSocket clients and store lag; `artha backtest --timing` prints the stage table.
 - Every output event carries the versions that produced it: `policy_version`, `strategy_version`, `model_version`, `feature_schema`.
 
 ## 13. Security in Phase 1

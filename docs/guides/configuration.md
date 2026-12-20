@@ -17,7 +17,7 @@ All default settings live in TOML files in the repository's `config/` folder. Th
 | [`policy.toml`](#policytoml-risk-capital-and-costs) | risk limits, buckets, sizing, execution costs | yes |
 
 - **Environment overrides.** Any key can be overridden with an environment variable named `ARTHA__SECTION__KEY`, for example `ARTHA__SERVER__BIND=127.0.0.1:9000` ([02 §9](../02-architecture.md#9-configuration)).
-- **Per run.** A new run takes the defaults; the console's *New paper run* form, the body of `POST /api/v1/runs` and `artha backtest --set section.key=value` can override sections or single values for that run only.
+- **Per run.** A new run takes the defaults; the console's *New paper run* form, and the body of `POST /api/v1/runs` or `POST /api/v1/backtests` can override sections or single values for that run only. The `artha backtest` command has flags for the seed, session, universe, start-day, burn-in and preset values; for any other value, edit a copy of `config/` and pass it with `--config <dir>`, or set an `ARTHA__SECTION__KEY` variable.
 - **The configuration hash.** The full resolved configuration is stored with each run and hashed into `config_hash`. Changing any value gives a new hash, and results from different hashes are never merged silently. The console shows the hash in Lab and Settings.
 - **Versions.** Each file has a `version` key. It is reported with every output (for example `policy_version`, `model_version`) so a result can be traced to the settings that made it.
 

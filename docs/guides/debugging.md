@@ -1,0 +1,251 @@
+# Debugging
+
+This page is for the moment something looks wrong: a run that never trades, a number that does not add up, a screen that disagrees with the API. It says where things are, how to reproduce a run exactly, how to follow one plan from candidate to trade, and which switches give more detail. Every command and output on this page was run on `phase-1` during the [Phase 1 acceptance pass](../plan/reports/wp-42.md); the output is trimmed, never edited.
+
+> [!IMPORTANT]
+> Everything here is about a **synthetic market** generated on your machine. A result, a trade or a calibration number on it says something about the code and the generator, not about any real market, and nothing on this page is investment advice.
+
+## 1. Starting, stopping, and where things are
+
+| What | Command |
+|---|---|
+| Console and server, release build | `make run` (runs `npm ci` and builds `web/dist`, then `cargo run --release -p artha -- serve`; Ctrl-C stops it) |
+| Server only, exercise preset for new runs | `cargo run --release -p artha -- serve --preset exercise` |
+| A second server next to the first | `ARTHA__SERVER__BIND=127.0.0.1:9000 cargo run --release -p artha -- serve --data-dir /some/other/dir` |
+| Headless backtest | `cargo run --release -p artha -- backtest --seeds 1..3 --sessions 20` |
+| Stored backtest reports | `cargo run --release -p artha -- report` (list) or `… report <report_id>` |
+| One symbol's minute bars, as CSV | `cargo run --release -p artha -- gen --seed 7 --sessions 1 --symbol <TICKER>` |
+
+The server answers `GET /api/v1/health` as soon as it listens (413 ms after start in the acceptance pass). It binds to `127.0.0.1:8787` by default and refuses a non-loopback address unless `server.allow_remote = true` and an access token are both set.
+
+| Path (under `data_dir`, default `data/`) | Holds |
+|---|---|
+| `artha.db` (plus `-wal`, `-shm`) | SQLite: runs with their full resolved configuration, plans, abstentions, allocations, decisions, orders, fills, ledger, positions, trades, portfolio snapshots, screener and inference rows, resolutions, truth, summaries and backtest reports |
+| `runs/<report_id>/report.json` | each backtest report as JSON; the CLI prints the path on its `file` line |
+| `logs/artha.log` | JSON log lines (when `log.json_file = true`); see [§6](#6-debug-logging-and-per-stage-timing) |
+
+Bars and quotes are never stored: a run's market is a pure function of its configuration and seed, and the server regenerates it when a stored run is opened. To start from nothing, stop the server and delete `data/`.
+
+> [!NOTE]
+> A **backtest** stores, by default, only each seed's trades, session summaries and session-close portfolio rows, so `GET /runs/<backtest run id>/plans` is empty. To follow a plan, run the backtest with `--keep-events`, or use a paper run (it stores everything) with the same seed and configuration.
+
+## 2. Reproducing a run from its seed and configuration hash
+
+A run is a pure function of its resolved configuration, which includes the seed. `GET /api/v1/runs/{id}` returns the whole configuration and its `config_hash`; the same body to `POST /runs` gives the same hash and the same run, at any speed and with any pausing.
+
+```bash
+curl -s -X POST http://127.0.0.1:8787/api/v1/runs -H 'content-type: application/json' \
+  -d '{"mode":"paper","seed":7,"sessions":3,"label":"guide default"}'
+# → "id":"run_aancsjzllyia", … "config_hash":"ebec6eea0788d2adf34ee69657b97f245028775d9f2c04fadeec751794344241"
+curl -s -X POST http://127.0.0.1:8787/api/v1/runs/current/clock -H 'content-type: application/json' \
+  -d '{"action":"play","speed":0}'
+```
+
+Running the same body again gave `run_aancsjzuysib` with the same `config_hash`, and both runs' plans (four, shadow plans included) hashed to the same value. Two things to keep in mind:
+
+- The hash covers every section of `market.toml`, `screener.toml`, `siddhi.toml`, `strategies.toml` and `policy.toml`, plus `start_day`, `sessions`, `burn_in_sessions` and `starting_cash`. A changed file under `config/` changes the hash, so a stored run is reproducible only with the configuration stored with it, not with whatever `config/` holds today. Copy the `config` object of `GET /runs/{id}` into the body (sections are accepted whole) to rebuild it exactly.
+- A backtest report's `config_hash` is computed with `seed = 0`, so every seed of one report shares it. Each seed's own run (listed under `GET /runs`) carries its seed.
+
+## 3. Following one plan from candidate to trade
+
+### In the console
+
+1. **Desk.** The screener lists the scan's candidates; `P` marks a symbol with a plan. Select it: the inspector shows the regime, the day-type hypotheses with their calibration status, and the symbol's plans. Drag the inspector's left edge (or focus it and use the arrow keys) to widen it.
+2. **Plans.** Select the plan's row. The inspector shows its **trail**: plan, allocation (the quantity and the **binding** bound), risk decision (every check, failed ones first), orders, fills and the trade result.
+3. **Orders.** The entry, the stop loss and the take profit, their relations (one cancels the other) and each fill with its reference price and slippage.
+4. **Symbol**: the chart with the plan's markers, and the **Truth** tab for sessions the clock has passed.
+
+### Through the API
+
+`GET /runs/{id}/plans/{plan_id}` returns the whole chain in one answer: `plan`, `allocation`, `decision`, `orders`, `fills`, `trade` and `resolution`. From the exercise run `run_aancsjxsobqa` (seed 7, 5 sessions, 200 symbols; run ids are made from the wall clock, so yours differ, but the same body gives the same plans, ids and prices):
+
+```bash
+R=run_aancsjxsobqa; U=http://127.0.0.1:8787/api/v1/runs/$R
+curl -s "$U/trades" | jq '.data[0] | {id, plan, ticker, qty, entry_px, exit_px, net, r, exit_reason}'
+```
+
+```json
+{ "id": 5, "plan": 27, "ticker": "ZETF", "qty": 670, "entry_px": 14.95, "exit_px": 15.05,
+  "net": 66.608458, "r": 1.4202229850746266, "exit_reason": "session_end" }
+```
+
+```bash
+curl -s "$U/plans/27" | jq '.data | {plan: .plan | {id, strategy, bucket, status, entry, stop_px, targets},
+  allocation: .allocation | {qty, binding, qty_by_risk, qty_by_position_cap, qty_by_bucket},
+  approved: .decision.approved, orders: [.orders[] | {id, role: .intent.role, status, filled_qty, avg_px}],
+  fills: [.fills[] | {order, qty, px, ref_px, slippage_bps}], resolution}'
+```
+
+```text
+plan        id 27, range_break_long v1, bucket afternoon, status closed,
+            entry stop_limit trigger 14.94 limit 14.95, stop_px 14.87, target 15.08 (frac 1.0)
+allocation  qty 670, binding position_cap (qty_by_risk 2379, qty_by_position_cap 670, qty_by_bucket 910)
+decision    id 8, approved true, 2025-01-07T19:25 (every check passed)
+orders      13 entry filled 670 @ 14.95 (19:27); 14 stop_loss and 15 take_profit cancelled (reason "exit: SessionEnd");
+            19 exit filled 670 @ 15.05 (20:51)
+fills       7: buy 670 @ 14.95, ref 14.93, 13.4 bps; 10: sell 670 @ 15.05, ref 15.07, 13.3 bps, fees 0.391542
+trade       net +66.61, r 1.42, exit_reason session_end, hold 84 min
+resolution  outcome timeout, r 1.714 (the plan's own yardstick, at its time stop, before costs and the session exit)
+```
+
+The trade's `r` (1.42, after slippage and fees, exit at the session close) and the resolution's `r` (1.71, the plan's own price path to its time stop) answer different questions and are not expected to agree. The other list endpoints take filters: `plans?status=&shadow=&strategy=&bucket=&symbol=&day=`, `decisions?approved=&code=`, `orders?status=&symbol=`, `fills?symbol=`, `abstentions?strategy=&code=&day=`, `ledger?kind=`, all with `limit` (at most 500) and `cursor`.
+
+To check the money rather than one plan, replay the ledger: the first entry is the opening deposit of `starting_cash`, the running sum of `amount` must equal `portfolio.cash`, each sale settles on the next trading day, and the sum of each order's fills must equal its `filled_qty`. The acceptance pass did this by hand for two exercise runs; every check held ([report](../plan/reports/wp-42.md#reconciliation)).
+
+## 4. Reading an abstention, a rejection, shadow plans and burn-in
+
+**Abstention.** A setup that was forming but did not become a plan. `code` says which rule stopped it, `detail` lists the evidence with each threshold:
+
+```bash
+curl -s "$U/abstentions?limit=1" | jq '.data[0] | {symbol, as_of, strategy, code, detail: [.detail[] | {key, value, note}]}'
+```
+
+```text
+symbol 120, 2025-01-08T20:40, power_hour_long, code no_setup
+  intraday.ret_open_sigma   0.843  ">= 0.8: pass"
+  intraday.range_pos        1.0    ">= 0.65: pass"
+  intraday.ret_open_sigma   0.843  ">= 1: fail"      ← the stricter of the playbook's two conditions failed
+  intraday.efficiency_30m   0.419  ">= 0.4: pass"
+```
+
+The codes are `not_warm`, `stale_data`, `low_confidence`, `halted`, `no_setup`, `negative_edge`, `outside_bucket`, `regime_blocked`, `costs_exceed_edge` and `burn_in`. A run with only `no_setup` abstentions on its first days is not broken: seed 7 has none of the patterns the playbooks look for on 2 and 3 January 2025 (see the table in [§9](#9-if-you-see-x-look-at-y)).
+
+**Rejection.** A plan the risk gate refused. The failed check names the rule and, for a zero quantity, the bound that left nothing:
+
+```bash
+curl -s "$U/decisions?approved=false&limit=1" | jq '.data[0] | {id, subject, failed: [.checks[] | select(.passed|not)]}'
+# → {"id":7,"subject":{"type":"plan","plan":26},"failed":[{"code":"zero_quantity","passed":false,"value":0.0,"limit":0.0,"binding":"min_notional"}]}
+```
+
+Check values are in the gate's own units: fractions of equity for the loss and drawdown limits, dollars for exposure and open-risk caps, shares for the liquidity cap and the zero quantity ([09 §5](../09-portfolio-and-risk.md)).
+
+**Shadow plans.** Well-formed setups that failed the edge rule (or a per-scan cap). They are never sized (`qty` and `binding` are `null`) and never reach the gate; the engine follows each one as if one share had been bought, and its resolution feeds calibration. List them with `shadow=only` (`include` for both; `true` is refused with a 400). From a default run (`run_aancsjzllyia`):
+
+```bash
+V=http://127.0.0.1:8787/api/v1/runs/run_aancsjzllyia
+curl -s "$V/plans?shadow=only&limit=2" | jq '.data[] | {id, ticker, status, shadow_reason, qty, exp_r_net: .outcome.exp_r_net, p: .outcome.p_target.p}'
+# → {"id":23,"ticker":"ZZPA","status":"shadow","shadow_reason":"costs_exceed_edge","qty":null,"exp_r_net":-0.1589,"p":0.4111}
+# → {"id":22,"ticker":"ZSEA","status":"shadow","shadow_reason":"costs_exceed_edge","qty":null,"exp_r_net":-0.5685,"p":0.4063}
+```
+
+An abstention whose setup was kept as a shadow plan has `plan` set (the console links it); one that was not chosen (the per-scan cap) has `plan: null`. An exercise run has almost no shadow plans, because its edge floor of −1 R lets nearly every setup through.
+
+**Burn-in.** The first `burn_in_sessions` (5) sessions before `start_day` are stepped during `POST /runs` (about 1.8 s for 200 symbols), so calibration starts with data. They are never stored or streamed; their summary is in `GET /runs/{id}`:
+
+```json
+"burn_in": {"sessions": 5, "plans": 19, "entered": 8, "resolved": 19,
+  "by_strategy": [{"strategy": {"id": "orb_long"}, "entered": 3, "target": 1, "stop": 2, "timeout": 0},
+                  {"strategy": {"id": "power_hour_long"}, "entered": 5, "target": 0, "stop": 3, "timeout": 2}]}
+```
+
+`GET /runs/{id}/evaluation/calibration` says how many of its cases came from burn-in (`from_burn_in`) and from shadow plans of the reported sessions (`from_shadow`). `"burn_in_sessions": 0` gives a cold start.
+
+## 5. The exercise preset, and what it does not tell you
+
+`"preset": "exercise"` (or `artha serve --preset exercise`, `artha backtest --preset exercise`) sets the edge floor to −1 R, turns Kelly sizing off and risks a fixed 0.25 % per trade. Nothing else changes. Its run labels start `exercise: ` and every report carries a notice.
+
+It tells you that the machinery works: plans are sized, the gate decides, orders work and fill on the tick, brackets cancel each other, the ledger adds up and sales settle on the next day. It does **not** tell you anything about a strategy: it trades setups the model itself expects to lose on, so its returns, expectancy and Sharpe ratio are meaningless as measures of edge. Use a default run, and held-out seeds 1001–1100 only for a final report, for that.
+
+## 6. Debug logging and per-stage timing
+
+**Log levels.** The server and the CLI read `RUST_LOG` (default `info`, or `log.level` of `artha.toml`). Each run's lines sit inside a `run` span with the run id and seed. Two targets are worth knowing:
+
+| Target | What it adds |
+|---|---|
+| `artha_engine::event=debug` | one line per decision-chain output event: `plan_proposed`, `plan_status_changed`, `abstained`, `allocation_decided`, `risk_decided`, `order_updated`, `filled`, `trade_closed`, `plan_resolved`, `kill_switch_changed`, `data_fault`, each with `seq`, `ts`, `kind` and the event body as JSON |
+| `artha_engine::event=trace` | every other output event too (bars, features, screener rows, inference); very large |
+| `artha_engine::stage=debug` | the per-stage spans as log lines (they are always timed, see below; this only prints them) |
+
+```bash
+RUST_LOG=info,artha_engine::event=debug cargo run --release -p artha -- backtest --seeds 7 --sessions 3 --universe 50 --preset exercise 2>events.txt
+```
+
+```text
+DEBUG run{run=run_aancsjypjvqa seed=7}: output event seq=16202 ts=2025-01-06T20:35:00.000Z kind=abstained
+      body={"as_of":"2025-01-06T20:35:00.000Z","code":"no_setup","detail":[…],"strategy":{"id":"power_hour_long","version":1},"symbol":39,…}
+```
+
+The same lines go to `data/logs/artha.log` as JSON (that 3-session run wrote 4.3 MB). Send the terminal copy to a file (`2>events.txt`) or it scrolls past.
+
+**Per-stage timing.** Every kernel stage runs inside a span (`artha_engine::stage`): `session_open`, `broker`, `manage`, `features`, `screen`, `infer`, `propose`, `allocate`, `gate`, `checkpoints`, `limits`, `session_close`. The process records their wall times whatever the log level.
+
+- `artha backtest … --timing` prints the table after the report:
+
+  ```text
+  stage          count     total ms   share   p50 ms   p99 ms
+  session_open        8         12.5    1.7%   0.5945   3.4455
+  broker           4140         18.8    2.6%   0.0044   0.0070
+  features         4140         18.6    2.5%   0.0044   0.0114
+  screen            588        155.7   21.2%   0.2622   0.3034
+  infer             588        400.7   54.5%   0.6827   0.7283
+  propose           588        118.5   16.1%   0.0511   4.2129
+  …
+  (wall time on the worker threads, summed; the market generation and the store are not stages)
+  ```
+
+- `GET /api/v1/metrics` gives the same rows for everything the server has run since it started, in `stages`, next to `step_ms_p50`, `step_ms_p99`, `events_per_sec`, `queue_depth`, `store_lag_events` and the WebSocket client counts:
+
+  ```json
+  {"stage": "screen", "count": 744, "total_ms": 246.06, "p50_ms": 0.297, "p99_ms": 1.589}
+  ```
+
+The minute-close budget of [02 §10](../02-architecture.md#10-performance-budgets) is per symbol; divide a stage's per-call time by the universe size to compare.
+
+## 7. Tests
+
+| What | Command |
+|---|---|
+| One crate | `cargo test -p artha-exec` (any crate name from `crates/`; add `--test broker` for one file, a test name to filter) |
+| The Rust workspace | `cargo test --workspace` (or `make check`, which adds fmt, clippy and the code map check) |
+| Determinism and look-ahead | `make determinism`: `cargo test --release -p artha-engine --test determinism` (double run over three seeds, stepping units, mixed stepping, **shifted future**: `a_different_future_leaves_the_output_prefix_unchanged`, truth isolation) and `cargo test --release -p artha-api --test determinism` (stepping and pacing through the server) |
+| Ledger and fill properties over 20 seeds × 20 sessions, with the kernel's debug checks on | `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo test --release -p artha-engine --test invariants -- --ignored --nocapture` (several minutes; 1,914 trades and no failure in the acceptance pass) |
+| Console unit tests | `cd web && npm run check` (Biome, TypeScript, Vitest) |
+| Console in a browser against fixtures | `cd web && npx playwright test` (set `AS_E2E_PORT` if 5173 is taken) |
+| Console against the real server | `make e2e` (builds the binary, serves on port 8797 with a data folder under the build directory) |
+| Everything | `make gate` |
+
+In a debug build the kernel checks its own ledger and fill rules after every step and stops the run with a message such as `stop sell fill 60 above its stop` when one fails. That message is the thing to look at first: the step, symbol and order it names are reproducible with the same configuration.
+
+Set `CARGO_TARGET_DIR` to a folder outside the repository if you keep several clones; each build directory grows to tens of gigabytes.
+
+## 8. Regenerating the code map and the API types
+
+- `make codemap` rewrites `CODEMAP.md` from the public items of every crate; `make check` fails while it is out of date.
+- `make contracts` regenerates `web/openapi.json` from the server (`artha openapi --out web/openapi.json`) and `web/src/lib/schema.d.ts` from it (`npm run contracts`), and fails when either was out of date, so commit what it wrote. `cargo run -p artha -- openapi --check` only checks.
+
+## 9. If you see X, look at Y
+
+Built from problems actually met while building and accepting Phase 1.
+
+| You see | Look at |
+|---|---|
+| A run with no plans at all | `GET …/abstentions?code=no_setup`: if every abstention is `no_setup`, the market had no setups (seed 7 has none on its first two days). Run more sessions or another seed. If the codes are `costs_exceed_edge` or `negative_edge`, the model sees no edge: look at `plans?shadow=only`, or use the exercise preset to test the machinery |
+| `POST /runs` takes about two seconds | burn-in (5 sessions) runs inside the request; `"burn_in_sessions": 0` for a cold start |
+| A debug build stops with "… fill … above its stop" or "… below its limit" | the kernel's fill-rule check (`artha-engine/src/limits.rs`, `check_fill_rules`). A stop that triggers inside a bar may fill at a worse price in that bar ([10 §3.6](../10-paper-execution.md)); the check allows that only for the bar that triggered it. Any other case is a broker defect |
+| A cancelled order showing `0 / 0` | an OCO member cancelled because its sibling filled (`reason: oco`) or a child whose parent never filled; the Orders screen adds "sibling filled" or "parent not filled" |
+| Cash that does not reconcile by exactly `starting_cash` | the opening deposit is the first ledger entry; replay from 0, not from `starting_cash` |
+| `GET …/plans` empty for a backtest run | backtests store only trades, summaries and session-close portfolio rows unless run with `artha backtest --keep-events` (a backtest started from the console or `POST /backtests` cannot keep them); use a paper run |
+| `400 … unknown variant 'true'` on `plans?shadow=` | the values are `only`, `exclude` (default) and `include` |
+| `expectancy_r` or `sharpe` is `null` in a backtest report; the CLI prints `n<30` | fewer than 30 trades in every seed; the spread covers only seeds with a value, and none had one |
+| The Truth tab was revealed, but after a restart the run says it was not | runs revealed by a binary older than WP-42 (store migration 0003 added `truth_revealed`) |
+| "console not built" at `/` | the binary was built without `web/dist`; run `make run`, or `cd web && npm ci && npm run build` before `cargo build` |
+| `make run` or `artha serve` fails to bind | another server holds the port: `lsof -nP -iTCP:8787 -sTCP:LISTEN`, or use `--bind` or `ARTHA__SERVER__BIND` |
+| `make e2e` fails before any test | port 8797 in use, or a stale `e2e-data` folder under the build directory |
+| The console's clock frames arrive about ten per second at 600× | the `clock` channel is throttled to 10 per second by design; bar, plan and order frames go out right after each step |
+| Lists that stop at 500 rows | the server's page size; the console says so but cannot page yet (open defect) |
+| Peak memory over 400 MB on a 200-symbol run | known: about 470–500 MB, over the budget (open defect) |
+| Brier score above the base-rate baseline in a report | calibration has too few cases: most `p_target` values are `uncalibrated` or `shrunk` (open, acceptance item A9) |
+| The disk fills during builds | every clone and worktree has its own build directory of tens of gigabytes; share one `CARGO_TARGET_DIR` |
+
+## 10. Known limitations and open questions
+
+From the acceptance pass, the builders' reports and [14 — Roadmap](../14-roadmap.md):
+
+- **Calibration** of `P(target)` does not beat the base rate on held-out seeds (A9): stated probabilities are lower than observed ones (about 0.26 stated against 0.44–0.49 observed), and few cases reach `calibrated`. The regime filter's accuracy beats a uniform guess, but its log loss is far worse than uniform (overconfident).
+- **Memory**: a 200-symbol run peaks at about 470–500 MB against the 400 MB budget.
+- **Paging**: the console stops at the server's 500-row page.
+- **`rv_pace`** is `null` for stored runs; only the active run has the day's forecast.
+- **`breakeven_at_r`** is not implemented (off by default).
+- Only the command line can keep every event of a backtest (`--keep-events`); a backtest started from the console or `POST /backtests` stores the summary rows only.
+- `session_open` takes about half of the kernel's time in a paper run (about 10 ms per session for 200 symbols, 54 ms in a 200 × 60 backtest).
+- Owner decisions still open ([14 §Open questions](../14-roadmap.md#open-questions-for-the-owner)): bucket weights (marked illustrative), risk thresholds, overnight and pre-market, the short side, the tradable universe, the Phase 2 data vendor and broker. The architect's decisions in [wp-32-33-follow-ups.md](../plan/wp-32-33-follow-ups.md) (shadow plans, burn-in, the exercise preset, sizing, tick rounding) are not yet confirmed by the owner.

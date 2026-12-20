@@ -8,6 +8,7 @@ New to the project? Start with the guides:
 | [Concepts](guides/concepts.md) | The pipeline in plain words, ARTHA and SIDDHI, synthetic data and truth labels, calibration, abstentions |
 | [Console tour](guides/console-tour.md) | One section per console screen, with screenshots |
 | [Configuration](guides/configuration.md) | The files in `config/` and what their main settings do |
+| [Debugging](guides/debugging.md) | Where data and logs are, reproducing a run, following a plan through the API, debug logging and stage timing, tests, an "if you see X" table |
 | [Glossary](guides/glossary.md) | Terms used across the console, the reports and this specification |
 
 The specification below is the authority. Read it in order the first time; afterwards each page stands alone.
