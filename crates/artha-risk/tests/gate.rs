@@ -111,6 +111,33 @@ fn each_code_fails_alone() {
 }
 
 #[test]
+fn zero_quantity_names_the_bound_that_reached_zero() {
+    let mut s = Scene::base();
+    s.alloc.qty = 0;
+    s.alloc.binding = SizingBound::Bucket;
+    let d = s.eval_plan();
+    let zq = d
+        .checks
+        .iter()
+        .find(|c| c.code == RiskCode::ZeroQuantity)
+        .unwrap();
+    assert!(!zq.passed);
+    assert_eq!(zq.binding, Some(SizingBound::Bucket));
+    assert!(
+        d.checks
+            .iter()
+            .filter(|c| c.code != RiskCode::ZeroQuantity)
+            .all(|c| c.binding.is_none())
+    );
+    let mut ok = Scene::base();
+    let d = ok.eval_plan();
+    assert!(
+        d.checks.iter().all(|c| c.binding.is_none()),
+        "a funded plan carries no zero bound"
+    );
+}
+
+#[test]
 fn approval_marks_the_key_and_counts_an_order_rejection_does_not() {
     let mut s = Scene::base();
     s.halted = true;

@@ -44,7 +44,7 @@ impl Money {
     pub const ZERO: Money;
     pub fn from_dollars(x: f64) -> Money;               // rounds half away from zero
     pub fn dollars(self) -> f64;
-    /// Notional of `qty` shares at `px`; `px` is first rounded to the tick (§3).
+    /// Notional of `qty` shares at `px`, the price as given (to the micro-dollar; fills are already on the tick).
     pub fn notional(px: f64, qty: i64) -> Money;
     // checked add/sub/neg, Ord, Sum
 }
@@ -212,6 +212,7 @@ pub struct OutcomeEstimate {
     pub exp_r_gross: f64,            // expected result in R, before costs
     pub exp_r_net: f64,              // after estimated costs
     pub exp_r_net_lo: f64,           // using p_target.lo — the conservative figure used for ranking
+    pub r2_net_lo: f64,              // E[R_net²] under the same reweighting; sizing uses exp_r_net_lo / r2_net_lo (09 §4.1)
     pub r_quantiles: [f64; 5],       // 5, 25, 50, 75, 95 %
     pub mae_r_q50: f64, pub mae_r_q95: f64,  // adverse excursion in R
     pub method: OutcomeMethod, pub n_paths: u32,
@@ -232,7 +233,7 @@ pub enum EntrySpec {
 }
 pub struct Target { pub px: f64, pub frac: f64 }   // fraction of the position; fractions sum to 1
 
-pub enum PlanStatus { Proposed, Sized, Approved, Rejected, Working, Open, Closed, Expired, Cancelled }
+pub enum PlanStatus { Proposed, Sized, Approved, Rejected, Working, Open, Closed, Expired, Cancelled, Shadow, Superseded }   // Shadow, Superseded: doc 08 §3.1
 
 pub struct TradePlan {
     pub id: PlanId, pub symbol: SymbolId, pub created: Ts,
@@ -250,18 +251,20 @@ pub struct TradePlan {
     pub invalidation: Vec<String>,   // stable codes, e.g. "close_below_vwap_2bars"
     pub evidence: Vec<Evidence>,
     pub status: PlanStatus,
+    pub shadow_reason: Option<AbstainCode>,   // None for a real plan; the abstention code of a shadow plan (doc 08 §3.1)
 }
 
-pub struct Abstention { pub symbol: SymbolId, pub as_of: Ts, pub strategy: StrategyRef, pub code: AbstainCode, pub detail: Vec<Evidence> }
-pub enum AbstainCode { NotWarm, StaleData, LowConfidence, Halted, NoSetup, NegativeEdge, OutsideBucket, RegimeBlocked, CostsExceedEdge }
+pub struct Abstention { pub symbol: SymbolId, pub as_of: Ts, pub strategy: StrategyRef, pub code: AbstainCode, pub detail: Vec<Evidence>,
+                        pub plan: Option<PlanId> }   // the shadow plan made from it, if any
+pub enum AbstainCode { NotWarm, StaleData, LowConfidence, Halted, NoSetup, NegativeEdge, OutsideBucket, RegimeBlocked, CostsExceedEdge, BurnIn }
 
-pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Slots, Zero }
+pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Slots, MinNotional, Zero }
 pub struct AllocationDecision {
     pub plan: PlanId, pub as_of: Ts,
     pub rank: u32, pub utility: f64,
     pub qty: i64,                    // 0 = not funded
     pub notional: Money, pub risk: Money,        // risk = qty × (r_per_share + est_cost_per_share)
-    pub binding: SizingBound,        // the bound that set qty
+    pub binding: SizingBound,        // the bound that set qty; with qty = 0 the bound that reached zero (09 §4.1)
     pub qty_by_risk: i64, pub qty_by_cash: i64, pub qty_by_position_cap: i64,
     pub qty_by_liquidity: i64, pub qty_by_bucket: i64, pub kelly_scale: f64,
 }
@@ -274,13 +277,17 @@ pub enum RiskCode {
     PositionCap, SymbolConcentration, SectorCap, GrossExposure, MaxOpenPositions, OpenRisk,
     LiquidityCap, SpreadWide, OrderRate, DuplicateIntent, OvernightNotAllowed,
 }
-pub struct RiskCheck { pub code: RiskCode, pub passed: bool, pub value: f64, pub limit: f64 }
+pub struct RiskCheck {
+    pub code: RiskCode, pub passed: bool, pub value: f64, pub limit: f64,
+    pub binding: Option<SizingBound>,   // ZeroQuantity on a plan: the bound that reached zero; otherwise None
+}
 pub enum RiskSubject { Plan { plan: PlanId }, Manual { symbol: SymbolId }, Exit { symbol: SymbolId } }
 pub struct RiskDecision {
     pub id: DecisionId, pub subject: RiskSubject, pub as_of: Ts,
     pub approved: bool,
     pub checks: Vec<RiskCheck>,      // every check that ran, in the fixed order of RiskCode; failed ones are the rejection reasons
     pub policy_version: u32,
+    pub client_ref: Option<String>,  // a manual order's reference (docs/04 §7); None otherwise
 }
 ```
 
@@ -301,6 +308,7 @@ pub struct OrderIntent {
     pub parent: Option<IntentId>,    // children are held until the parent fills
     pub oco: Option<u64>,            // orders sharing a group cancel each other on fill
     pub env: Environment, pub created: Ts,
+    pub client_ref: Option<String>,  // a manual order's reference, copied from its command; None otherwise
 }
 
 pub enum OrderStatus { Held, New, PartiallyFilled, Filled, Cancelled, Rejected, Expired }
@@ -344,7 +352,9 @@ pub struct PortfolioSnapshot {
     pub peak_equity: Money, pub drawdown: f64,
     pub open_positions: u32, pub open_risk: Money,
     pub buckets: Vec<BucketState>, pub kill: KillState,
+    pub pending_settlements: Vec<SettlementDue>,   // unsettled proceeds by day, ascending; sum = cash.unsettled
 }
+pub struct SettlementDue { pub settle_day: TradingDay, pub amount: Money }
 
 pub enum ExitReason { Target, Stop, TimeStop, BucketEnd, SessionEnd, Invalidated, Manual, Kill }
 pub struct Trade {
@@ -385,7 +395,7 @@ pub enum InputEvent {
     Command      { ts: Ts, cmd: Command },
 }
 pub enum Command {
-    ManualOrder { symbol: SymbolId, side: OrderSide, qty: i64, kind: OrderKind, stop_px: Option<f64> },
+    ManualOrder { symbol: SymbolId, side: OrderSide, qty: i64, kind: OrderKind, stop_px: Option<f64>, client_ref: Option<String> },
     CancelOrder { order: OrderId },
     ClosePosition { symbol: SymbolId },
     KillSwitch { engage: bool, reason: String },
@@ -414,7 +424,10 @@ pub enum OutputBody {
     BucketChanged { from: Option<BucketId>, to: Option<BucketId> },
     KillSwitchChanged(KillState),
     SessionSummary { day: TradingDay, summary: EvalSummary },
+    BurnInDone(BurnInSummary),                                // first event of the reported stream (doc 11 §8)
 }
+pub struct BurnInSummary { pub sessions: u32, pub plans: u32, pub entered: u32, pub resolved: u32, pub by_strategy: Vec<StrategyCases> }
+pub struct StrategyCases { pub strategy: StrategyRef, pub entered: u32, pub target: u32, pub stop: u32, pub timeout: u32 }
 ```
 
 Tie order of input events with the same `ts`: `SessionOpen` < `HaltChange` < `Catalyst` < `MinuteClose` < `Command` < `SessionClose`.
@@ -434,13 +447,20 @@ pub struct RunConfig {
     pub strategies: StrategiesConfig,// doc 08
     pub siddhi: SiddhiConfig,        // doc 07
     pub screener: ScreenerConfig,    // doc 06 §6 (added in I-1)
-    pub start_day: TradingDay, pub sessions: u32,       // trading sessions to run after warm-up
+    pub start_day: TradingDay,       // first reported session
+    pub sessions: u32,               // reported sessions from start_day
+    pub burn_in_sessions: u32,       // learning-only sessions before start_day (default 5; doc 11 §8)
     pub starting_cash: Money,
     pub config_hash: String,         // hex SHA-256 of the canonical JSON of everything above except id
     pub label: Option<String>,
 }
-pub struct RunInfo { pub config: RunConfig, pub status: RunStatus, pub created_wall: String, pub clock: Option<Ts>, pub sessions_done: u32, pub last_seq: u64 }
+pub struct RunInfo { pub config: RunConfig, pub status: RunStatus, pub created_wall: String, pub clock: Option<Ts>, pub sessions_done: u32, pub last_seq: u64,
+                     pub burn_in: Option<BurnInSummary> }   // set once the first reported step has run
+pub enum Preset { Exercise }         // doc 11 §8: applied over the defaults before any override
+impl RunConfig { pub fn is_exercise(&self) -> bool }   // strategies.min_edge_r < 0
 ```
+
+`sessions_done` counts reported sessions only. `SYNTHETIC_NOTICE` (every result) and `EXERCISE_NOTICE` (results of an exercise run, after the first) are constants in `artha-core::eval`; `notice(exercise)` joins them.
 
 `Policy`, `BucketWindow`, `MarketConfig`, `StrategiesConfig`, `SiddhiConfig` and `ScreenerConfig` are specified in their own documents and defined in core, each with a `version: u32` and a `Default` that matches the shipped `config/*.toml`.
 
@@ -454,7 +474,8 @@ CREATE TABLE schema_version (version INTEGER NOT NULL);
 CREATE TABLE runs (
   run_id TEXT PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, seed INTEGER NOT NULL,
   label TEXT, config_hash TEXT NOT NULL, config_json TEXT NOT NULL,
-  created_wall TEXT NOT NULL, clock_ms INTEGER, sessions_done INTEGER NOT NULL DEFAULT 0, last_seq INTEGER NOT NULL DEFAULT 0
+  created_wall TEXT NOT NULL, clock_ms INTEGER, sessions_done INTEGER NOT NULL DEFAULT 0, last_seq INTEGER NOT NULL DEFAULT 0,
+  burn_in TEXT                     -- BurnInSummary JSON, set by the BurnInDone event (migration 2)
 );
 
 CREATE TABLE plans      (run_id TEXT, plan_id INTEGER, symbol_id INTEGER, created_ms INTEGER, strategy TEXT, bucket TEXT, status TEXT, json TEXT, PRIMARY KEY (run_id, plan_id));
@@ -480,7 +501,7 @@ CREATE INDEX orders_run_status ON orders(run_id, status);
 CREATE INDEX trades_run_exit ON trades(run_id, exit_ms);
 ```
 
-Writes are batched per kernel step in one transaction. The batch also sets `runs.last_seq` and `clock_ms` and adds one to `sessions_done` per `SessionSummary`; events whose `seq` is not above `last_seq` are skipped. `IntentCreated` (carried by the order), `BucketChanged` and `KillSwitchChanged` (carried by the snapshot) are not stored. `at_close` marks the session-close portfolio row for `every=session` (added by WP-16). `artha-store` adds indexes for the plan trail and list filters; its `migrations/` folder is the executable form of this schema. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
+Writes are batched per kernel step in one transaction. The batch also sets `runs.last_seq` and `clock_ms` and adds one to `sessions_done` per `SessionSummary`; events whose `seq` is not above `last_seq` are skipped. `IntentCreated` (carried by the order), `BucketChanged` and `KillSwitchChanged` (carried by the snapshot) are not stored. `BurnInDone` sets `runs.burn_in` under every retention. Shadow plans and their resolutions are stored like other plans (`plans.status` and the JSON carry `shadow`/`superseded` and `shadow_reason`). `at_close` marks the session-close portfolio row for `every=session` (added by WP-16). `artha-store` adds indexes for the plan trail and list filters; its `migrations/` folder is the executable form of this schema. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
 
 ## 11. Where the remaining core types are specified
 

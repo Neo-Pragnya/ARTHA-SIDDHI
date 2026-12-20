@@ -9,7 +9,9 @@ labels **beside** the events (`SessionData.truth`), never inside them. Results a
 
 - `MarketProvider` — `universe()`, `warmup() -> WarmupData`, `next_session() -> Option<SessionData>`.
 - `SyntheticMarket::new(&MarketConfig, seed, start_day, sessions, &dyn Calendar) -> Result<_, CoreError>`;
-  `set_truth_enabled(bool)`, `session_days()`, `seed()`.
+  `set_truth_enabled(bool)`, `session_days()`, `seed()`. `SyntheticMarket::with_burn_in(.., start_day, burn_in,
+  sessions, ..)` first yields `burn_in` sessions on the trading days before `start_day` (warm-up ends before them;
+  script `day_offset` 0 stays `start_day`); `burn_in_sessions()`.
 - `WarmupData` (daily bars and realised variance per warm-up session, the last
   `intraday_history_days` of minute bars, benchmark history, `first_day`); `SessionData { day, events, truth }`.
 - Model pieces, public for tests and tools: `rng` (addressed streams), `tables::*` (the docs/05 tables,

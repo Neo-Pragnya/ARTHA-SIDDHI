@@ -11,7 +11,7 @@ Broker trait, order state machine, the paper broker and its fill model ([docs/10
 | `LiquidityLookup`, `LiquidityTable`, `NoImpact` | `sigma_day` and `adv20` per symbol for the impact law; missing → zero impact |
 | `PaperBroker` | The simulator: `new(ExecConfig)`, `position`, `set_position`, `finished` (terminal orders) |
 | `ShadowTracker` | One-share shadow of every long plan: `track`, `on_minute`, `on_halt`, `on_session_close` → `PlanResolution` |
-| `rules` | The §3 fill rules as pure functions of one bar (`market`, `limit`, `stop_sell`, `stop_limit_buy`, …) |
+| `rules` | The §3 fill rules as pure functions of one bar (`market`, `limit`, `stop_sell`, `stop_limit_buy`, …) and `to_tick` (buy up, sell down) |
 | `HaltBook` | Which symbols are halted during a minute bar |
 
 Kernel use per minute close: `on_halt` for each `HaltChange`, then `on_minute(ts, bars, quotes, liq, out)`; after the order manager has run, `submit` each intent (bracket: entry, stop child, target child), `set_expiry(entry, plan.expiry)`, `cancel` as needed, then `take_events` for cascaded changes. `on_session_close` at the close.
@@ -26,6 +26,7 @@ Kernel use per minute close: `on_halt` for each `HaltChange`, then `on_minute(ts
 - `OrderId` and `FillId` come from the broker's own counters, starting at 1.
 - No order fills in the step it was created or activated in, except a child stop under §3.5 rule 2.
 - Half-spread is the previous minute's quote (this minute's only when none is known yet).
+- Every fill price is on the tick, rounded against the account (buy up, sell down) after spread and impact; the shadow tracker rounds the same way.
 - A buy fills within `[l, h]` and never above its limit; a stop fills at or below its stop on the bar that triggers it; a sell limit fills at its limit.
 - Filled quantity per symbol per bar ≤ `floor(max_participation × v)`; an order's fills sum to its `filled_qty`.
 - `Environment::Live` intents are rejected.

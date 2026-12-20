@@ -20,6 +20,18 @@ impl Kernel {
         subject: GateSubject<'_>,
         out: &mut Vec<OutputEvent>,
     ) -> RiskDecision {
+        self.gate_ref(ts, key, subject, None, out)
+    }
+
+    /// [`Kernel::gate`] for a manual order: the decision carries the command's `client_ref`.
+    pub(crate) fn gate_ref(
+        &mut self,
+        ts: Ts,
+        key: &str,
+        subject: GateSubject<'_>,
+        client_ref: Option<&str>,
+        out: &mut Vec<OutputEvent>,
+    ) -> RiskDecision {
         let input = GateInput {
             env: self.inputs.cfg.env,
             key,
@@ -50,7 +62,8 @@ impl Kernel {
             universe: &self.inputs.universe,
         };
         let pv = self.book.portfolio.view(ts);
-        let decision = evaluate(&input, &pv, &mv, &self.inputs.cfg.policy, &mut self.book.gate);
+        let mut decision = evaluate(&input, &pv, &mv, &self.inputs.cfg.policy, &mut self.book.gate);
+        decision.client_ref = client_ref.map(str::to_owned);
         if decision.approved {
             self.book.approved.insert(decision.id);
         } else {

@@ -9,7 +9,10 @@ use artha_core::trade::{PlanResolution, Trade};
 use rusqlite::types::Value;
 use serde::Serialize;
 
-use super::filters::{AbstentionFilter, DecisionFilter, LedgerFilter, OrderFilter, PlanFilter, TradeFilter};
+use super::filters::{
+    AbstentionFilter, DecisionFilter, FillFilter, LedgerFilter, OrderFilter, PlanFilter, ShadowFilter,
+    TradeFilter, day_bounds,
+};
 use super::{Reader, Where};
 use crate::codec::{int, uint, wire_str};
 use crate::error::StoreResult;
@@ -76,6 +79,18 @@ impl Reader {
         }
         if let Some(s) = f.symbol {
             w.eq("symbol_id", Value::Integer(s.0.into()));
+        }
+        if let Some(d) = f.day {
+            let (lo, hi) = day_bounds(d);
+            w.raw(
+                "created_ms >= ? AND created_ms < ?",
+                vec![Value::Integer(lo), Value::Integer(hi)],
+            );
+        }
+        match f.shadow {
+            ShadowFilter::Exclude => w.raw("json_extract(json, '$.shadow_reason') IS NULL", vec![]),
+            ShadowFilter::Only => w.raw("json_extract(json, '$.shadow_reason') IS NOT NULL", vec![]),
+            ShadowFilter::Include => {}
         }
         self.int_page("plans", "plans", "plan_id", w, page)
     }
@@ -152,6 +167,13 @@ impl Reader {
         if let Some(c) = f.code {
             w.eq("code", Value::Text(wire_str(&c)?));
         }
+        if let Some(d) = f.day {
+            let (lo, hi) = day_bounds(d);
+            w.raw(
+                "ts_ms >= ? AND ts_ms < ?",
+                vec![Value::Integer(lo), Value::Integer(hi)],
+            );
+        }
         self.int_page("abstentions", "abstentions", "seq", w, page)
     }
 
@@ -221,7 +243,33 @@ impl Reader {
 
     /// Fills, newest first.
     pub fn fills(&self, run: &RunId, page: &Page) -> StoreResult<Paged<Fill>> {
-        self.int_page("fills", "fills", "fill_id", Where::run(run), page)
+        self.fills_filtered(run, &FillFilter::default(), page)
+    }
+
+    /// Fills matching `f`, newest first.
+    pub fn fills_filtered(&self, run: &RunId, f: &FillFilter, page: &Page) -> StoreResult<Paged<Fill>> {
+        let mut w = Where::run(run);
+        if let Some(s) = f.symbol {
+            w.eq("symbol_id", Value::Integer(s.0.into()));
+        }
+        self.int_page("fills", "fills", "fill_id", w, page)
+    }
+
+    /// The latest allocation decision of each plan in `plans` (same order; `None` when unsized).
+    pub fn latest_allocations(
+        &self,
+        run: &RunId,
+        plans: &[PlanId],
+    ) -> StoreResult<Vec<Option<AllocationDecision>>> {
+        plans
+            .iter()
+            .map(|p| {
+                self.json_opt(
+                    "SELECT json FROM allocations WHERE run_id = ?1 AND plan_id = ?2 ORDER BY ts_ms DESC LIMIT 1",
+                    &args(run, Value::Integer(int(p.0)?)),
+                )
+            })
+            .collect()
     }
 
     /// Closed trades, newest first.
@@ -238,6 +286,9 @@ impl Reader {
                 "json_extract(json, '$.exit_reason') = ?",
                 vec![Value::Text(wire_str(&e)?)],
             );
+        }
+        if let Some(s) = f.symbol {
+            w.eq("symbol_id", Value::Integer(s.0.into()));
         }
         self.int_page("trades", "trades", "trade_id", w, page)
     }

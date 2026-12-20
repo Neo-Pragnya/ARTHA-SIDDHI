@@ -21,6 +21,14 @@ pub struct StrategiesConfig {
     pub cooldown_after_stop_min: u32,
     /// `P(Stress)` at or above which strategies abstain (0.5).
     pub stress_block: f64,
+    /// Keep well-formed setups that fail the edge rule or the per-scan cap as shadow plans (true).
+    pub shadow_enabled: bool,
+    /// No new shadow plan for a (strategy, symbol) for this long after its last shadow plan resolved, minutes (30).
+    pub shadow_cooldown_min: u32,
+    /// New shadow plans per scan, highest `p_raw` first (12).
+    pub max_shadow_per_scan: u32,
+    /// Live shadow plans in total; at this count no new ones are made (400).
+    pub max_live_shadow: u32,
     /// One entry per playbook, in registry order.
     pub strategies: Vec<StrategyConfig>,
 }
@@ -182,6 +190,10 @@ impl Default for StrategiesConfig {
             max_plans_per_scan: 6,
             cooldown_after_stop_min: 30,
             stress_block: 0.5,
+            shadow_enabled: true,
+            shadow_cooldown_min: 30,
+            max_shadow_per_scan: 12,
+            max_live_shadow: 400,
             strategies: default_strategies(),
         }
     }

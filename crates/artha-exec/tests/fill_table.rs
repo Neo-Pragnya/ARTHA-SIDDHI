@@ -10,6 +10,7 @@
 mod common;
 
 use artha_core::prelude::*;
+use artha_exec::rules::to_tick;
 use artha_exec::{Broker, LiquidityLookup, LiquidityTable, NoImpact, PaperBroker};
 use common::{SYM, assert_px, bar, fills, intent, quote, t};
 
@@ -394,7 +395,8 @@ fn check(name: &str, fills: &[Fill], want: Option<(i64, f64)>) {
         Some((qty, px)) => {
             assert_eq!(fills.len(), 1, "{name}: {fills:?}");
             assert_eq!(fills[0].qty, qty, "{name}");
-            assert_px(fills[0].px, px, name);
+            // The table states the formula price; the fill is that price on the tick against the account.
+            assert_px(fills[0].px, to_tick(fills[0].side, px), name);
         }
     }
 }

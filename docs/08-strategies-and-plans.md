@@ -83,7 +83,7 @@ Rules:
 |---|---|---|
 | Candidate is eligible and inference did not abstain | — | `Abstain(StaleData \| NotWarm \| Halted)` |
 | Regime is not hostile: `P(Stress) < 0.5` when the regime is warm | 0.5 | `Abstain(RegimeBlocked)` |
-| No open position in the symbol and no live plan from this strategy | — | `Skip` |
+| No open position in the symbol and no live real plan from this strategy (a live shadow plan does not count) | — | `Skip` |
 | Cool-down after a stop-out on the symbol | 30 min | `Skip` |
 | Stop distance sane: `0.4·atr_5m ≤ r_per_share ≤ 3·atr_5m` and `r_per_share ≥ 3 × spread` | — | `Abstain(NoSetup)` |
 | Reward to risk: `(target − entry)/r_per_share ≥ min_rr` | 1.2 | `Abstain(NoSetup)` |
@@ -91,6 +91,25 @@ Rules:
 | At most `max_plans_per_scan` new plans per scan, best `exp_r_net_lo` first | 6 | the rest `Abstain(LowConfidence)` |
 
 Prices in a plan are rounded to the tick, the stop downward and the target downward for a long.
+
+### 3.1 Shadow plans and burn-in
+
+A setup that passes rows 1–6 is *well formed*: it has an entry, a stop, a target, a sane stop distance and enough reward to risk, and the kernel has already estimated its outcome to apply row 7. If it then fails row 7 (edge) or row 8 (cap per scan), the kernel emits the abstention as above **and** keeps the plan as a *shadow plan*: `status = Shadow`, `shadow_reason = Some(code)`, and the abstention's `plan` names it. A shadow plan is emitted as `PlanProposed`, followed by the shadow tracker ([10 §6](10-paper-execution.md)) and resolved like any other plan; its resolution enters the calibration set ([07 §7.1](07-siddhi-inference.md)). It is never ranked, sized, sent to the risk gate or turned into an order, and reserves no cash, bucket budget or slot: the portfolio and risk crates never see it. Shadow plans do not count in `plans_proposed`.
+
+| Rule | Default | Field in `StrategiesConfig` |
+|---|---|---|
+| Shadow plans are kept | true | `shadow_enabled` |
+| At most one tracked case per (strategy, symbol): no new shadow plan while a real or shadow plan from the same strategy is live on the symbol | — | — |
+| A real plan takes the place of a live shadow plan from the same strategy and symbol that has not entered: the shadow plan becomes `Superseded` (reason `superseded by plan N`) and is not resolved. One that has entered runs on to its resolution and does not block the real plan | — | — |
+| After a shadow plan resolves, no new shadow plan for that (strategy, symbol) for | 30 min | `shadow_cooldown_min` |
+| New shadow plans per scan, highest `p_raw` first, ties by input position | 12 | `max_shadow_per_scan` |
+| Live shadow plans in total; above this no new ones are made | 400 | `max_live_shadow` |
+
+Real plans of a scan take their ids first, in input order; shadow plans follow in the order chosen. Only long setups with targets become shadow plans.
+
+**Burn-in.** During the burn-in sessions of a run ([11 §8](11-evaluation-and-backtest.md)) every well-formed setup — whether or not it passes rows 7 and 8 — becomes a shadow plan with `shadow_reason = BurnIn` and an `Abstain(BurnIn)`; there are no real plans. `max_shadow_per_scan` does not apply during burn-in; `max_live_shadow`, the one-case rule and the cool-down do. Burn-in shadow plans are made whatever `shadow_enabled` says.
+
+Why this is statistically sound: isotonic regression estimates `E[outcome | p_raw]`. Selecting cases on a function of `p_raw` does not bias that estimate, but it removes the lower part of the range, so the map had no support where it was needed. Shadow plans give the map the whole range; the cool-down and the one-case rule keep near-duplicate cases from inflating `n` ([ADR 015](adr/README.md#015--how-calibration-starts)).
 
 In `artha-strategy` the rows are `pre_checks` (rows 1–4, no plan needed, so the kernel can run them before the outcome estimate), `plan_checks` (5–6), `edge_check` (7), all three in order as `common_rules`, and `cap_per_scan` (8; ties by input position). Readings: row 1 abstains with `NotWarm`, `StaleData` or `Halted` when the candidate's rejections include one (in that order), skips an ineligible candidate rejected for any other reason, and passes an inference abstention through with its code (including `LowConfidence`). A missing `atr_5m` or `spread_bps` fails row 5. Entry triggers and stop-limit limits are rounded up to the tick; limit prices to the nearest tick. `r_per_share` is the planned entry (limit, or stop trigger) minus the rounded stop. Expiry is `min(created + expiry, time_stop − 1 min)`; with no minute left before `flat_by` a playbook skips.
 
@@ -226,6 +245,10 @@ pub struct StrategiesConfig {
     pub max_plans_per_scan: u32,              // 6
     pub cooldown_after_stop_min: u32,         // 30
     pub stress_block: f64,                    // 0.5
+    pub shadow_enabled: bool,                 // true (§3.1)
+    pub shadow_cooldown_min: u32,             // 30
+    pub max_shadow_per_scan: u32,             // 12
+    pub max_live_shadow: u32,                 // 400
     pub strategies: Vec<StrategyConfig>,      // one per playbook, in registry order
 }
 pub struct StrategyConfig {
@@ -243,4 +266,5 @@ Each playbook documents its parameter names in its module; `config/strategies.to
 - With the `day_type_gallery` script, each playbook proposes on its day type on most seeds and does not propose on the opposite type.
 - Every emitted plan satisfies: `stop < entry reference < target`, tick-aligned prices, `r_per_share > 0`, target fractions summing to 1, expiry before time stop before session close.
 - Table-driven cases for every row of §3.
+- Shadow plans (§3.1): never an allocation, risk decision, order or ledger entry, and the portfolio is unchanged; one tracked case per (strategy, symbol); supersession; the cool-down; both caps; with `shadow_enabled = false` and no burn-in a run reproduces the output of the code before shadow plans existed.
 - A snapshot test of the proposal and abstention sequence for seed 7 over one session.

@@ -196,7 +196,9 @@ impl PaperBroker {
         if let Some(px) = px
             && qty > 0
         {
-            self.apply_fill(i, qty, view.clamp(side, px), &bar, m.ts, ev);
+            // On the tick against the account, after spread and impact (docs/10 §3).
+            let px = rules::to_tick(side, view.clamp(side, px));
+            self.apply_fill(i, qty, px, &bar, m.ts, ev);
             if let Some(c) = m.caps.get_mut(&sym) {
                 *c -= qty;
             }

@@ -41,7 +41,9 @@ pub struct BarsQuery {
     pub to: Option<Ts>,
     /// At most this many bars, the latest ones.
     pub limit: Option<usize>,
-    /// Indicator groups, comma separated (`vwap,ema,bands,atr,rsi,volume`; indicators only).
+    /// Indicator groups, comma separated, for `indicators` only (default: all): `vwap` → `vwap`;
+    /// `ema` → `ema9`, `ema20`; `bands` → `bb_mid`, `bb_upper`, `bb_lower`; `atr` → `atr`;
+    /// `rsi` → `rsi`; `volume` → `volume`; `rv_pace` → `rv_pace`.
     pub set: Option<String>,
 }
 
@@ -198,12 +200,23 @@ pub async fn indicators(
 ) -> ApiResult<Ok200<IndicatorSeriesBody>> {
     let ctx = resolve(&state, &run_id).await?;
     let tf = q.tf.unwrap_or(Timeframe::M1);
-    let set = match q.set.as_deref() {
-        Some(s) => IndicatorSet::parse(s)?,
-        None => IndicatorSet::ALL,
+    let (set, with_rv_pace) = match q.set.as_deref() {
+        Some(s) => {
+            let names: Vec<&str> = s.split(',').map(str::trim).collect();
+            let rest: Vec<&str> = names.iter().copied().filter(|n| *n != "rv_pace").collect();
+            (IndicatorSet::parse(&rest.join(","))?, rest.len() < names.len())
+        }
+        None => (IndicatorSet::ALL, true),
     };
     let all = released_bars(&state, &ctx, &ticker, tf).await?;
-    let series = IndicatorSeries::compute(&all, tf, set);
+    let mut series = IndicatorSeries::compute(&all, tf, set);
+    if with_rv_pace {
+        let values = rv_pace_series(&state, &ctx, &ticker, tf, &all).await?;
+        series.series.push(siddhi_features::NamedSeries {
+            name: "rv_pace",
+            values,
+        });
+    }
     let keep = window(all, &q);
     let start = series
         .ts
@@ -225,6 +238,35 @@ pub async fn indicators(
             .collect(),
     };
     Ok(ok(body, ctx.meta()))
+}
+
+/// `rv_pace` aligned to `bars` of `tf`: from the active run's recorded volatility context; all `null`
+/// for a stored run (the context is not stored) and for `1d`.
+async fn rv_pace_series(
+    state: &AppState,
+    ctx: &RunCtx,
+    ticker: &str,
+    tf: Timeframe,
+    bars: &[Bar],
+) -> ApiResult<Vec<Option<f64>>> {
+    let Some(a) = &ctx.active else {
+        return Ok(vec![None; bars.len()]);
+    };
+    if tf == Timeframe::D1 {
+        return Ok(vec![None; bars.len()]);
+    }
+    let s = symbol_of(&a.universe, ticker)?;
+    let minute = if tf == Timeframe::M1 {
+        bars.to_vec()
+    } else {
+        released_bars(state, ctx, ticker, Timeframe::M1).await?
+    };
+    let values = a.with_bars(|c| crate::rvpace::rv_pace_1m(&minute, s.index(), c.vol()));
+    Ok(if tf == Timeframe::M1 {
+        values
+    } else {
+        crate::rvpace::align(bars, tf, &minute, &values)
+    })
 }
 
 /// Current features of one symbol (active run only).

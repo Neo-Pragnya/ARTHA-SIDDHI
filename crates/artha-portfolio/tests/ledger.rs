@@ -258,3 +258,34 @@ proptest! {
         prop_assert_eq!(replay(l.entries()).unwrap(), l.cash());
     }
 }
+
+proptest! {
+    /// docs/10 §3, docs/09 §2: the ledger charges a fill exactly at the price the fill states.
+    /// Settled plus unsettled cash moves by `−(qty × px) − fees` for a buy and `qty × px − fees` for a sell,
+    /// to the micro-dollar, with `px` any tick-aligned price.
+    #[test]
+    fn cash_moves_by_qty_times_the_fill_price_and_fees(
+        ticks in 100_i64..50_000, qty in 1_i64..2_000, fee_micros in 0_i64..5_000_000, sell in any::<bool>(),
+    ) {
+        let px = ticks as f64 / 100.0;
+        let (_, next) = days();
+        let t = samples::ts();
+        let mut l = Ledger::open(usd(10_000_000.0), t);
+        let side = if sell { OrderSide::Sell } else { OrderSide::Buy };
+        let it = intent(1, 1, side, qty, OrderKind::Limit { px }, OrderRole::Entry);
+        if !sell {
+            l.reserve(it.id, Money::from_micros(ticks * 10_000 * qty + fee_micros), t).unwrap();
+        }
+        let mut f = fill(1, &it, qty, px, 0.0, t);
+        f.fees = Money::from_micros(fee_micros);
+        let before = l.entries().len();
+        l.apply_fill(&f, &it, next);
+        let moved: i64 = l.entries()[before..]
+            .iter()
+            .map(|e| e.d_settled.micros() + e.d_unsettled.micros())
+            .sum();
+        let notional = ticks * 10_000 * qty;
+        let want = if sell { notional - fee_micros } else { -notional - fee_micros };
+        prop_assert_eq!(moved, want);
+    }
+}

@@ -58,6 +58,7 @@ pub fn load(dir: &Path) -> Result<Loaded> {
         strategies: section(dir, "strategies.toml", "strategies")?,
         siddhi: section(dir, "siddhi.toml", "siddhi")?,
         screener: section(dir, "screener.toml", "screener")?,
+        preset: None,
     };
     Ok(Loaded { app, defaults })
 }

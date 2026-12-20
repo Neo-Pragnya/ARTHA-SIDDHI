@@ -73,6 +73,12 @@ pub struct CalibrationReport {
     pub by_strategy: Vec<StrategyBrier>,
     /// Probabilities by calibration status.
     pub status_counts: Vec<StatusCount>,
+    /// Cases from shadow plans of the reported sessions; with `from_burn_in`, the rest are real plans.
+    #[serde(default)]
+    pub from_shadow: u32,
+    /// Cases from shadow plans made during burn-in sessions.
+    #[serde(default)]
+    pub from_burn_in: u32,
 }
 
 /// Confusion matrix; rows are the truth, columns the label, both in `labels` order.
@@ -207,6 +213,20 @@ pub struct Spread {
     pub p95: f64,
 }
 
+/// One point of the across-seed equity band: session-close equity as a fraction of starting cash.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct EquityBandPoint {
+    /// Reported session, 0 for the first one.
+    pub day_index: u32,
+    /// 5th percentile across the seeds that have this session.
+    pub p05: f64,
+    /// Median.
+    pub p50: f64,
+    /// 95th percentile.
+    pub p95: f64,
+}
+
 /// Group statistics under one grouping key (strategy, bucket, regime, thesis, exit reason, session).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -259,4 +279,7 @@ pub struct BacktestReport {
     pub dsr: Option<f64>,
     /// The fixed synthetic-data sentence.
     pub notice: String,
+    /// Session-close equity ÷ starting cash across seeds, one point per reported session.
+    #[serde(default)]
+    pub equity_band: Vec<EquityBandPoint>,
 }

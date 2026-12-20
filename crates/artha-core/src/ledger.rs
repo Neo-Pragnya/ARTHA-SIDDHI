@@ -150,6 +150,16 @@ impl KillState {
     }
 }
 
+/// Sale proceeds that settle on one trading day (docs/09 §2): the sum of every unsettled sale due then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct SettlementDue {
+    /// Trading day on which the amount becomes settled cash.
+    pub settle_day: TradingDay,
+    /// Net proceeds due that day.
+    pub amount: Money,
+}
+
 /// Portfolio at one instant.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -180,4 +190,7 @@ pub struct PortfolioSnapshot {
     pub buckets: Vec<BucketState>,
     /// Kill switch.
     pub kill: KillState,
+    /// Unsettled sale proceeds by settlement day, ascending; their sum is `cash.unsettled`.
+    #[serde(default)]
+    pub pending_settlements: Vec<SettlementDue>,
 }

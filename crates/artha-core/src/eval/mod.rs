@@ -12,6 +12,19 @@ use serde::{Deserialize, Serialize};
 pub const SYNTHETIC_NOTICE: &str = "Results on a synthetic market are statements about the code and the generator, \
 not about any real market. Nothing here is financial advice.";
 
+/// The second sentence of every result of an `exercise` run (`strategies.min_edge_r < 0`).
+pub const EXERCISE_NOTICE: &str = "Exercise run: the edge floor is negative and sizing is fixed-fraction, so this run \
+tests the machinery (orders, fills, the ledger, settlement). Its results say nothing about any strategy.";
+
+/// The notice of a result: [`SYNTHETIC_NOTICE`], followed by [`EXERCISE_NOTICE`] for an exercise run.
+pub fn notice(exercise: bool) -> String {
+    if exercise {
+        format!("{SYNTHETIC_NOTICE} {EXERCISE_NOTICE}")
+    } else {
+        SYNTHETIC_NOTICE.to_owned()
+    }
+}
+
 /// A two-sided interval.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -196,6 +209,7 @@ impl EvalSummary {
 mod report;
 
 pub use report::{
-    BacktestReport, CalibrationReport, Confusion, FirstConfident, FirstConfidentAt, GroupSet, PlansByDayType,
-    ReliabilityBin, SeedResult, Spread, StatusCount, StrategyBrier, TimedScore, TruthReport,
+    BacktestReport, CalibrationReport, Confusion, EquityBandPoint, FirstConfident, FirstConfidentAt,
+    GroupSet, PlansByDayType, ReliabilityBin, SeedResult, Spread, StatusCount, StrategyBrier, TimedScore,
+    TruthReport,
 };

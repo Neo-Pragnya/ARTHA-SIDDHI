@@ -121,10 +121,11 @@ pub fn simulate(seed: u64, sym: u32, day_key: u64, inp: &PathInputs<'_>, out: &m
         } else {
             let mut mu = sk.sigma_day * cur.step(&sk.profile, shape.tau_end[t]) + drift_per_min;
             if range {
+                // The pull acts on the whole cumulative return (market and sector included).
                 let mean = if x_n > 0.0 { x_sum / x_n } else { 0.0 };
                 mu -= kappa * (x - mean);
             }
-            x += mu + sd * eps;
+            x += mu + sd * eps + 0.5 * common;
             x_sum += x;
             x_n += 1.0;
             mu

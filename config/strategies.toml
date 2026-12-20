@@ -7,6 +7,10 @@ min_edge_r = 0.05
 max_plans_per_scan = 6
 cooldown_after_stop_min = 30
 stress_block = 0.5
+shadow_enabled = true
+shadow_cooldown_min = 30
+max_shadow_per_scan = 12
+max_live_shadow = 400
 
 [[strategies]]
 id = "orb_long"

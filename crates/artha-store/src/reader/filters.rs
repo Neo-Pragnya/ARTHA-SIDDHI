@@ -1,12 +1,13 @@
 //! Query filters, one per list endpoint of docs/04. `None` fields do not filter.
 
+use artha_core::calendar::et_instant;
 use artha_core::ids::SymbolId;
 use artha_core::ledger::LedgerKind;
 use artha_core::order::OrderStatus;
 use artha_core::plan::{AbstainCode, PlanStatus};
 use artha_core::risk::RiskCode;
 use artha_core::run::{RunMode, RunStatus};
-use artha_core::time::{BucketId, Ts};
+use artha_core::time::{BucketId, TradingDay, Ts};
 use artha_core::trade::ExitReason;
 
 /// `GET /runs?mode=&status=`.
@@ -18,26 +19,56 @@ pub struct RunFilter {
     pub status: Option<RunStatus>,
 }
 
-/// `GET /runs/{id}/plans?status=&strategy=&bucket=&symbol=`.
+/// Which plans a plan list returns by `shadow_reason` (docs/04 §6).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ShadowFilter {
+    /// Real plans only (`shadow_reason` is null).
+    #[default]
+    Exclude,
+    /// Shadow plans only (statuses `shadow` and `superseded`).
+    Only,
+    /// Both.
+    Include,
+}
+
+/// `GET /runs/{id}/plans?status=&strategy=&bucket=&symbol=&shadow=&day=`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlanFilter {
     /// Current plan status.
     pub status: Option<PlanStatus>,
+    /// Real plans, shadow plans or both (default: real only).
+    pub shadow: ShadowFilter,
     /// Strategy id.
     pub strategy: Option<String>,
     /// Bucket.
     pub bucket: Option<BucketId>,
     /// Symbol.
     pub symbol: Option<SymbolId>,
+    /// Plans created on this America/New_York calendar day.
+    pub day: Option<TradingDay>,
 }
 
-/// `GET /runs/{id}/abstentions?strategy=&code=`.
+/// `GET /runs/{id}/abstentions?strategy=&code=&day=`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AbstentionFilter {
     /// Strategy id.
     pub strategy: Option<String>,
     /// Abstention code.
     pub code: Option<AbstainCode>,
+    /// Abstentions timed on this America/New_York calendar day.
+    pub day: Option<TradingDay>,
+}
+
+/// `GET /runs/{id}/fills?symbol=`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FillFilter {
+    /// Symbol.
+    pub symbol: Option<SymbolId>,
+}
+
+/// The half-open millisecond range `[00:00, next 00:00)` of a day in America/New_York.
+pub(crate) fn day_bounds(day: TradingDay) -> (i64, i64) {
+    (et_instant(day, 0, 0).0, et_instant(day.succ(), 0, 0).0)
 }
 
 /// `GET /runs/{id}/decisions?approved=&code=`.
@@ -65,7 +96,7 @@ pub struct LedgerFilter {
     pub kind: Option<LedgerKind>,
 }
 
-/// `GET /runs/{id}/trades?strategy=&bucket=&exit_reason=`.
+/// `GET /runs/{id}/trades?strategy=&bucket=&exit_reason=&symbol=`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TradeFilter {
     /// Strategy id (trades without a strategy are manual).
@@ -74,6 +105,8 @@ pub struct TradeFilter {
     pub bucket: Option<BucketId>,
     /// Exit reason.
     pub exit_reason: Option<ExitReason>,
+    /// Symbol.
+    pub symbol: Option<SymbolId>,
 }
 
 /// An inclusive time range `?from=&to=`; open ends are unbounded.
@@ -98,7 +131,7 @@ impl TimeRange {
     }
 }
 
-/// `GET /runs/{id}/portfolio/history?every=5m|session`.
+/// `GET /runs/{id}/portfolio/history?every=5m|session|day` (`day` reads the session-close rows).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum PortfolioEvery {
     /// Every stored row (one per 5 virtual minutes plus session closes).

@@ -1,15 +1,16 @@
 //! Evaluation and truth endpoints (docs/04 §8). Results are on a synthetic market.
 
-use super::{Ok200, ok, resolve, symbol_of, universe};
+use super::{Ok200, ok, resolve, symbol_filter, symbol_of, universe};
 use crate::driver::DriverMsg;
 use crate::envelope::{Envelope, PageQuery};
 use crate::error::{ApiError, ApiResult, ErrorBody};
 use crate::extract::{Path, Query};
+use crate::items::TradeItem;
 use crate::state::AppState;
 use artha_core::eval::{CalibrationReport, EvalSummary, GroupStats, TruthReport};
 use artha_core::run::RunMode;
 use artha_core::time::{BucketId, TradingDay};
-use artha_core::trade::{ExitReason, Trade};
+use artha_core::trade::ExitReason;
 use artha_core::truth::TruthSymbolDay;
 use artha_eval::GroupBy;
 use artha_store::TradeFilter;
@@ -27,6 +28,8 @@ pub struct TradesQuery {
     pub bucket: Option<BucketId>,
     /// Exit reason.
     pub exit_reason: Option<ExitReason>,
+    /// Ticker.
+    pub symbol: Option<String>,
 }
 
 /// Grouping keys of `GET …/evaluation/groups`.
@@ -68,22 +71,25 @@ pub struct TruthQuery {
 /// Closed trades, newest first.
 #[utoipa::path(get, path = "/api/v1/runs/{run_id}/trades", tag = "evaluation",
     params(("run_id" = String, Path, description = "Run id or `current`"), TradesQuery, PageQuery),
-    responses((status = 200, description = "Trades", body = Envelope<Vec<Trade>>), (status = "default", description = "Error", body = ErrorBody)))]
+    responses((status = 200, description = "Trades with ticker", body = Envelope<Vec<TradeItem>>), (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn trades(
     State(state): State<AppState>,
     Path(run_id): Path<String>,
     Query(q): Query<TradesQuery>,
     Query(p): Query<PageQuery>,
-) -> ApiResult<Ok200<Vec<Trade>>> {
+) -> ApiResult<Ok200<Vec<TradeItem>>> {
     let ctx = resolve(&state, &run_id).await?;
+    let u = universe(&state, &ctx).await?;
     let f = TradeFilter {
         strategy: q.strategy,
         bucket: q.bucket,
         exit_reason: q.exit_reason,
+        symbol: symbol_filter(&u, q.symbol.as_deref())?,
     };
     let (id, page) = (ctx.id().clone(), p.page());
     let res = state.0.readers.read(move |r| r.trades(&id, &f, &page)).await?;
-    Ok(ok(res.items, ctx.meta().cursor(res.next_cursor)))
+    let items = res.items.into_iter().map(|t| TradeItem::new(&u, t)).collect();
+    Ok(ok(items, ctx.meta().cursor(res.next_cursor)))
 }
 
 /// The run's evaluation so far.

@@ -116,9 +116,12 @@ pub async fn screener_history(
 }
 
 /// The current market regime.
+///
+/// The state probabilities are a filtered model posterior, not calibrated frequencies: they carry no
+/// calibration status (docs/04 §5).
 #[utoipa::path(get, path = "/api/v1/runs/{run_id}/regime", tag = "screener",
     params(("run_id" = String, Path, description = "Run id or `current`")),
-    responses((status = 200, description = "Market regime", body = Envelope<MarketRegime>), (status = "default", description = "Error", body = ErrorBody)))]
+    responses((status = 200, description = "Market regime (a filtered model posterior; no calibration status)", body = Envelope<MarketRegime>), (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn regime(
     State(state): State<AppState>,
     Path(run_id): Path<String>,
@@ -141,7 +144,7 @@ pub async fn regime(
 /// Stored market regimes, one per scan, oldest first.
 #[utoipa::path(get, path = "/api/v1/runs/{run_id}/regime/history", tag = "screener",
     params(("run_id" = String, Path, description = "Run id or `current`"), RangeQuery),
-    responses((status = 200, description = "Regime history", body = Envelope<Vec<MarketRegime>>), (status = "default", description = "Error", body = ErrorBody)))]
+    responses((status = 200, description = "Regime history (filtered model posteriors; no calibration status)", body = Envelope<Vec<MarketRegime>>), (status = "default", description = "Error", body = ErrorBody)))]
 pub async fn regime_history(
     State(state): State<AppState>,
     Path(run_id): Path<String>,

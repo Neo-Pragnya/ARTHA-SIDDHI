@@ -239,3 +239,58 @@ fn console_engage_and_invariant_failure() {
     assert_eq!(b.len(), 2);
     assert!(matches!(st.kill(), KillState::Engaged { reason, .. } if reason.contains("invariant")));
 }
+
+/// WP-33 item 9 (docs/09 §5): both loss checks state a loss as a positive fraction against a positive
+/// limit and pass when `value ≤ limit`; the limit actions trigger only past the limit.
+#[test]
+fn loss_checks_are_positive_fractions_that_pass_at_the_limit() {
+    let policy = Policy {
+        max_daily_loss: 0.01,
+        ..Policy::default()
+    };
+    let universe = samples::universe();
+    let mut pf = book(&policy);
+    let now = samples::ts().plus_minutes(5);
+    let check = |d: &RiskDecision, code: RiskCode| *d.checks.iter().find(|c| c.code == code).unwrap();
+
+    // −$1,000 on $100,000 at the open: exactly the 1% limit.
+    pf.mark(SymbolId(1), 19.0);
+    let mut st = GateState::new();
+    assert_eq!(
+        check_limits(&pf.view(now), &policy, samples::day(), now, &mut st),
+        vec![]
+    );
+    let d = plan_decision(&pf.view(now), &market(now, &universe), &policy, &mut st);
+    let daily = check(&d, RiskCode::DailyLossLimit);
+    assert!(daily.passed, "{daily:?}");
+    assert!(
+        (daily.value - 0.01).abs() < 1e-12 && (daily.limit - 0.01).abs() < 1e-12,
+        "{daily:?}"
+    );
+    let dd = check(&d, RiskCode::DrawdownLimit);
+    assert!(
+        dd.passed && dd.value > 0.0 && (dd.limit - policy.max_drawdown).abs() < 1e-15,
+        "{dd:?}"
+    );
+
+    // One cent more per share: past the limit.
+    pf.mark(SymbolId(1), 18.99);
+    let mut st = GateState::new();
+    let d = plan_decision(&pf.view(now), &market(now, &universe), &policy, &mut st);
+    let daily = check(&d, RiskCode::DailyLossLimit);
+    assert!(!daily.passed && daily.value > daily.limit, "{daily:?}");
+    assert_eq!(
+        check_limits(&pf.view(now), &policy, samples::day(), now, &mut st),
+        vec![
+            LimitAction::EntriesBlocked { day: samples::day() },
+            LimitAction::CancelWorkingEntries
+        ]
+    );
+
+    // An up day is a negative loss.
+    pf.mark(SymbolId(1), 21.0);
+    let mut st = GateState::new();
+    let d = plan_decision(&pf.view(now), &market(now, &universe), &policy, &mut st);
+    let daily = check(&d, RiskCode::DailyLossLimit);
+    assert!(daily.passed && daily.value < 0.0, "{daily:?}");
+}

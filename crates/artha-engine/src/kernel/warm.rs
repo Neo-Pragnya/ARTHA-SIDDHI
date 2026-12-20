@@ -50,6 +50,7 @@ pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Re
         )));
     }
     let registry = Registry::from_config(&cfg.strategies)?;
+    let burn_in = cfg.burn_in_sessions;
     let fcfg = FeatureConfig::from_market(&cfg.market);
     let bench = universe.benchmark.index();
     let bench_daily: &[Bar] = &warm.daily[bench];
@@ -107,7 +108,15 @@ pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Re
     }
 
     let cal = UsEquityCalendar;
-    let open_ts = cal.session_bounds(warm.first_day).pre_open;
+    // The ledger opens at the first reported session; burn-in sessions come before it.
+    let first_reported = if burn_in == 0 {
+        warm.first_day
+    } else if cal.is_trading_day(cfg.start_day) {
+        cfg.start_day
+    } else {
+        cal.next_trading_day(cfg.start_day)
+    };
+    let open_ts = cal.session_bounds(first_reported).pre_open;
     let portfolio = Portfolio::open(cfg.starting_cash, open_ts, &cfg.policy);
     let exec = cfg.policy.exec.clone();
     let models = Models {
@@ -134,7 +143,8 @@ pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Re
         gate: GateState::new(),
         liq: LiquidityTable::default(),
         plans: BTreeMap::new(),
-        shadow_plans: BTreeMap::new(),
+        tracked: BTreeMap::new(),
+        shadow_cooldown: BTreeMap::new(),
         orders: BTreeMap::new(),
         exits: BTreeMap::new(),
         next_plan: 1,
@@ -173,5 +183,9 @@ pub(super) fn build(cfg: RunConfig, universe: Universe, warm: &WarmupData) -> Re
         emit: Emitter::new(),
         status: RunStatus::Running,
         pf_dirty: true,
+        burn_in: super::BurnIn {
+            left: burn_in,
+            ..super::BurnIn::default()
+        },
     })
 }

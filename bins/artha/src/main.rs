@@ -33,6 +33,9 @@ pub enum Cmd {
         /// Bind address; overrides `server.bind`.
         #[arg(long)]
         bind: Option<String>,
+        /// Preset for every new run that names none: `exercise` (tests the machinery, not a strategy).
+        #[arg(long, value_parser = ["exercise"])]
+        preset: Option<String>,
     },
     /// Run a headless multi-seed backtest and store its report.
     Backtest {
@@ -54,6 +57,12 @@ pub enum Cmd {
         /// First trading day (YYYY-MM-DD).
         #[arg(long)]
         start_day: Option<String>,
+        /// Burn-in sessions before the first reported session (default 5; 0 = none).
+        #[arg(long)]
+        burn_in_sessions: Option<u32>,
+        /// Preset: `exercise` (tests the machinery, not a strategy).
+        #[arg(long, value_parser = ["exercise"])]
+        preset: Option<String>,
         /// Print the whole report as JSON.
         #[arg(long)]
         json: bool,

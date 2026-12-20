@@ -88,6 +88,8 @@ First written by WP-43 (first pass) at `phase-1` c98a518 from the package record
 56. **Every allocated plan is gated, including `qty = 0`**, which is rejected with `ZeroQuantity`; this is why every smoke-run plan showed a decision. Where: [wp-30](reports/wp-30.md). Package: WP-30.
 57. **The kill switch does not re-engage on the same breach after a disarm**, but `DrawdownLimit` keeps refusing entries until drawdown is back under the limit. Where: [wp-13](reports/wp-13.md). Package: WP-13.
 
+101. **The daily-loss check recorded a negative ratio against a negative limit and passed strictly below it**, while the limit action fired at `≥`. Done (WP-33): both loss checks state a positive loss against a positive limit and pass at `value ≤ limit`; the actions fire past the limit. The old and new `value` are exact negatives, so the additive test negates them back and its pinned digests did not move. Where: [09 §5](../09-portfolio-and-risk.md), [wp-33](reports/wp-33.md). Package: WP-33.
+
 ## Paper broker
 
 58. **Fill prices were off the tick** (46.98631978958729 while the ledger charged 46.99). Decided: round every fill adversely to the tick after spread and impact. Where: [wp-14](reports/wp-14.md), [integration-2](reports/integration-2.md). Package: WP-14, found in I-2; fixed on `wp/wp-32` (9508543).
@@ -128,6 +130,10 @@ First written by WP-43 (first pass) at `phase-1` c98a518 from the package record
 81. **Start the server from the repository root**: the default `--config` is `./config`. Where: [wp-31](reports/wp-31.md). Package: WP-31.
 82. **A manual buy needs `stop_px`**, or the gate answers `invalid_stop`. Where: [wp-31](reports/wp-31.md). Package: WP-31.
 83. **Passing criterion flags to library test harnesses failed `make bench`**; the bench targets are now named (34585ab). Where: [wp-31](reports/wp-31.md). Package: WP-31.
+
+102. **`rv_pace` cannot be recomputed from stored data**: it needs the day's σ at the open and the fitted seasonal profile, which only the kernel holds. Done: the driver records them per day for the active run; stored runs answer `null`. Where: [04 §4](../04-api.md), [wp-33](reports/wp-33.md). Package: WP-33.
+103. **A manual order makes no plan**, so the decision "plan, decision and order carry `client_ref`" reads as decision and orders; the reference is made by the API, not the client. Where: [04 §7](../04-api.md). Package: WP-33.
+104. **List items carry the ticker by wrapping, not by changing core types** (`#[serde(flatten)]` plus `ticker`), so the stored JSON and the kernel stream stay as they were. Where: [04 §1](../04-api.md). Package: WP-33.
 
 ## Console
 

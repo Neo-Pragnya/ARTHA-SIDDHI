@@ -16,7 +16,7 @@ pub mod sharpe;
 mod stats;
 pub mod truth;
 
-pub use aggregate::{BacktestMeta, SeedRun, aggregate};
+pub use aggregate::{BacktestMeta, SeedRun, aggregate, equity_band};
 pub use bootstrap::{BOOTSTRAP_REPS, MEAN_BLOCK, MIN_SESSIONS, stationary_bootstrap_ci};
 pub use calibration::{RELIABILITY_BINS, calibration};
 pub use input::{GroupBy, RunCounts, ShadowTally};

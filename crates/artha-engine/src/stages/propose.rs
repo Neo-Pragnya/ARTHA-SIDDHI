@@ -1,22 +1,42 @@
 //! Stage 7 — strategies (docs/08 §1, §3): every eligible strategy on every eligible candidate;
 //! `propose` → `pre_checks` → outcome estimate → calibration → `common_rules` → `cap_per_scan`.
+//! Well-formed setups (rows 1–6) that fail row 7 or row 8, and every well-formed setup during burn-in,
+//! are offered to the shadow-plan selection of [`super::shadow`] (docs/08 §3, ADR 015).
 
-use crate::kernel::{Kernel, PlanRec};
+use crate::kernel::Kernel;
+use crate::stages::shadow::ShadowCand;
 use artha_core::events::{OutputBody, OutputEvent};
 use artha_core::ids::{PlanId, SymbolId};
 use artha_core::inference::{DayTypePosterior, InferenceResult, OutcomeEstimate};
-use artha_core::plan::{AbstainCode, Abstention, PlanStatus, StrategyRef, TradePlan};
+use artha_core::plan::{AbstainCode, Abstention, StrategyRef, TradePlan};
 use artha_core::screener::{Evidence, ScreenerCandidate};
 use artha_core::time::Ts;
-use artha_strategy::{PlanDraft, Proposal, StrategyContext, Verdict, cap_per_scan, common_rules, pre_checks};
+use artha_strategy::{
+    PlanDraft, Proposal, StrategyContext, Verdict, cap_per_scan, common_rules, plan_checks, pre_checks,
+};
 use siddhi_models::{
     DriftInput, OutcomeRequest, RngKey, Shocks, VolInput, estimate_outcome, finish_estimate, hash_tag,
 };
 
-/// A plan that passed rows 1–7 and waits for the per-scan cap.
+/// A plan that passed rows 1–7 and waits for the per-scan cap; `pos` is its input position in the scan.
 struct Passing {
     draft: PlanDraft,
     outcome: OutcomeEstimate,
+    pos: usize,
+}
+
+/// An abstention and the index of the shadow candidate made from the same setup, if any.
+struct Abstained {
+    abstention: Abstention,
+    shadow: Option<usize>,
+}
+
+/// What a passing plan became after the per-scan cap, in input order.
+enum Tail {
+    /// Kept: a real plan.
+    Real(Box<TradePlan>),
+    /// Beyond the cap: an abstention (and maybe a shadow candidate).
+    Capped(Abstained),
 }
 
 impl Kernel {
@@ -39,6 +59,7 @@ impl Kernel {
         let atr = fs.intraday.atr_5m.filter(|a| *a > 0.0);
         let equity = self.book.portfolio.view(ts).equity_at_open.dollars();
         let qty_hint = atr.map_or(1.0, |a| (policy.risk_per_trade * equity / a).max(1.0));
+        // Row 3 counts real plans only: a live shadow plan never blocks a real one.
         let has_live_plan = self
             .book
             .plans
@@ -111,11 +132,17 @@ impl Kernel {
         ))
     }
 
-    /// Stage 7: returns the plans proposed at this scan (status `Proposed`).
-    pub(crate) fn stage_propose(&mut self, ts: Ts, out: &mut Vec<OutputEvent>) -> Vec<TradePlan> {
+    /// Runs every eligible strategy on every eligible candidate: setups that passed rows 1–7, the
+    /// abstentions in input order, and the shadow candidates (well-formed setups that failed row 7, or
+    /// every well-formed setup during burn-in).
+    fn evaluate_setups(&self, ts: Ts) -> (Vec<Passing>, Vec<Abstained>, Vec<ShadowCand>) {
+        let burn_in = self.in_burn_in();
         let cfg = &self.inputs.cfg.strategies;
+        let shadow_on = burn_in || cfg.shadow_enabled;
         let mut passing: Vec<Passing> = Vec::new();
-        let mut abstained: Vec<Abstention> = Vec::new();
+        let mut abstained: Vec<Abstained> = Vec::new();
+        let mut cands: Vec<ShadowCand> = Vec::new();
+        let mut pos = 0usize;
         for cand in self.scan.candidates.iter().filter(|c| c.eligible) {
             let s = cand.symbol.index();
             let (Some(inf), Some(post)) = (&self.scan.inference[s], &self.scan.posterior[s]) else {
@@ -126,92 +153,154 @@ impl Kernel {
                     continue;
                 };
                 let sref = strat.reference();
-                let mut abstain = |code: AbstainCode, detail: Vec<Evidence>| {
-                    abstained.push(Abstention {
-                        symbol: cand.symbol,
-                        as_of: ts,
-                        strategy: sref.clone(),
-                        code,
-                        detail,
-                    });
+                let abstention = |code: AbstainCode, detail: Vec<Evidence>| Abstention {
+                    symbol: cand.symbol,
+                    as_of: ts,
+                    strategy: sref.clone(),
+                    code,
+                    detail,
+                    plan: None,
                 };
-                match strat.propose(&ctx) {
-                    Proposal::Skip => {}
+                let setup = match strat.propose(&ctx) {
+                    Proposal::Skip => continue,
                     Proposal::Abstain(code, ev) => match pre_checks(cfg, &ctx) {
-                        Verdict::Skip => {}
-                        Verdict::Abstain(c, e) => abstain(c, e),
-                        Verdict::Pass => abstain(code, ev),
+                        Verdict::Skip => continue,
+                        Verdict::Abstain(c, e) => Err(abstention(c, e)),
+                        Verdict::Pass => Err(abstention(code, ev)),
                     },
                     Proposal::Plan(draft) => match pre_checks(cfg, &ctx) {
-                        Verdict::Skip => {}
-                        Verdict::Abstain(c, e) => abstain(c, e),
-                        Verdict::Pass => match self.outcome(&ctx, &draft, &strat.reference()) {
-                            Err(e) => abstain(
+                        Verdict::Skip => continue,
+                        Verdict::Abstain(c, e) => Err(abstention(c, e)),
+                        Verdict::Pass => match self.outcome(&ctx, &draft, &sref) {
+                            Err(e) => Err(abstention(
                                 AbstainCode::NoSetup,
                                 vec![Evidence::info("outcome.error", None).with_note(e)],
-                            ),
-                            Ok(outcome) => match common_rules(cfg, &ctx, &draft, &outcome) {
-                                Verdict::Pass => passing.push(Passing { draft, outcome }),
-                                Verdict::Abstain(c, e) => abstain(c, e),
-                                Verdict::Skip => {}
-                            },
+                            )),
+                            Ok(outcome) => Ok((draft, outcome)),
                         },
                     },
+                };
+                let (draft, outcome) = match setup {
+                    Err(a) => {
+                        abstained.push(Abstained {
+                            abstention: a,
+                            shadow: None,
+                        });
+                        continue;
+                    }
+                    Ok(x) => x,
+                };
+                pos += 1;
+                match common_rules(cfg, &ctx, &draft, &outcome) {
+                    Verdict::Pass if burn_in => {
+                        cands.push(ShadowCand::new(draft, outcome, pos, AbstainCode::BurnIn));
+                        let detail = vec![Evidence::info("burn_in", Some(1.0)).with_note("learning only")];
+                        abstained.push(Abstained {
+                            abstention: abstention(AbstainCode::BurnIn, detail),
+                            shadow: Some(cands.len() - 1),
+                        });
+                    }
+                    Verdict::Pass => passing.push(Passing { draft, outcome, pos }),
+                    Verdict::Abstain(c, e) => {
+                        // Rows 1–4 passed (pre_checks); a well-formed setup failed row 7, the edge rule.
+                        let shadow = (shadow_on && matches!(plan_checks(cfg, &ctx, &draft), Verdict::Pass))
+                            .then(|| {
+                                let reason = if burn_in { AbstainCode::BurnIn } else { c };
+                                cands.push(ShadowCand::new(draft, outcome, pos, reason));
+                                cands.len() - 1
+                            });
+                        abstained.push(Abstained {
+                            abstention: abstention(c, e),
+                            shadow,
+                        });
+                    }
+                    Verdict::Skip => {}
                 }
             }
         }
+        (passing, abstained, cands)
+    }
+
+    /// Stage 7: returns the real plans proposed at this scan (status `Proposed`). Shadow plans are
+    /// emitted and tracked here but never returned: allocation, the gate and orders do not see them.
+    pub(crate) fn stage_propose(&mut self, ts: Ts, out: &mut Vec<OutputEvent>) -> Vec<TradePlan> {
+        let burn_in = self.in_burn_in();
+        let (passing, abstained, mut cands) = self.evaluate_setups(ts);
+        let shadow_enabled = self.inputs.cfg.strategies.shadow_enabled;
         let keep = cap_per_scan(
-            cfg,
+            &self.inputs.cfg.strategies,
             &passing.iter().map(|p| p.outcome.exp_r_net_lo).collect::<Vec<_>>(),
         );
-        for a in abstained {
-            self.eval.counts.record_abstention(a.code);
-            self.emit.push(out, ts, OutputBody::Abstained(a));
-        }
-        let day = self.clock.day;
-        let mut plans = Vec::new();
+        // Real plans take their ids first, in input order; the shadow plans are chosen after them.
+        let mut tails = Vec::with_capacity(passing.len());
         for (p, kept) in passing.into_iter().zip(keep) {
-            if !kept {
-                let a = Abstention {
-                    symbol: p.draft.symbol,
-                    as_of: ts,
-                    strategy: p.draft.strategy.clone(),
-                    code: AbstainCode::LowConfidence,
-                    detail: vec![
-                        Evidence::info(
-                            "outcome.exp_r_net_lo",
-                            artha_core::num::finite(p.outcome.exp_r_net_lo),
-                        )
-                        .with_note("below the per-scan cap"),
-                    ],
-                };
-                self.eval.counts.record_abstention(a.code);
-                self.emit.push(out, ts, OutputBody::Abstained(a));
+            if kept {
+                let id = PlanId(self.book.next_plan);
+                self.book.next_plan += 1;
+                tails.push(Tail::Real(Box::new(p.draft.into_plan(id, p.outcome))));
                 continue;
             }
-            let id = PlanId(self.book.next_plan);
-            self.book.next_plan += 1;
-            let plan = p.draft.into_plan(id, p.outcome);
-            debug_assert_eq!(plan.status, PlanStatus::Proposed);
-            self.emit.push(out, ts, OutputBody::PlanProposed(plan.clone()));
-            self.eval.counts.plans_proposed += 1;
-            if self.book.shadow.track(&plan, ts)
-                && let Some(d) = day
-            {
-                self.book.shadow_plans.insert(id, (plan.clone(), d));
-            }
-            self.book.plans.insert(
-                id,
-                PlanRec {
-                    plan: plan.clone(),
-                    entry: None,
-                    stop: None,
-                    target: None,
-                    entered: false,
-                },
-            );
-            plans.push(plan);
+            let abstention = Abstention {
+                symbol: p.draft.symbol,
+                as_of: ts,
+                strategy: p.draft.strategy.clone(),
+                code: AbstainCode::LowConfidence,
+                detail: vec![
+                    Evidence::info(
+                        "outcome.exp_r_net_lo",
+                        artha_core::num::finite(p.outcome.exp_r_net_lo),
+                    )
+                    .with_note("below the per-scan cap"),
+                ],
+                plan: None,
+            };
+            let shadow = shadow_enabled.then(|| {
+                cands.push(ShadowCand::new(
+                    p.draft,
+                    p.outcome,
+                    p.pos,
+                    AbstainCode::LowConfidence,
+                ));
+                cands.len() - 1
+            });
+            tails.push(Tail::Capped(Abstained { abstention, shadow }));
         }
+        let new_real: Vec<(String, SymbolId)> = tails
+            .iter()
+            .filter_map(|t| match t {
+                Tail::Real(p) => Some((p.strategy.id.clone(), p.symbol)),
+                Tail::Capped(_) => None,
+            })
+            .collect();
+        let chosen = self.choose_shadow(ts, &cands, &new_real, burn_in);
+        let plan_of = |i: Option<usize>| i.and_then(|i| chosen.iter().find(|c| c.0 == i).map(|c| c.1));
+        for a in abstained {
+            self.emit_abstention(ts, a.abstention, plan_of(a.shadow), out);
+        }
+        let mut plans = Vec::new();
+        for t in tails {
+            match t {
+                Tail::Real(plan) => {
+                    self.add_real_plan(ts, &plan, out);
+                    plans.push(*plan);
+                }
+                Tail::Capped(a) => self.emit_abstention(ts, a.abstention, plan_of(a.shadow), out),
+            }
+        }
+        self.add_shadow_plans(ts, cands, &chosen, out);
         plans
+    }
+
+    /// Counts and emits an abstention, naming the shadow plan made from it.
+    fn emit_abstention(
+        &mut self,
+        ts: Ts,
+        mut a: Abstention,
+        plan: Option<PlanId>,
+        out: &mut Vec<OutputEvent>,
+    ) {
+        a.plan = plan;
+        self.eval.counts.record_abstention(a.code);
+        self.emit.push(out, ts, OutputBody::Abstained(a));
     }
 }

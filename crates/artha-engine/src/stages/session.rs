@@ -25,7 +25,10 @@ impl Kernel {
             .start_day(since, usize::from(self.clock.session_len()));
         // 2. Ledger: T+1 settlement and the day's envelopes.
         self.book.portfolio.start_session(day, ts, &policy);
-        self.emit_ledger(ts, out);
+        if !self.in_burn_in() {
+            // In burn-in the ledger stays untouched: the opening deposit lands in the reported stream.
+            self.emit_ledger(ts, out);
+        }
         self.pf_dirty = true;
         self.refit_models();
         self.open_symbols(day);
@@ -228,6 +231,9 @@ impl Kernel {
         // 11. Evaluation.
         self.clock.close();
         self.close_evaluation(day, ts, out);
+        if self.in_burn_in() {
+            self.close_burn_in_session(ts);
+        }
         let _ = self.on_bucket_tick(ts, out);
     }
 

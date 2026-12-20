@@ -11,6 +11,6 @@ pub mod episode;
 pub mod regime;
 
 /// Version of the tables in this module.
-pub const TABLES_VERSION: u32 = 1;
+pub const TABLES_VERSION: u32 = 2;
 
 const _: () = assert!(TABLES_VERSION == artha_core::config::MARKET_MODEL_VERSION);

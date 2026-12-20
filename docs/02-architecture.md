@@ -191,6 +191,7 @@ Measured with `criterion` on the development machine; a regression of more than 
 | One minute close, 200 symbols, features only | ≤ 150 µs |
 | One minute close including a focused scan (screener + inference + strategies for 20 candidates) | ≤ 5 ms |
 | Backtest, 200 symbols × 60 sessions, single thread | ≤ 20 s (≥ 1,000 sessions·symbols per second) |
+| Burn-in, 5 sessions × 200 symbols (learning only, outputs dropped; [11 §8](11-evaluation-and-backtest.md)) | ≤ 2 s |
 | Generate one synthetic session, 200 symbols | ≤ 40 ms |
 | Kernel step → WebSocket frame written | ≤ 10 ms at the 99th percentile |
 | REST snapshot endpoints | ≤ 20 ms |

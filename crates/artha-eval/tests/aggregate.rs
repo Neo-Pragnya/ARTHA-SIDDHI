@@ -74,6 +74,7 @@ fn meta(others: Vec<f64>) -> BacktestMeta {
         status: "completed".into(),
         other_trial_sharpes: others,
         seed: 9,
+        exercise: false,
     }
 }
 
@@ -114,6 +115,11 @@ fn spreads_and_pooled_figures() {
     assert!(r.synthetic);
     assert_eq!(r.notice, SYNTHETIC_NOTICE);
     assert_eq!(r.trials, 1);
+    let mut ex = meta(vec![]);
+    ex.exercise = true;
+    let e = aggregate(vec![seed_run(1, 0.10, 15)], &ex);
+    assert!(e.notice.starts_with(SYNTHETIC_NOTICE));
+    assert!(e.notice.ends_with(artha_core::eval::EXERCISE_NOTICE));
     // Pooled: 90 trades over 45 sessions; equity summed.
     assert_eq!(r.pooled.overall.trades, 90);
     assert_eq!(r.pooled.sessions, 45);
@@ -163,4 +169,25 @@ fn empty_backtest() {
     assert_eq!(r.pooled.overall.trades, 0);
     assert!(r.dsr.is_none());
     assert_eq!(r.net_return.median, 0.0);
+}
+
+/// WP-33 item 12: one band point per reported session, of session-close equity ÷ starting cash, across
+/// the seeds that have the session.
+#[test]
+fn equity_band_per_session() {
+    let seeds = vec![seed_run(1, 0.10, 4), seed_run(2, 0.20, 4), seed_run(3, -0.10, 3)];
+    let r = aggregate(seeds.clone(), &meta(vec![]));
+    assert_eq!(r.equity_band, artha_eval::equity_band(&seeds));
+    assert_eq!(r.equity_band.len(), 4);
+    for (i, p) in r.equity_band.iter().enumerate() {
+        assert_eq!(p.day_index as usize, i);
+        assert!(p.p05 <= p.p50 && p.p50 <= p.p95, "{p:?}");
+    }
+    // The last session exists in seeds 1 and 2 only (final equity 1.10 and 1.20 of the start).
+    let last = r.equity_band[3];
+    assert!((last.p50 - 1.15).abs() < 1e-9, "{last:?}");
+    assert!(last.p05 >= 1.10 - 1e-9 && last.p95 <= 1.20 + 1e-9, "{last:?}");
+    // Seed 3's final session (index 2) closes at 0.90 of its start.
+    assert!(r.equity_band[2].p05 < 1.0);
+    assert_eq!(aggregate(Vec::new(), &meta(vec![])).equity_band, vec![]);
 }

@@ -33,10 +33,15 @@ pub(crate) struct TTable {
 
 /// `A(t | ν) = P(|T| ≤ t)` for integer `ν ≥ 1`, `t ≥ 0` (Abramowitz and Stegun 26.7.3–4).
 fn a_two_sided(t: f64, nu: u32) -> f64 {
-    let th = (t / f64::from(nu).sqrt()).atan();
-    let (s, c) = th.sin_cos();
+    // θ = atan(x) with x = t/√ν, so cosθ = 1/√(1 + x²) and sinθ = x·cosθ. Computed without sin/cos: an
+    // optimised build fuses `sin_cos` into a platform call whose last bits differ from the separate functions,
+    // which made debug and release runs disagree.
+    let x = t / f64::from(nu).sqrt();
+    let c = 1.0 / (1.0 + x * x).sqrt();
+    let s = x * c;
     let c2 = c * c;
     if nu % 2 == 1 {
+        let th = x.atan();
         if nu == 1 {
             return 2.0 * th / PI;
         }
@@ -233,4 +238,20 @@ mod tests {
         assert!(worst_tail < 1e-6);
         assert!(TTable::get(2).is_none() && TTable::get(31).is_none());
     }
+
+    /// The table is bit-identical in every build profile: an optimised build used to fuse `sin_cos` into a
+    /// platform call with different last bits, so debug and release runs gave different outputs.
+    #[test]
+    fn table_bits_are_pinned() {
+        let t = TTable::build(5);
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for k in 1..CELLS {
+            for w in [t.q[k].to_bits(), t.dq[k].to_bits()] {
+                h = (h ^ w).wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        }
+        assert_eq!(h, PINNED_T5);
+    }
+    /// FNV-1a over the bits of the ν = 5 table (measured on the development machine, debug and release).
+    const PINNED_T5: u64 = 0xf638_9288_5041_e2da;
 }

@@ -174,20 +174,20 @@ P = (1 − e^{2μb/σ²}) / (e^{−2μa/σ²} − e^{2μb/σ²})          and  P
 
 Returned: `p_target` (raw), `p_stop`, `p_timeout`, mean and quantiles of R, median and 95th percentile of adverse excursion in R, `drift_used = Σμ_s`, `sigma_used = √Σσ²_s`.
 
-`exp_r_net = exp_r_gross − est_cost_per_share/(E − S)`. `exp_r_net_lo` is recomputed with `p_target.lo` in place of `p_target.p`, moving the difference in probability mass to the stop outcome.
+`exp_r_net = exp_r_gross − est_cost_per_share/(E − S)`. `exp_r_net_lo` is recomputed with `p_target.lo` in place of `p_target.p`, moving the difference in probability mass to the stop outcome. `r2_net_lo` is the second moment `E[R_net²]` of the same reweighted distribution, costs subtracted from every outcome: `lo·(R_target − c)² + (p_stop + raw − lo)·(R_stop − c)² + p_timeout·E[(R_timeout − c)²]`, the last term from the timed-out paths (zero for the closed form, which has no timeouts). Sizing uses the ratio of the two ([09 §4.1](09-portfolio-and-risk.md)).
 
 ### 6.3 Tests
 
 - Simulation with Gaussian shocks, constant `σ`, constant `μ`, long horizon agrees with §6.1 within three standard errors over a grid of `(μ, a, b)`.
 - Monotonicity: `p_target` falls as the target moves away, rises as the stop moves away, rises with `μ`.
 - `p_target + p_stop + p_timeout = 1`.
-- Same inputs → same output; the per-plan cost is under 4 ms.
+- Same inputs → same output; the per-plan cost is under 4 ms for horizons up to 120 minutes and under 8 ms for a full session (390 minutes). The scan budget of [02 §10](02-architecture.md) is what binds.
 
 ## 7. Calibration
 
 ### 7.1 Resolved cases
 
-Every proposed plan is tracked to an outcome whether or not it was funded ("shadow resolution", [10 §6](10-paper-execution.md)): `Target`, `Stop`, `Timeout` or `NotEntered`. The calibration set at session *d* is every plan resolved before *d* opened and that entered. This gives many more cases than funded trades and avoids selecting on the risk gate's choices.
+Every plan, real or shadow ([08 §3.1](08-strategies-and-plans.md)), is tracked to an outcome whether or not it was funded ("shadow resolution", [10 §6](10-paper-execution.md)): `Target`, `Stop`, `Timeout` or `NotEntered`. The calibration set at session *d* is every plan, real or shadow, that entered and was resolved before *d* opened — burn-in sessions included ([11 §8](11-evaluation-and-backtest.md)). Shadow plans are the well-formed setups that failed the edge rule or the per-scan cap, so the set is not selected by the edge rule, and the map has support over the whole range of `p_raw`; this gives many more cases than funded trades and avoids selecting on the risk gate's choices. A superseded shadow plan is never resolved and never enters the set.
 
 ### 7.2 Map for P(target)
 

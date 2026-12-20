@@ -4,6 +4,7 @@ use crate::arith::{buffered, ceil_micros, frac_floor, px_micros, shares, times};
 use crate::view::PortfolioView;
 use artha_core::config::Policy;
 use artha_core::ids::SymbolId;
+use artha_core::inference::OutcomeEstimate;
 use artha_core::money::Money;
 use artha_core::order::OrderKind;
 use artha_core::plan::{EntrySpec, TradePlan};
@@ -176,26 +177,47 @@ fn zero(plan: &TradePlan, pf: &PortfolioView<'_>) -> AllocationDecision {
     }
 }
 
-/// Risk fraction of equity `f = min(risk_per_trade, kelly_fraction × f*)` and whether Kelly set it.
-fn risk_fraction(plan: &TradePlan, e: f64, loss: f64, policy: &Policy) -> (f64, bool) {
-    let Some(target) = plan.targets.first().map(|t| t.px) else {
-        return (0.0, false);
-    };
-    let b = (target - e) / loss;
-    let p = plan.outcome.p_target.lo;
-    if !(b.is_finite() && b > 0.0 && p.is_finite()) {
-        return (0.0, false);
+/// Growth-optimal fraction of equity at risk to second order, `f* = exp_r_net_lo / r2_net_lo` (docs/09 §4.1;
+/// Kelly 1956, Thorp 2006): maximising `E[ln(1 + f·R)]` gives `f* ≈ μ/E[R²]` for small `f`. Uses the same
+/// conservative distribution of net R as the edge rule. Zero when either moment is not finite or `r2_net_lo ≤ 0`;
+/// positive exactly when `exp_r_net_lo > 0` (for a consistent estimate `r2_net_lo ≥ exp_r_net_lo² > 0`).
+pub fn growth_fraction(outcome: &OutcomeEstimate) -> f64 {
+    let (mu, r2) = (outcome.exp_r_net_lo, outcome.r2_net_lo);
+    if !(mu.is_finite() && r2.is_finite() && r2 > 0.0) {
+        return 0.0;
     }
-    let p = p.clamp(0.0, 1.0);
-    let f_star = p - (1.0 - p) / b;
-    let kelly = policy.kelly_fraction * f_star;
-    if !(kelly.is_finite() && kelly > 0.0 && policy.risk_per_trade > 0.0) {
-        return (0.0, false);
-    }
-    if kelly < policy.risk_per_trade {
-        (kelly, true)
+    mu / r2
+}
+
+/// How the risk fraction came out.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Fraction {
+    /// `f* ≤ 0` with Kelly sizing on: nothing is funded (binding `Kelly`).
+    NoEdge,
+    /// `f` of equity at risk; `true` when the Kelly term set it (below `risk_per_trade`).
+    At(f64, bool),
+}
+
+/// Risk fraction of equity `f = min(risk_per_trade, kelly_fraction × f*)`, or `risk_per_trade` when
+/// `kelly_enabled` is false (fixed-fraction sizing).
+fn risk_fraction(plan: &TradePlan, policy: &Policy) -> Fraction {
+    let fixed = if policy.risk_per_trade.is_finite() {
+        policy.risk_per_trade.max(0.0)
     } else {
-        (policy.risk_per_trade, false)
+        0.0
+    };
+    if !policy.kelly_enabled {
+        return Fraction::At(fixed, false);
+    }
+    let f_star = growth_fraction(&plan.outcome);
+    let kelly = policy.kelly_fraction * f_star;
+    if !(f_star > 0.0 && kelly.is_finite() && kelly > 0.0) {
+        return Fraction::NoEdge;
+    }
+    if kelly < fixed {
+        Fraction::At(kelly, true)
+    } else {
+        Fraction::At(fixed, false)
     }
 }
 
@@ -220,7 +242,11 @@ pub(crate) fn size_with(
     let Some(e_micros) = px_micros(e) else {
         return (zero(plan, pf), 0, Stop::None);
     };
-    let (f, by_kelly) = risk_fraction(plan, e, loss, policy);
+    let fraction = risk_fraction(plan, policy);
+    let (f, by_kelly) = match fraction {
+        Fraction::NoEdge => (0.0, false),
+        Fraction::At(f, k) => (f, k),
+    };
     let kelly_scale = if policy.risk_per_trade > 0.0 {
         f / policy.risk_per_trade
     } else {
@@ -242,7 +268,8 @@ pub(crate) fn size_with(
         (SizingBound::Liquidity, qty_by_liquidity),
         (SizingBound::Bucket, qty_by_bucket),
     ];
-    // Ties go to the earlier bound: `min_by_key` keeps the first minimum.
+    // Ties go to the earlier bound: `min_by_key` keeps the first minimum. When the minimum is zero this
+    // names the first bound that reached zero, in the order Risk, Cash, PositionCap, Liquidity, Bucket.
     let (mut binding, mut qty) = bounds
         .into_iter()
         .min_by_key(|&(_, q)| q)
@@ -251,23 +278,22 @@ pub(crate) fn size_with(
     if binding == SizingBound::Risk && by_kelly && by_trade_risk <= by_open_risk {
         binding = SizingBound::Kelly;
     }
-    if Money::notional(e, qty) < Money::from_dollars(policy.min_notional) {
-        qty = 0;
-    }
     let mut stop = Stop::None;
-    if qty > 0 && budget.slots_full_for(plan.symbol) {
+    if fraction == Fraction::NoEdge {
+        // `f* ≤ 0`: Kelly is the bound that reached zero, whatever the others allow.
         qty = 0;
-        stop = Stop::Slots;
-    }
-    if qty == 0 {
-        if stop == Stop::None && binding == SizingBound::Risk && by_open_risk < by_trade_risk {
+        binding = SizingBound::Kelly;
+    } else if qty == 0 {
+        if binding == SizingBound::Risk && by_open_risk < by_trade_risk {
             stop = Stop::OpenRisk;
         }
-        binding = if stop == Stop::Slots {
-            SizingBound::Slots
-        } else {
-            SizingBound::Zero
-        };
+    } else if budget.slots_full_for(plan.symbol) {
+        qty = 0;
+        binding = SizingBound::Slots;
+        stop = Stop::Slots;
+    } else if Money::notional(e, qty) < Money::from_dollars(policy.min_notional) {
+        qty = 0;
+        binding = SizingBound::MinNotional;
     }
     let d = AllocationDecision {
         plan: plan.id,
@@ -303,7 +329,10 @@ pub fn liquidity_bound(l: &Liquidity, policy: &Policy) -> i64 {
 /// Sizes one plan against the portfolio as it is (docs/09 §4.1); `rank` is 1.
 ///
 /// `qty = max(0, min(bounds))`, zero below `min_notional`, when `max_open_positions` is reached, or
-/// when the plan has no positive loss per share, no positive Kelly edge or no reference price.
+/// when the plan has no positive loss per share, no positive growth fraction `f*` (with Kelly sizing on)
+/// or no reference price. With `qty = 0`, `binding` names the bound that reached zero: `Kelly` (`f* ≤ 0`),
+/// then the first zero of Risk, Cash, PositionCap, Liquidity, Bucket, then `Slots`, then `MinNotional`;
+/// `Zero` only when nothing can be sized (`loss ≤ 0` or no reference price).
 pub fn size_plan(
     plan: &TradePlan,
     pf: &PortfolioView<'_>,
