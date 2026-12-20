@@ -153,8 +153,12 @@ pub struct BacktestReport {
     pub calibration: CalibrationReport, pub truth: TruthReport,
     pub trials: u32, pub dsr: Option<f64>,
     pub notice: String,                      // the fixed synthetic-data sentence, plus EXERCISE_NOTICE for an exercise run
+    pub equity_band: Vec<EquityBandPoint>,   // one point per reported session (WP-33)
 }
+pub struct EquityBandPoint { pub day_index: u32, pub p05: f64, pub p50: f64, pub p95: f64 }
 ```
+
+`equity_band[i]` is computed by `artha_eval::equity_band`: for reported session `i` (0 = the first), the 5th, 50th and 95th percentiles (linear interpolation between order statistics, as for `Spread`) of `E_{i+1} / E_0` over the seeds that have session `i`, where `E_{i+1}` is the seed's session-close equity and `E_0` its starting equity. Seeds with a non-positive starting equity are left out; a backtest with no seeds has an empty band. It is the across-seed spread of the equity curve, for the console's median line and 5–95 % band; on a synthetic market it says nothing about real returns.
 
 Tuples in these types serialise as arrays; the builder may replace any tuple with a named struct of the same fields if the OpenAPI output reads better — record it in the contract-changes file.
 

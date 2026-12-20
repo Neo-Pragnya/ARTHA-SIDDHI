@@ -69,8 +69,10 @@ pub struct MetaInfo {
     pub universe_size: u32,
     /// Calendar bounds.
     pub calendar: CalendarBounds,
-    /// The sentence every synthetic-market result carries.
+    /// The sentence every synthetic-market result carries (two sentences for an exercise run).
     pub notice: String,
+    /// True when the active run (or, without one, the server's default preset) is an exercise run.
+    pub exercise: bool,
 }
 
 /// `GET /metrics`.
@@ -111,6 +113,10 @@ pub struct ConfigDefaults {
     pub siddhi: SiddhiConfig,
     /// Screener.
     pub screener: ScreenerConfig,
+    /// Burn-in sessions of a run that names none (docs/11 §8).
+    pub burn_in_sessions: u32,
+    /// The server's preset (`artha serve --preset`), applied to a run that names none; `null` without.
+    pub preset: Option<Preset>,
 }
 
 /// `POST /runs`. Omitted sections take the server's defaults; a given section is merged over them.

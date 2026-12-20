@@ -3986,9 +3986,16 @@
           "policy",
           "strategies",
           "siddhi",
-          "screener"
+          "screener",
+          "burn_in_sessions"
         ],
         "properties": {
+          "burn_in_sessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Burn-in sessions of a run that names none (docs/11 §8).",
+            "minimum": 0
+          },
           "market": {
             "$ref": "#/components/schemas/MarketConfig",
             "description": "Synthetic market."
@@ -3996,6 +4003,17 @@
           "policy": {
             "$ref": "#/components/schemas/Policy",
             "description": "Policy."
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "The server's preset (`artha serve --preset`), applied to a run that names none; `null` without."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "screener": {
             "$ref": "#/components/schemas/ScreenerConfig",
@@ -5116,9 +5134,16 @@
               "policy",
               "strategies",
               "siddhi",
-              "screener"
+              "screener",
+              "burn_in_sessions"
             ],
             "properties": {
+              "burn_in_sessions": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Burn-in sessions of a run that names none (docs/11 §8).",
+                "minimum": 0
+              },
               "market": {
                 "$ref": "#/components/schemas/MarketConfig",
                 "description": "Synthetic market."
@@ -5126,6 +5151,17 @@
               "policy": {
                 "$ref": "#/components/schemas/Policy",
                 "description": "Policy."
+              },
+              "preset": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Preset",
+                    "description": "The server's preset (`artha serve --preset`), applied to a run that names none; `null` without."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "screener": {
                 "$ref": "#/components/schemas/ScreenerConfig",
@@ -5663,7 +5699,8 @@
               "market_model_version",
               "universe_size",
               "calendar",
-              "notice"
+              "notice",
+              "exercise"
             ],
             "properties": {
               "active_run": {
@@ -5681,6 +5718,10 @@
                 "$ref": "#/components/schemas/CalendarBounds",
                 "description": "Calendar bounds."
               },
+              "exercise": {
+                "type": "boolean",
+                "description": "True when the active run (or, without one, the server's default preset) is an exercise run."
+              },
               "feature_schema": {
                 "type": "integer",
                 "format": "int32",
@@ -5695,7 +5736,7 @@
               },
               "notice": {
                 "type": "string",
-                "description": "The sentence every synthetic-market result carries."
+                "description": "The sentence every synthetic-market result carries (two sentences for an exercise run)."
               },
               "universe_size": {
                 "type": "integer",
@@ -9837,7 +9878,8 @@
           "market_model_version",
           "universe_size",
           "calendar",
-          "notice"
+          "notice",
+          "exercise"
         ],
         "properties": {
           "active_run": {
@@ -9855,6 +9897,10 @@
             "$ref": "#/components/schemas/CalendarBounds",
             "description": "Calendar bounds."
           },
+          "exercise": {
+            "type": "boolean",
+            "description": "True when the active run (or, without one, the server's default preset) is an exercise run."
+          },
           "feature_schema": {
             "type": "integer",
             "format": "int32",
@@ -9869,7 +9915,7 @@
           },
           "notice": {
             "type": "string",
-            "description": "The sentence every synthetic-market result carries."
+            "description": "The sentence every synthetic-market result carries (two sentences for an exercise run)."
           },
           "universe_size": {
             "type": "integer",

@@ -76,6 +76,8 @@ impl RunDefaults {
             strategies: self.strategies.clone(),
             siddhi: self.siddhi.clone(),
             screener: self.screener.clone(),
+            burn_in_sessions: artha_core::run::DEFAULT_BURN_IN_SESSIONS,
+            preset: self.preset,
         }
     }
 

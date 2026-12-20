@@ -670,3 +670,15 @@ async fn items_carry_the_ticker_next_to_the_symbol_id() {
         assert!(t["data"]["trade"].is_null() || t["data"]["trade"]["ticker"] == tk);
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn wp32_defaults_and_meta_show_burn_in_and_preset() {
+    let s = start().await;
+    let d = s
+        .get_ok("/api/v1/config/defaults", "/api/v1/config/defaults")
+        .await;
+    assert_eq!(d["data"]["burn_in_sessions"], json!(5));
+    assert!(d["data"]["preset"].is_null());
+    let m = s.get_ok("/api/v1/meta", "/api/v1/meta").await;
+    assert_eq!(m["data"]["exercise"], json!(false));
+}

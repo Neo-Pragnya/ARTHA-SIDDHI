@@ -74,6 +74,7 @@ pub async fn meta(State(state): State<AppState>) -> Ok200<MetaInfo> {
             universe_size,
             calendar,
             notice: artha_core::eval::notice(exercise),
+            exercise,
         },
         meta,
     )

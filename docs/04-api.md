@@ -1,6 +1,6 @@
 # 04 — API
 
-REST for queries and commands, one WebSocket for pushes. The machine-readable contract is the OpenAPI document generated from the Rust types (`artha openapi --out web/openapi.json`; without `--out` it goes to standard output); the console's types are generated from it. This page is the design that document must match.
+REST for queries and commands, one WebSocket for pushes. The machine-readable contract is the OpenAPI document generated from the Rust types (`artha openapi --out web/openapi.json`; without `--out` it goes to standard output); the console's types are generated from it. This page describes the API as built (WP-31, extended by WP-32 and WP-33); the document must match it, and `make contracts` fails when the committed copy differs from the generated one.
 
 ## 1. Conventions
 
@@ -12,6 +12,8 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 | Errors | HTTP status and `{ "error": { "code": "not_found", "message": "…", "request_id": "…", "details": … } }` |
 | Error codes | `bad_request` 400, `not_found` 404, `conflict` 409, `unprocessable` 422, `refused` 403 (environment or kill switch), `internal` 500 |
 | Symbols in paths | ticker, upper case |
+| Symbols in bodies | the numeric `symbol` id of [03](03-contracts.md); plan, order, fill, trade and position items also carry `ticker` beside it (an order's id is `intent.symbol`) |
+| Days in queries | `YYYY-MM-DD`; a `day=` filter selects the America/New_York calendar day `[00:00, next 00:00)` |
 | Run scope | Every run-scoped path starts with `/runs/{run_id}`; `current` is an alias for the active paper run (404 when none) |
 | Pagination | `?limit=` (default 50, maximum 500) and `?cursor=`; newest first unless stated |
 | Commands | `POST`; applied at the next kernel step; response is `202` with `{ "accepted": true, "applies_after": "<clock>" }` |
@@ -25,16 +27,16 @@ REST for queries and commands, one WebSocket for pushes. The machine-readable co
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/health` | `{ "ok": true, "version": "…" }` |
-| GET | `/meta` | Build version, feature schema, active run summary, universe size, calendar bounds |
-| GET | `/metrics` | Step timings, queue depths, client count |
-| GET | `/config/defaults` | Default `MarketConfig`, `Policy`, `StrategiesConfig`, `SiddhiConfig` |
+| GET | `/meta` | `version`, `feature_schema`, `market_model_version`, `active_run` (`run_id`, `status`, `mode`, `clock`, `sessions_done`, `sessions`, `truth_revealed`, or `null`), `universe_size`, `calendar` (`first_day`, `last_day`), `notice` (the synthetic-market sentence; a second sentence for an exercise run) and `exercise` (the active run, or without one the server's preset, is an exercise run) |
+| GET | `/metrics` | `step_ms_p50`, `step_ms_p99`, `steps`, `events`, `events_per_sec`, `queue_depth`, `store_lag_events`, `clients`, `clients_dropped`, `backtests_running` |
+| GET | `/config/defaults` | The sections a new run starts from: `market`, `policy`, `strategies`, `siddhi`, `screener`, plus `burn_in_sessions` (5) and `preset` (the server's `--preset`, or `null`) |
 | GET | `/openapi.json` | The contract |
 
 ## 3. Runs and the clock
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/runs?mode=&status=` | List runs |
+| GET | `/runs?mode=&status=` | `RunListItem[]`: each `RunInfo` with `net_pnl` (equity − starting equity) and `trades` (closed trades) from the run's latest session summary; both `null` before the first session close |
 | POST | `/runs` | Create a run. Body: `{ "mode": "paper", "seed": 7, "sessions": 5, "label": "…", "starting_cash": 100000, "market": {…}?, "policy": {…}?, "strategies": {…}?, "siddhi": {…}?, "screener": {…}? }` — omitted sections take defaults; `start_day` (`"YYYY-MM-DD"`, the first reported session) is optional; `burn_in_sessions` (default 5, 0 for a cold start) and `preset` (`"exercise"`; default the server's `--preset`) are optional ([11 §8](11-evaluation-and-backtest.md)). A paper run becomes the active run (409 if one is already running); its burn-in sessions are stepped while the run is created, before its first event. A `backtest` run is played headless to its end and stored. |
 | GET | `/runs/{run_id}` | `RunInfo`; `burn_in` carries the `BurnInSummary` once the first reported step has run (`null` before, and without burn-in) |
 | DELETE | `/runs/{run_id}` | Delete a stored run that is not active |
@@ -50,12 +52,24 @@ Speed is virtual seconds per wall second: 1, 10, 60, 300, 600, or `0` meaning un
 | GET | `/runs/{id}/symbols?query=&sector=` | `SymbolInfo[]` |
 | GET | `/runs/{id}/symbols/{ticker}` | Profile, last price, day change, quality, current tags |
 | GET | `/runs/{id}/symbols/{ticker}/bars?tf=1m\|5m\|15m\|1d&from=&to=&limit=` | `Bar[]`, oldest first, never beyond the run's clock |
-| GET | `/runs/{id}/symbols/{ticker}/indicators?tf=&set=vwap,ema,bands,atr,rsi,volume&from=&to=` | `{ "ts": […], "series": { "vwap": […], … } }` aligned to bars |
+| GET | `/runs/{id}/symbols/{ticker}/indicators?tf=&set=&from=&to=` | `{ "ts": […], "series": { "vwap": […], … } }`, one value per bar (`null` while warming up); `set=` lists groups, default all (table below) |
 | GET | `/runs/{id}/symbols/{ticker}/features` | Current `FeatureSet` |
 | GET | `/runs/{id}/symbols/{ticker}/catalysts` | `CatalystItem[]` |
 | GET | `/runs/{id}/halts?active=` | `Halt[]` |
 
 The no-look-ahead rule is enforced here: any request for data later than the run's clock returns only what was released.
+
+| `set=` value | Series keys | Notes |
+|---|---|---|
+| `vwap` | `vwap` | Session VWAP; intraday timeframes only (absent for `1d`) |
+| `ema` | `ema9`, `ema20` | EMA of close |
+| `bands` | `bb_mid`, `bb_upper`, `bb_lower` | Bollinger(20, 2) |
+| `atr` | `atr` | ATR(14) |
+| `rsi` | `rsi` | RSI(14) |
+| `volume` | `volume` | Bar volume |
+| `rv_pace` | `rv_pace` | Today's realised variance of one-minute log returns so far ÷ the forecast variance for the same part of the session: `Σ r² / (σ_open² · U_m)` at minute `m` (the feature of [06 §4](06-features-and-screener.md)). For `1m` the value after each bar; for `5m`/`15m` the value after the bar's last minute; all `null` for `1d`, outside the regular session, in the first minute (`U_0 = 0`), and for stored runs (the day's forecast is recorded by the active run's driver at each open and is not stored) |
+
+An unknown `set=` value is `400`.
 
 ## 5. Screener and inference
 
@@ -64,53 +78,59 @@ The no-look-ahead rule is enforced here: any request for data later than the run
 | GET | `/runs/{id}/screener?eligible=&tag=&limit=` | Latest scan: `{ "as_of": "…", "candidates": ScreenerRow[] }` |
 | GET | `/runs/{id}/screener/history?from=&to=` | Scan times, for scrubbing |
 | GET | `/runs/{id}/regime` | Current `MarketRegime` |
-| GET | `/runs/{id}/regime/history` | One per scan |
+| GET | `/runs/{id}/regime/history?from=&to=` | One per scan, oldest first |
 | GET | `/runs/{id}/symbols/{ticker}/inference` | Latest `InferenceResult` |
 | GET | `/runs/{id}/symbols/{ticker}/inference/history?from=&to=` | Series, for the probability pane |
 
-`ScreenerRow` is `ScreenerCandidate` flattened for the table, plus `ticker`, `last`, `change_pct`, `gap_pct`, `rvol`, `atr_pct`, `dollar_volume`, `spread_bps`, `top_pattern`, `top_pattern_p`, `has_plan`, `has_position`, `spark` (up to 40 closes).
+`ScreenerRow` is `ScreenerCandidate` flattened for the table, plus `ticker`, `last`, `change_pct`, `gap_pct`, `rvol`, `atr_pct`, `dollar_volume`, `spread_bps`, `top_pattern`, `has_plan`, `has_position`, `spark` (up to 40 one-minute closes, oldest first). `top_pattern` is `{ "kind": PatternKind, "prob": Prob }` for the most probable day type of the symbol's latest inference — the whole `Prob` (`p`, `raw`, `lo`, `hi`, `status`, `n`) — or `null` without inference.
+
+The regime's state probabilities are a filtered model posterior ([07 §2](07-siddhi-inference.md)), not calibrated frequencies: `MarketRegime` carries no calibration status, and the console labels them as a model posterior.
 
 ## 6. Plans, allocation, risk
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/runs/{id}/plans?status=&strategy=&bucket=&symbol=&shadow=exclude\|only\|include&cursor=` | `TradePlan[]`; `shadow` (default `exclude`) selects real plans, shadow plans (`shadow_reason` set, [08 §3.1](08-strategies-and-plans.md)) or both |
-| GET | `/runs/{id}/plans/{plan_id}` | `{ plan, allocation, decision, orders, fills, trade }` — the whole trail for one plan |
-| GET | `/runs/{id}/abstentions?strategy=&code=&cursor=` | `Abstention[]` |
-| GET | `/runs/{id}/decisions?approved=&code=&cursor=` | `RiskDecision[]` |
+| GET | `/runs/{id}/plans?status=&strategy=&bucket=&symbol=&day=&shadow=exclude\|only\|include&cursor=` | `PlanItem[]`: `TradePlan` plus `ticker`, `qty` and `binding` of the plan's latest `AllocationDecision` (`null` when the plan was never sized — shadow plans and plans allocation did not reach). `shadow` (default `exclude`) selects real plans, shadow plans (`shadow_reason` set, statuses `shadow` and `superseded`, [08 §3.1](08-strategies-and-plans.md)) or both; `day` selects plans created that day |
+| GET | `/runs/{id}/plans/{plan_id}` | `{ plan, allocation, decision, orders, fills, trade, resolution }` — the whole trail for one plan; `plan` is a `PlanItem`, `orders`, `fills` and `trade` carry `ticker`, `resolution` is the shadow `PlanResolution` once resolved |
+| GET | `/runs/{id}/abstentions?strategy=&code=&day=&cursor=` | `Abstention[]`; `day` selects abstentions whose `as_of` falls on that day. An abstention that produced a shadow plan names it in `plan` |
+| GET | `/runs/{id}/decisions?approved=&code=&cursor=` | `RiskDecision[]`; `code` selects decisions in which that check failed. A manual order's decision carries its `client_ref` |
 | GET | `/runs/{id}/policy` | The run's `Policy` |
 | POST | `/runs/{id}/kill-switch` | `{ "engage": true, "reason": "…" }` |
 | GET | `/runs/{id}/strategies` | Registry: id, version, enabled, parameters, counts of plans/abstentions/trades |
 | POST | `/runs/{id}/strategies/{strategy_id}` | `{ "enabled": false }` |
 
+**Loss checks.** `DailyLossLimit` and `DrawdownLimit` state a loss as a positive fraction against a positive limit, and pass when `value ≤ limit`: the day's loss of start-of-day equity (`−day_pnl / equity_at_open`, negative on an up day; limit `max_daily_loss`) and the drawdown from peak equity (limit `max_drawdown`) — [09 §5](09-portfolio-and-risk.md).
+
 ## 7. Portfolio, orders, fills
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/runs/{id}/portfolio` | `PortfolioSnapshot` |
-| GET | `/runs/{id}/portfolio/history?from=&to=&every=5m\|session` | Equity, cash, exposure and drawdown series |
-| GET | `/runs/{id}/positions` | `Position[]` |
+| GET | `/runs/{id}/portfolio` | `PortfolioSnapshot`; `pending_settlements` lists unsettled sale proceeds as `{ settle_day, amount }`, one entry per day, ascending, summing to `cash.unsettled` |
+| GET | `/runs/{id}/portfolio/history?from=&to=&every=5m\|session\|day` | `PortfolioPoint[]` (`ts`, `equity`, `cash` = settled + unsettled, `gross_exposure`, `drawdown`), oldest first. `5m` (default): the first snapshot of each five-minute bucket plus each session close; `session` and `day`: one point per session close (the daily equity series) |
+| GET | `/runs/{id}/positions` | `PositionItem[]`: `Position` plus `ticker` |
 | POST | `/runs/{id}/positions/{ticker}/close` | Exit at market through the gate (`409` when there is no position) |
 | GET | `/runs/{id}/ledger?kind=&cursor=` | `LedgerEntry[]` |
-| GET | `/runs/{id}/orders?status=&symbol=&cursor=` | `Order[]` |
-| GET | `/runs/{id}/orders/{order_id}` | `{ order, fills }` |
-| POST | `/runs/{id}/orders` | Manual paper order: `{ "ticker": "ZABC", "side": "buy", "qty": 100, "kind": { "type": "limit", "px": 12.34 }, "stop_px": 11.90 }` → goes through the gate; the response carries the command acknowledgement, the decision arrives by event. A buy without `stop_px` is rejected by the gate (`invalid_stop`); `403` while the kill switch is engaged |
+| GET | `/runs/{id}/orders?status=&symbol=&cursor=` | `OrderItem[]`: `Order` plus `ticker` |
+| GET | `/runs/{id}/orders/{order_id}` | `{ order, fills }`, both with `ticker` |
+| POST | `/runs/{id}/orders` | Manual paper order: `{ "ticker": "ZABC", "side": "buy", "qty": 100, "kind": { "type": "limit", "px": 12.34 }, "stop_px": 11.90 }` → goes through the gate at the next step. `202` with `{ "accepted": true, "applies_after": "<clock>", "client_ref": "mo-1" }`; the `RiskDecision` the order produces carries the same `client_ref`, and so do its orders (`intent.client_ref`: the entry and its protective stop, or the exit of a sell that reduces a position). A manual order makes no plan. A buy without `stop_px` is rejected by the gate (`invalid_stop`); `403` while the kill switch is engaged; a refused command (unknown symbol, burn-in, no reservation price) arrives as a `data_fault` alert with code `command_refused` |
 | POST | `/runs/{id}/orders/{order_id}/cancel` | Cancel a working order (`409` when it is not working) |
-| GET | `/runs/{id}/fills?cursor=` | `Fill[]` |
+| GET | `/runs/{id}/fills?symbol=&cursor=` | `FillItem[]`: `Fill` plus `ticker`; every fill price is on the tick |
+
+`client_ref` is generated by the server (`mo-<n>`, counting from 1 within the run); it is the way to match an order form's acknowledgement to the decision and orders that follow on the `decisions` and `orders` channels.
 
 ## 8. Evaluation, truth, backtests
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/runs/{id}/trades?strategy=&bucket=&exit_reason=&cursor=` | `Trade[]` |
+| GET | `/runs/{id}/trades?strategy=&bucket=&exit_reason=&symbol=&cursor=` | `TradeItem[]`: `Trade` plus `ticker` |
 | GET | `/runs/{id}/evaluation` | `EvalSummary` for the run so far |
 | GET | `/runs/{id}/evaluation/groups?by=strategy\|bucket\|regime\|thesis\|exit_reason\|day` | `GroupStats[]` |
 | GET | `/runs/{id}/evaluation/calibration` | `CalibrationReport` |
 | GET | `/runs/{id}/truth/report` | `TruthReport`: inference scored against the hidden labels |
 | GET | `/runs/{id}/truth/symbols/{ticker}?day=` | The hidden labels for one symbol-day, **only for days the clock has passed** (409 otherwise, unless `?reveal=true` in a paper run, which marks the run as `truth_revealed`) |
-| POST | `/backtests` | `{ "seeds": [1,2,3] \| { "from": 1, "count": 20 }, "sessions": 20, "label": "…", "burn_in_sessions": 5?, "preset": "exercise"?, overrides… }` → `{ "report_id": "…" }`; runs on the worker pool |
-| GET | `/backtests` | Reports with status and headline numbers |
-| GET | `/backtests/{report_id}` | `BacktestReport` |
+| POST | `/backtests` | `{ "seeds": [1,2,3] \| { "from": 1, "count": 20 }, "sessions": 20, "label": "…", "starting_cash": …?, "start_day": …?, "burn_in_sessions": 5?, "preset": "exercise"?, "market"/"policy"/"strategies"/"siddhi"/"screener": {…}? }` → `202` with `{ "report_id": "…" }`; 1 to 1,000 seeds; runs on the worker pool |
+| GET | `/backtests` | `BacktestListItem[]`: `report_id`, `label`, `status` (`queued`, `running`, `completed`, `failed`), `seeds_total`, `seeds_done`, `seeds` (same as `seeds_total`), `net_median`, `expectancy_r`, `error`; queued and running ones first on the first page |
+| GET | `/backtests/{report_id}` | `BacktestReport` (`409` with `{ seeds, seeds_done }` in `details` while it runs). `equity_band` holds one point per reported session, `{ day_index, p05, p50, p95 }`: session-close equity ÷ starting cash across the seeds that have that session (`day_index` 0 = the first session) |
 | DELETE | `/backtests/{report_id}` | Remove a report and its runs |
 
 ## 9. WebSocket
@@ -173,11 +193,17 @@ The `clock` data is the whole `GET /clock` body. On subscribe each channel answe
 
 Breaking changes go to `/api/v2`. Additive fields do not bump the version. `artha openapi --check` fails the build when the committed `web/openapi.json` differs from the generated one.
 
-## 11. Deviations recorded by WP-31
+## 11. Starting runs (WP-32)
 
-The build differs from the first draft of this page in these points, now written above: the `symbol`,
-`portfolio`, `regime` and `alerts` frame types and payloads, the snapshot-on-subscribe frames, `pong` and
-`heartbeat` frames, `status` in the clock body, `start_day` and headless `backtest` runs in `POST /runs`,
-`stop` giving `interrupted`, the malformed-input rule, the remote-bind token, and `artha openapi --out`.
-The backtest `config_hash` is the run config hash computed with `seed = 0`, so every seed of a report
-shares it. `truth_revealed` is held in memory for the active run and is not stored.
+- **Default paper run**: `POST /runs` with `{ "mode": "paper", "seed": 7, "sessions": 3, "market": { "universe_size": 50 } }`; then `POST /runs/current/clock` with `{ "action": "play", "speed": 0 }` (unpaced) or a step. Five burn-in sessions are stepped during the `POST` (the response comes after them); `GET /runs/{id}` shows their `burn_in` summary (`sessions`, `plans`, `entered`, `resolved`, `by_strategy[]` with `strategy`, `entered`, `target`, `stop`, `timeout`) once the first reported step has run. Burn-in is never stored and never streamed: the first event of the run is its first reported session; a manual order during burn-in is refused.
+- **Exercise run**: add `"preset": "exercise"` (or start the server with `artha serve --preset exercise`): edge floor −1 R, Kelly off, fixed risk of 0.25 % per trade, so orders, fills, the ledger and settlement are exercised whatever calibration concludes. Its results say they are not about a strategy (`notice`, `exercise` in `/meta`).
+- **Shadow plans**: `GET …/plans?shadow=only` (or `include`); a shadow plan has `status` `shadow` (or `superseded`) and `shadow_reason` (the `AbstainCode` that kept it from being a real plan). Shadow plans are never sized, so their `qty` and `binding` are `null`.
+- **Cold start**: `"burn_in_sessions": 0`.
+
+## 12. Changes after the first draft
+
+WP-31 built the API with these differences from the first draft of this page, all written above: the `symbol`, `portfolio`, `regime` and `alerts` frame types and payloads, the snapshot-on-subscribe frames, `pong` and `heartbeat` frames, `status` in the clock body, `start_day` and headless `backtest` runs in `POST /runs`, `stop` giving `interrupted`, the malformed-input rule, the remote-bind token, and `artha openapi --out`. The backtest `config_hash` is the run config hash computed with `seed = 0`, so every seed of a report shares it. `truth_revealed` is held in memory for the active run and is not stored.
+
+WP-32 added `burn_in_sessions` and `preset` to `POST /runs` and `POST /backtests`, `RunInfo.burn_in`, the `shadow` filter of `GET …/plans`, and the shadow plan and burn-in fields of the core types ([contract-changes.md](plan/contract-changes.md)).
+
+WP-33 added the console's needs: `ticker` on plan, order, fill, trade and position items; `qty` and `binding` on plan items; `day=` on plans and abstentions; `symbol=` on fills and trades; `top_pattern` as `{ kind, prob }` (replacing `top_pattern` + `top_pattern_p`); `rv_pace` in `/indicators` and the table of `set=` keys; the manual-order `client_ref`; `pending_settlements` in `PortfolioSnapshot`; `net_pnl` and `trades` on run list items; `seeds_total` on backtest list items; `equity_band` in `BacktestReport`; `every=day`; the sign of the loss checks; `burn_in_sessions` and `preset` in `/config/defaults` and `exercise` in `/meta`. The WebSocket channels are unchanged; the `portfolio` channel carries `pending_settlements` with the rest of the snapshot.

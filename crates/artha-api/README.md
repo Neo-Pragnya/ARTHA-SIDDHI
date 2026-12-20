@@ -12,12 +12,17 @@ body carries `meta.synthetic = true`: Phase 1 runs on the synthetic market only,
   malformed bodies (422), queries and paths (400) with the same envelope.
 - `driver`: one `ActiveRun` per paper run. A thread owns the `PaperSession`, applies clock commands
   (pause, step minute/scan/bucket/session, play at 1/10/60/300/600×, unpaced), queues kernel commands,
-  publishes an `ArcSwap<Snapshot>` every 50 ms and batches events to the store writer.
+  publishes an `ArcSwap<Snapshot>` every 50 ms and batches events to the store writer. The `BarCache`
+  also records each session's volatility context (`rvpace::DayVol`, last 64 days); `next_client_ref()`
+  makes the `mo-<n>` reference of a manual order.
 - `hub`: broadcast task with per-channel `seq`, throttles (clock 100 ms, portfolio and quotes 250 ms,
   symbol 500 ms), snapshot on subscribe, and a bounded queue per client; a full queue drops the client.
 - `ws`: `/ws` with `subscribe`, `unsubscribe`, `ping`; heartbeat every 15 s.
 - `backtest::BacktestPool` (worker threads, progress, `report.json` under `data_dir/runs/<id>/`),
   `regen::RegenCache` (bars of stored runs regenerated from seed and config), `store::StoreHandle`.
+- `items`: wire wrappers that add `ticker` (and, for plans, the latest allocation's `qty`/`binding`) to
+  core items (`PlanItem`, `OrderItem`, `FillItem`, `TradeItem`, `PositionItem`), `RunListItem` (with
+  `net_pnl`, `trades`) and `ManualOrderAck` (with `client_ref`). `rvpace`: the `rv_pace` series.
 - `openapi::document()`: the utoipa document committed as `web/openapi.json` (`artha openapi --check`).
 - `console` (feature `console`, default): web/dist embedded with SPA fallback; `assets/` cached as
   immutable, the rest `no-cache`; a plain "console not built" page when web/dist is absent.
@@ -49,6 +54,7 @@ arc-swap, parking_lot; rust-embed and mime_guess behind `console`.
 
 ```bash
 cargo test -p artha-api   # unit tests; tests/rest.rs (every endpoint validated against the schema),
+                          # console.rs (the WP-33 console needs, one test per item),
                           # clock.rs, ws.rs (order, gap recovery, slow client), determinism.rs
 cargo test -p artha       # CLI: backtest report, start-up < 3 s, bind refusal, openapi --check
 make contracts determinism

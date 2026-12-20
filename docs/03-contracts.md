@@ -287,6 +287,7 @@ pub struct RiskDecision {
     pub approved: bool,
     pub checks: Vec<RiskCheck>,      // every check that ran, in the fixed order of RiskCode; failed ones are the rejection reasons
     pub policy_version: u32,
+    pub client_ref: Option<String>,  // a manual order's reference (docs/04 §7); None otherwise
 }
 ```
 
@@ -307,6 +308,7 @@ pub struct OrderIntent {
     pub parent: Option<IntentId>,    // children are held until the parent fills
     pub oco: Option<u64>,            // orders sharing a group cancel each other on fill
     pub env: Environment, pub created: Ts,
+    pub client_ref: Option<String>,  // a manual order's reference, copied from its command; None otherwise
 }
 
 pub enum OrderStatus { Held, New, PartiallyFilled, Filled, Cancelled, Rejected, Expired }
@@ -350,7 +352,9 @@ pub struct PortfolioSnapshot {
     pub peak_equity: Money, pub drawdown: f64,
     pub open_positions: u32, pub open_risk: Money,
     pub buckets: Vec<BucketState>, pub kill: KillState,
+    pub pending_settlements: Vec<SettlementDue>,   // unsettled proceeds by day, ascending; sum = cash.unsettled
 }
+pub struct SettlementDue { pub settle_day: TradingDay, pub amount: Money }
 
 pub enum ExitReason { Target, Stop, TimeStop, BucketEnd, SessionEnd, Invalidated, Manual, Kill }
 pub struct Trade {
@@ -391,7 +395,7 @@ pub enum InputEvent {
     Command      { ts: Ts, cmd: Command },
 }
 pub enum Command {
-    ManualOrder { symbol: SymbolId, side: OrderSide, qty: i64, kind: OrderKind, stop_px: Option<f64> },
+    ManualOrder { symbol: SymbolId, side: OrderSide, qty: i64, kind: OrderKind, stop_px: Option<f64>, client_ref: Option<String> },
     CancelOrder { order: OrderId },
     ClosePosition { symbol: SymbolId },
     KillSwitch { engage: bool, reason: String },
