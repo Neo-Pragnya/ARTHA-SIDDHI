@@ -926,9 +926,104 @@ Test modules and macro bodies are skipped.
 
 ### `src/lib.rs` — `artha-screener` — eligibility, ranking and screener candidates.
 
-## artha-store (`crates/artha-store`, 0 items)
+## artha-store (`crates/artha-store`, 75 items)
+
+### `src/codec.rs` — Conversions between core values and SQLite columns.
+
+### `src/db.rs` — Opening connections: write-ahead log, pragmas and embedded migrations (docs/02 §8).
+- const `SCHEMA_VERSION: i64` — The schema version this build writes.
+
+### `src/error.rs` — `StoreError`, convertible into `CoreError` (docs/03 §12).
+- enum `StoreError` — An error of the store.
+- type `StoreResult<T> = Result<T, StoreError>` — Result alias of the store.
 
 ### `src/lib.rs` — `artha-store` — SQLite persistence of runs, output events and reports.
+
+### `src/page.rs` — Pagination: page requests, pages and opaque cursors (docs/04 §1).
+- const `DEFAULT_LIMIT: u32` — Default page size (docs/04 §1).
+- const `MAX_LIMIT: u32` — Largest page size (docs/04 §1).
+- struct `Page` — A page request: size and the cursor returned with the previous page.
+- fn `Page::first(limit: u32) -> Self` — The first page with the given size.
+- fn `Page::after(limit: u32, cursor: impl Into<String>) -> Self` — The page after `cursor` with the given size.
+- fn `Page::effective_limit(&self) -> u32` — The effective page size.
+- struct `Paged<T>` — One page of results, newest first unless the query says otherwise.
+
+### `src/reader/filters.rs` — Query filters, one per list endpoint of docs/04. `None` fields do not filter.
+- struct `RunFilter` — `GET /runs?mode=&status=`.
+- struct `PlanFilter` — `GET /runs/{id}/plans?status=&strategy=&bucket=&symbol=`.
+- struct `AbstentionFilter` — `GET /runs/{id}/abstentions?strategy=&code=`.
+- struct `DecisionFilter` — `GET /runs/{id}/decisions?approved=&code=`.
+- struct `OrderFilter` — `GET /runs/{id}/orders?status=&symbol=`.
+- struct `LedgerFilter` — `GET /runs/{id}/ledger?kind=`.
+- struct `TradeFilter` — `GET /runs/{id}/trades?strategy=&bucket=&exit_reason=`.
+- struct `TimeRange` — An inclusive time range `?from=&to=`; open ends are unbounded.
+- const `TimeRange::ALL: TimeRange` — Everything.
+- enum `PortfolioEvery` — `GET /runs/{id}/portfolio/history?every=5m|session`.
+
+### `src/reader/mod.rs` — Read-only connections: typed, paginated queries for the list and detail endpoints of docs/04.
+- struct `Reader` — A read-only connection. Never blocks the writer (WAL); open one per reading thread.
+- fn `Reader::open(path: impl AsRef<Path>) -> StoreResult<Self>` — Opens a read-only connection to an existing, migrated database.
+- fn `Reader::run(&self, run: &RunId) -> StoreResult<Option<RunInfo>>` — One run; `None` if it does not exist.
+- fn `Reader::runs(&self, filter: &RunFilter, page: &Page) -> StoreResult<Paged<RunInfo>>` — Runs, newest first (by creation time, then id), filtered by mode and status.
+- fn `Reader::report(&self, report_id: &str) -> StoreResult<Option<BacktestReport>>` — One backtest report; `None` if it does not exist.
+- fn `Reader::reports(&self, page: &Page) -> StoreResult<Paged<BacktestReport>>` — Backtest reports, newest first.
+- fn `Reader::truth(&self, run: &RunId, day: TradingDay) -> StoreResult<Option<TruthSession>>` — The truth labels of one session (for the shell's truth endpoints; never for the kernel).
+- fn `Reader::truth_symbol(&self, run: &RunId, day: TradingDay, symbol: SymbolId) -> StoreResult<Option<T…` — The truth labels of one symbol on one day.
+- fn `Reader::truth_days(&self, run: &RunId) -> StoreResult<Vec<TradingDay>>` — Days with stored truth, oldest first.
+
+### `src/reader/series.rs` — Time series: portfolio, screener scans, regimes, inference, faults and session summaries.
+- struct `ScreenerScan` — One stored screener scan.
+- struct `DaySummary` — One end-of-session summary.
+- fn `Reader::portfolio_latest(&self, run: &RunId) -> StoreResult<Option<PortfolioSnapshot>>` — The latest stored portfolio snapshot.
+- fn `Reader::portfolio_history(&self, run: &RunId, range: TimeRange, every: PortfolioEvery) -> StoreResu…` — Portfolio snapshots in `range`, oldest first.
+- fn `Reader::screener_at(&self, run: &RunId, at: Option<Ts>) -> StoreResult<Option<ScreenerScan>>` — The latest scan at or before `at` (`None` = the latest of all).
+- fn `Reader::screener_times(&self, run: &RunId, range: TimeRange) -> StoreResult<Vec<Ts>>` — Scan times in `range`, oldest first (`/screener/history`).
+- fn `Reader::regime_latest(&self, run: &RunId) -> StoreResult<Option<MarketRegime>>` — The latest market regime.
+- fn `Reader::regime_history(&self, run: &RunId, range: TimeRange) -> StoreResult<Vec<MarketRegime>>` — Market regimes in `range`, oldest first.
+- fn `Reader::inference_latest(&self, run: &RunId, symbol: SymbolId) -> StoreResult<Option<InferenceResul…` — The latest inference result of one symbol.
+- fn `Reader::inference_history(&self, run: &RunId, symbol: SymbolId, range: TimeRange) -> StoreResult<Ve…` — Inference results of one symbol in `range`, oldest first.
+- fn `Reader::faults(&self, run: &RunId, page: &Page) -> StoreResult<Paged<OutputEvent>>` — Data faults (the whole output event), newest first.
+- fn `Reader::summaries(&self, run: &RunId) -> StoreResult<Vec<DaySummary>>` — End-of-session summaries, oldest first.
+- fn `Reader::summary_latest(&self, run: &RunId) -> StoreResult<Option<DaySummary>>` — The latest end-of-session summary.
+
+### `src/reader/trading.rs` — Plans, decisions, orders, fills, ledger, positions and trades (docs/04 §6–8).
+- struct `PlanTrail` — The whole trail of one plan (`GET /runs/{id}/plans/{plan_id}`).
+- struct `OrderDetail` — An order with its fills (`GET /runs/{id}/orders/{order_id}`).
+- struct `StrategyCounts` — Stored record counts of one strategy (`GET /runs/{id}/strategies`).
+- fn `Reader::plans(&self, run: &RunId, f: &PlanFilter, page: &Page) -> StoreResult<Paged<TradePlan>>` — Plans, newest first.
+- fn `Reader::plan(&self, run: &RunId, plan: PlanId) -> StoreResult<Option<TradePlan>>` — One plan; `None` if absent.
+- fn `Reader::plans_all(&self, run: &RunId) -> StoreResult<Vec<TradePlan>>` — Every plan of a run, oldest first (for evaluation).
+- fn `Reader::plan_trail(&self, run: &RunId, plan_id: PlanId) -> StoreResult<Option<PlanTrail>>` — The trail of one plan; `None` if the plan is absent.
+- fn `Reader::abstentions(&self, run: &RunId, f: &AbstentionFilter, page: &Page) -> StoreResult<Paged<Abs…` — Abstentions, newest first.
+- fn `Reader::decisions(&self, run: &RunId, f: &DecisionFilter, page: &Page) -> StoreResult<Paged<RiskDec…` — Risk decisions, newest first; `code` selects decisions in which that check failed.
+- fn `Reader::positions(&self, run: &RunId) -> StoreResult<Vec<Position>>` — Open positions, by symbol.
+- fn `Reader::ledger(&self, run: &RunId, f: &LedgerFilter, page: &Page) -> StoreResult<Paged<LedgerEntry>>` — Ledger entries, newest first.
+- fn `Reader::orders(&self, run: &RunId, f: &OrderFilter, page: &Page) -> StoreResult<Paged<Order>>` — Orders, newest first.
+- fn `Reader::order(&self, run: &RunId, order: OrderId) -> StoreResult<Option<OrderDetail>>` — One order with its fills; `None` if absent.
+- fn `Reader::fills(&self, run: &RunId, page: &Page) -> StoreResult<Paged<Fill>>` — Fills, newest first.
+- fn `Reader::trades(&self, run: &RunId, f: &TradeFilter, page: &Page) -> StoreResult<Paged<Trade>>` — Closed trades, newest first.
+- fn `Reader::trades_all(&self, run: &RunId) -> StoreResult<Vec<Trade>>` — Every closed trade of a run, oldest first (for evaluation).
+- fn `Reader::resolutions_all(&self, run: &RunId) -> StoreResult<Vec<PlanResolution>>` — Every shadow resolution of a run, by plan (for calibration).
+- fn `Reader::strategy_counts(&self, run: &RunId) -> StoreResult<Vec<StrategyCounts>>` — Plans, abstentions and trades per strategy id, ordered by id.
+
+### `src/writer/apply.rs` — Applying a batch of output events in one transaction, routing each body to its table.
+- struct `ApplyStats` — What one [`Writer::apply`] call did.
+- fn `Writer::apply(&mut self, run: &RunId, events: &[OutputEvent]) -> StoreResult<ApplyStats>` — Applies a batch of output events of `run` in one transaction (docs/03 §10).
+
+### `src/writer/mod.rs` — The single write connection: run records, event batches, truth and reports.
+- enum `Retention` — Which output events of a run are stored (docs/03 §10).
+- struct `Writer` — The one write connection of a database (docs/02 §6). Synchronous; run it on a dedicated thread.
+- fn `Writer::open(path: impl AsRef<Path>) -> StoreResult<Self>` — Opens or creates the database at `path` in WAL mode and applies pending migrations.
+- fn `Writer::path(&self) -> &Path` — The database file.
+- fn `Writer::reader(&self) -> StoreResult<Reader>` — Opens a new read-only [`Reader`] on the same database.
+- fn `Writer::create_run(&mut self, info: &RunInfo) -> StoreResult<()>` — Inserts a new run record; `Conflict` if the id exists.
+- fn `Writer::set_run_status(&mut self, run: &RunId, status: RunStatus) -> StoreResult<()>` — Sets a run's status.
+- fn `Writer::set_run_label(&mut self, run: &RunId, label: Option<&str>) -> StoreResult<()>` — Sets a run's label.
+- fn `Writer::set_retention(&mut self, run: &RunId, retention: Retention)` — Overrides which events of `run` are stored (`--keep-events` sets `Full` on a backtest).
+- fn `Writer::delete_run(&mut self, run: &RunId) -> StoreResult<()>` — Deletes a run and every row that belongs to it, in one transaction; `NotFound` if absent.
+- fn `Writer::put_truth(&mut self, run: &RunId, truth: &TruthSession) -> StoreResult<()>` — Stores (or replaces) the truth labels of one session. Written by the shell; never read by the kernel.
+- fn `Writer::put_report(&mut self, report: &BacktestReport, created_wall: &str) -> StoreResult<()>` — Stores (or replaces) a backtest report.
+- fn `Writer::delete_report(&mut self, report_id: &str, with_runs: bool) -> StoreResult<()>` — Deletes a report and, when `with_runs`, the runs of its seeds; `NotFound` if absent.
 
 ## artha-strategy (`crates/artha-strategy`, 0 items)
 
