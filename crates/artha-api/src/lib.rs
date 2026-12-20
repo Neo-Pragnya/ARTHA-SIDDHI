@@ -11,6 +11,7 @@
 
 pub mod app;
 pub mod backtest;
+pub mod cases;
 pub mod console;
 pub mod driver;
 pub mod dto;

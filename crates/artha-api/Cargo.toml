@@ -36,6 +36,9 @@ utoipa.workspace = true
 arc-swap.workspace = true
 parking_lot.workspace = true
 futures.workspace = true
+# The case library: case files are TOML, case and unit hashes SHA-256 (both already workspace dependencies).
+toml.workspace = true
+sha2.workspace = true
 rust-embed = { workspace = true, optional = true }
 mime_guess = { workspace = true, optional = true }
 

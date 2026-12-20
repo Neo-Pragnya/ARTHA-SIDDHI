@@ -2,6 +2,7 @@
 //!
 //! Every result is on a synthetic market. There is no live trading and no outbound network call.
 
+mod case_cmd;
 mod commands;
 mod config;
 mod logging;
@@ -20,6 +21,9 @@ pub struct Cli {
     /// Data directory (database, run artefacts, logs); overrides `data_dir` of `artha.toml`.
     #[arg(long, global = true)]
     pub data_dir: Option<PathBuf>,
+    /// Case library directory (`<dir>/<group>/<id>.toml`).
+    #[arg(long, global = true, default_value = "cases")]
+    pub cases: PathBuf,
     /// Subcommand.
     #[command(subcommand)]
     pub command: Cmd,
@@ -103,6 +107,12 @@ pub enum Cmd {
         /// Print the whole report as JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// The case library: list, run, check, doc, bless (docs/11 §10).
+    Case {
+        /// What to do.
+        #[command(subcommand)]
+        cmd: case_cmd::CaseCmd,
     },
     /// Print the OpenAPI document, write it, or check the committed copy.
     Openapi {

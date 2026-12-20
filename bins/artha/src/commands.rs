@@ -82,6 +82,7 @@ pub fn run(cli: Cli) -> Result<ExitCode> {
             symbol,
         } => gen_market(&loaded, seed, sessions, universe, symbol.as_deref()),
         Cmd::Report { id, json } => report(&data_dir, id.as_deref(), json),
+        Cmd::Case { cmd } => crate::case_cmd::run(&loaded, &data_dir, &cli.cases, cmd),
         Cmd::Openapi { .. } => Ok(ExitCode::SUCCESS),
     }
 }
