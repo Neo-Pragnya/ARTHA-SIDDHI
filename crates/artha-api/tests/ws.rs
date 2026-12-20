@@ -134,7 +134,7 @@ async fn frames_are_ordered_and_a_gap_is_healed_by_resubscribing() {
     while let Some(f) = next(&mut ws, 1).await {
         assert!(!take(&f, &mut seqs), "unexpected gap: {f}");
     }
-    assert!(seqs.gaps.is_empty());
+    assert_eq!(seqs.gaps, Vec::new());
     let kinds = seqs.kinds.clone();
     let bar_frames = kinds
         .get(&bars)
@@ -245,13 +245,13 @@ async fn a_slow_client_is_dropped() {
     let t0 = Instant::now();
     let mut closed = false;
     while t0.elapsed() < Duration::from_secs(60) {
-        match tokio::time::timeout(Duration::from_secs(10), slow.next()).await {
-            Ok(Some(Ok(Message::Close(_))) | None | Some(Err(_))) | Err(_) => {
-                closed = true;
-                break;
-            }
-            Ok(Some(Ok(_))) => {}
+        if let Ok(Some(Ok(m))) = tokio::time::timeout(Duration::from_secs(10), slow.next()).await
+            && !matches!(m, Message::Close(_))
+        {
+            continue;
         }
+        closed = true;
+        break;
     }
     assert!(closed, "the dropped client's socket closed");
     let fast_frames = reader.await.unwrap();

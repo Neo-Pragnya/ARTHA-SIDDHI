@@ -68,17 +68,16 @@ pub async fn portfolio(
     Path(run_id): Path<String>,
 ) -> ApiResult<Ok200<PortfolioSnapshot>> {
     let ctx = resolve(&state, &run_id).await?;
-    let p = match ctx.snapshot() {
-        Some(s) => s.portfolio.clone(),
-        None => {
-            let id = ctx.id().clone();
-            state
-                .0
-                .readers
-                .read(move |r| r.portfolio_latest(&id))
-                .await?
-                .ok_or_else(|| ApiError::not_found("no portfolio stored for this run"))?
-        }
+    let p = if let Some(s) = ctx.snapshot() {
+        s.portfolio.clone()
+    } else {
+        let id = ctx.id().clone();
+        state
+            .0
+            .readers
+            .read(move |r| r.portfolio_latest(&id))
+            .await?
+            .ok_or_else(|| ApiError::not_found("no portfolio stored for this run"))?
     };
     Ok(ok(p, ctx.meta()))
 }
@@ -130,12 +129,11 @@ pub async fn positions(
     Path(run_id): Path<String>,
 ) -> ApiResult<Ok200<Vec<Position>>> {
     let ctx = resolve(&state, &run_id).await?;
-    let list = match ctx.snapshot() {
-        Some(s) => s.positions.clone(),
-        None => {
-            let id = ctx.id().clone();
-            state.0.readers.read(move |r| r.positions(&id)).await?
-        }
+    let list = if let Some(s) = ctx.snapshot() {
+        s.positions.clone()
+    } else {
+        let id = ctx.id().clone();
+        state.0.readers.read(move |r| r.positions(&id)).await?
     };
     Ok(ok(list, ctx.meta()))
 }

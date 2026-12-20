@@ -95,21 +95,20 @@ pub async fn evaluation(
     Path(run_id): Path<String>,
 ) -> ApiResult<Ok200<EvalSummary>> {
     let ctx = resolve(&state, &run_id).await?;
-    let summary = match ctx.snapshot() {
-        Some(s) => (*s.evaluation).clone(),
-        None => {
-            let id = ctx.id().clone();
-            let latest = state.0.readers.read(move |r| r.summary_latest(&id)).await?;
-            latest.map_or_else(
-                || {
-                    EvalSummary::empty(
-                        ctx.clock().unwrap_or(artha_core::time::Ts::EPOCH),
-                        ctx.info.config.starting_cash,
-                    )
-                },
-                |d| d.summary,
-            )
-        }
+    let summary = if let Some(s) = ctx.snapshot() {
+        (*s.evaluation).clone()
+    } else {
+        let id = ctx.id().clone();
+        let latest = state.0.readers.read(move |r| r.summary_latest(&id)).await?;
+        latest.map_or_else(
+            || {
+                EvalSummary::empty(
+                    ctx.clock().unwrap_or(artha_core::time::Ts::EPOCH),
+                    ctx.info.config.starting_cash,
+                )
+            },
+            |d| d.summary,
+        )
     };
     Ok(ok(summary, ctx.meta()))
 }
@@ -203,9 +202,8 @@ pub async fn truth_symbol(
     let s = symbol_of(&u, &ticker)?;
     let id = ctx.id().clone();
     let days = state.0.readers.read(move |r| r.truth_days(&id)).await?;
-    let day = match q.day.or_else(|| days.last().copied()) {
-        Some(d) => d,
-        None => return Err(ApiError::conflict("no session has closed yet")),
+    let Some(day) = q.day.or_else(|| days.last().copied()) else {
+        return Err(ApiError::conflict("no session has closed yet"));
     };
     if days.contains(&day) {
         let id = ctx.id().clone();

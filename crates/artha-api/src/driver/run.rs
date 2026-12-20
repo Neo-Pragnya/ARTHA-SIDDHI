@@ -29,7 +29,7 @@ const FLUSH_EVERY: Duration = Duration::from_millis(100);
 const FLUSH_EVENTS: usize = 4096;
 
 /// The evaluation of a run so far (docs/11 §3), from the kernel's trades, equity and counters.
-pub fn evaluation(view: &KernelView<'_>) -> EvalSummary {
+pub fn evaluation(view: KernelView<'_>) -> EvalSummary {
     artha_eval::summarize(
         view.trades(),
         view.equity_daily(),
@@ -244,11 +244,11 @@ impl Driver {
         self.session.advance(unit, &mut self.out);
         self.run.stats.record(t0.elapsed(), self.out.len());
         let view = self.session.view();
-        let bars = self.run.update_bars(&view);
+        let bars = self.run.update_bars(view);
         let session_closed = view.sessions_done() > self.sessions_seen;
         if view.trades().len() != self.trades_seen || session_closed {
             self.trades_seen = view.trades().len();
-            self.extras.evaluation = Arc::new(evaluation(&view));
+            self.extras.evaluation = Arc::new(evaluation(view));
         }
         if session_closed {
             self.sessions_seen = view.sessions_done();

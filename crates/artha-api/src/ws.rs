@@ -50,17 +50,14 @@ async fn client(socket: WebSocket, state: AppState) {
         ticker.tick().await;
         loop {
             tokio::select! {
-                frame = rx.recv() => match frame {
-                    Some(t) => {
-                        if sink.send(Message::Text(t.as_ref().into())).await.is_err() {
-                            break;
-                        }
-                    }
-                    None => {
-                        // Dropped by the hub (queue full) or shutting down.
-                        let _ = sink.send(Message::Close(None)).await;
+                frame = rx.recv() => if let Some(t) = frame {
+                    if sink.send(Message::Text(t.as_ref().into())).await.is_err() {
                         break;
                     }
+                } else {
+                    // Dropped by the hub (queue full) or shutting down.
+                    let _ = sink.send(Message::Close(None)).await;
+                    break;
                 },
                 _ = ticker.tick() => {
                     let hb = notice("heartbeat", Some(serde_json::json!({ "t": crate::envelope::wall_now() })));

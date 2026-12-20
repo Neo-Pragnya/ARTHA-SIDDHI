@@ -144,7 +144,7 @@ pub fn start(config: RunConfig, store: StoreHandle, hub: HubSender) -> Result<Ar
             .iter()
             .map(|s| (s.id.clone(), s.enabled))
             .collect(),
-        evaluation: Arc::new(run::evaluation(&session.view())),
+        evaluation: Arc::new(run::evaluation(session.view())),
         truth_report: None,
         truth_revealed: false,
     };
@@ -195,13 +195,13 @@ impl ActiveRun {
 
     fn update_bars(
         &self,
-        view: &artha_engine::KernelView<'_>,
+        view: artha_engine::KernelView<'_>,
     ) -> Vec<(
         artha_core::ids::SymbolId,
         artha_core::time::Timeframe,
         artha_core::market::Bar,
     )> {
-        self.bars.write().update(view, self.universe.len())
+        self.bars.write().update(&view, self.universe.len())
     }
 
     fn mark_finished(&self) {

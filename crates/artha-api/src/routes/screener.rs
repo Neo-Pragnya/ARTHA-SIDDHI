@@ -124,17 +124,16 @@ pub async fn regime(
     Path(run_id): Path<String>,
 ) -> ApiResult<Ok200<MarketRegime>> {
     let ctx = resolve(&state, &run_id).await?;
-    let r = match ctx.snapshot() {
-        Some(s) => s.regime.clone(),
-        None => {
-            let id = ctx.id().clone();
-            state
-                .0
-                .readers
-                .read(move |r| r.regime_latest(&id))
-                .await?
-                .ok_or_else(|| ApiError::not_found("no regime stored for this run"))?
-        }
+    let r = if let Some(s) = ctx.snapshot() {
+        s.regime.clone()
+    } else {
+        let id = ctx.id().clone();
+        state
+            .0
+            .readers
+            .read(move |r| r.regime_latest(&id))
+            .await?
+            .ok_or_else(|| ApiError::not_found("no regime stored for this run"))?
     };
     Ok(ok(r, ctx.meta()))
 }
@@ -169,12 +168,11 @@ pub async fn inference(
     let ctx = resolve(&state, &run_id).await?;
     let u = universe(&state, &ctx).await?;
     let s = symbol_of(&u, &ticker)?;
-    let inf = match ctx.snapshot() {
-        Some(snap) => snap.inference_of(s).cloned(),
-        None => {
-            let id = ctx.id().clone();
-            state.0.readers.read(move |r| r.inference_latest(&id, s)).await?
-        }
+    let inf = if let Some(snap) = ctx.snapshot() {
+        snap.inference_of(s).cloned()
+    } else {
+        let id = ctx.id().clone();
+        state.0.readers.read(move |r| r.inference_latest(&id, s)).await?
     };
     let inf = inf.ok_or_else(|| ApiError::not_found(format!("no inference for {ticker} yet")))?;
     Ok(ok(inf, ctx.meta()))

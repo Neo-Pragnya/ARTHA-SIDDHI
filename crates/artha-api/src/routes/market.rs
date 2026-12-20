@@ -64,12 +64,11 @@ fn cutoff(ctx: &RunCtx) -> Ts {
 
 /// True when bar `b` of `tf` had closed at `cut`.
 fn released(b: &Bar, tf: Timeframe, cut: Ts) -> bool {
-    match tf.minutes() {
-        Some(m) => b.ts.plus_ms(i64::from(m) * MINUTE_MS) <= cut,
-        None => {
-            let cal = UsEquityCalendar;
-            cal.session_bounds(cal.trading_day_of(b.ts)).close <= cut
-        }
+    if let Some(m) = tf.minutes() {
+        b.ts.plus_ms(i64::from(m) * MINUTE_MS) <= cut
+    } else {
+        let cal = UsEquityCalendar;
+        cal.session_bounds(cal.trading_day_of(b.ts)).close <= cut
     }
 }
 
@@ -211,7 +210,7 @@ pub async fn indicators(
         .partition_point(|t| keep.first().is_some_and(|b| *t < b.ts));
     let end = start + keep.len();
     let body = IndicatorSeriesBody {
-        ts: series.ts.get(start..end).map(<[Ts]>::to_vec).unwrap_or_default(),
+        ts: series.ts.get(start..end).map_or_else(Vec::new, <[Ts]>::to_vec),
         series: series
             .series
             .into_iter()
@@ -220,8 +219,7 @@ pub async fn indicators(
                     s.name.to_owned(),
                     s.values
                         .get(start..end)
-                        .map(<[Option<f64>]>::to_vec)
-                        .unwrap_or_default(),
+                        .map_or_else(Vec::new, <[Option<f64>]>::to_vec),
                 )
             })
             .collect(),
@@ -287,7 +285,7 @@ pub async fn halts(
         .iter()
         .filter(|h| h.start <= cut)
         .map(|h| {
-            let mut h = h.clone();
+            let mut h = *h;
             if h.end.is_some_and(|e| e > cut) {
                 h.end = None;
             }
