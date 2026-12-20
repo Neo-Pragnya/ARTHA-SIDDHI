@@ -434,9 +434,188 @@ Test modules and macro bodies are skipped.
 
 ### `src/lib.rs` — `artha-strategy` — strategy trait, registry and playbooks that turn inference into trade plans.
 
-## siddhi-features (`crates/siddhi-features`, 0 items)
+## siddhi-features (`crates/siddhi-features`, 149 items)
 
-### `src/lib.rs` — `siddhi-features` — streaming indicators, bar aggregation and feature assembly.
+### `src/aggregator.rs` — `Aggregator`: builds 5-minute, 15-minute and daily bars from one-minute bars (docs/06 §2).
+- struct `Emitted` — Up to two bars completed by one input: a bucket left incomplete by missing minutes (`late`)
+- fn `Emitted::iter(&self) -> impl Iterator<Item = Bar>` — The emitted bars, oldest first.
+- struct `Aggregator` — Aggregates one-minute bars into `tf` bars and emits each bar on its boundary.
+- fn `Aggregator::new(tf: Timeframe) -> Self` — An aggregator for `tf` (`M1` passes bars through).
+- fn `Aggregator::timeframe(&self) -> Timeframe` — The target timeframe.
+- fn `Aggregator::flush(&mut self) -> Option<Bar>` — Emits the bucket in progress, if any (call at session close).
+- fn `Aggregator::pending(&self) -> Option<Bar>` — The bucket in progress (not a completed bar; never read by features).
+
+### `src/config.rs` — `FeatureConfig`: retention and indicator parameters of a `SymbolState`.
+- struct `FeatureConfig` — Parameters of the feature pipeline (defaults from docs/06 §2–5).
+- fn `FeatureConfig::from_market(m: &MarketConfig) -> Self` — Defaults with the retention taken from the market configuration.
+
+### `src/indicator.rs` — The `Indicator` trait and `batch` (docs/06 §1).
+- trait `Indicator` — A streaming indicator: a small state machine updated once per completed input.
+- fn `batch<I: Indicator>(mut ind: I, xs: &[I::Input]) -> Vec<Option<I::Output>>` — Batch evaluation, defined as folding the stream (there is no second formula).
+
+### `src/lib.rs` — `siddhi-features` — streaming indicators, bar aggregation and feature assembly (docs/06 §1–5).
+- mod `aggregator`
+- mod `config`
+- mod `indicator`
+- mod `ma`
+- mod `osc`
+- mod `range`
+- mod `ring`
+- mod `series`
+- mod `session`
+- mod `state`
+- mod `stats`
+- mod `vol`
+
+### `src/ma.rs` — Moving averages: `Sma`, `Ema` and `Wilder` (docs/06 §2).
+- struct `Sma` — Simple moving average of the last `n` values; units of the input.
+- fn `Sma::new(n: usize) -> Self` — SMA over `n` values.
+- struct `Ema` — Exponential moving average, `α = 2/(n+1)`, seeded by the SMA of the first `n` values.
+- fn `Ema::new(n: usize) -> Self` — EMA of period `n`.
+- fn `Ema::value(&self) -> Option<f64>` — Current value, if warm.
+- struct `Wilder` — Wilder smoothing, `α = 1/n`, seeded by the SMA of the first `n` values.
+- fn `Wilder::new(n: usize) -> Self` — Wilder average of period `n`.
+- fn `Wilder::value(&self) -> Option<f64>` — Current value, if warm.
+
+### `src/osc.rs` — Oscillators and trend measures: `Rsi`, `Macd`, `Adx`, `EfficiencyRatio` (docs/06 §2).
+- struct `Rsi` — Wilder RSI of closes, 0–100. With no losses it is 100; with no movement at all it is 50.
+- fn `Rsi::new(n: usize) -> Self` — RSI of period `n` (default 14).
+- struct `MacdOut` — MACD output.
+- struct `Macd` — MACD: EMA difference, its signal line and the histogram.
+- fn `Macd::new(f: usize, s: usize, g: usize) -> Self` — MACD(`f`, `s`, `g`) (default 12, 26, 9).
+- struct `AdxOut` — ADX output.
+- struct `Adx` — Wilder ADX with `+DI` and `−DI`. A zero smoothed range gives `DI = 0`; `DX = 0` when both DIs are 0.
+- fn `Adx::new(n: usize) -> Self` — ADX of period `n` (default 14); first value after `2n` bars.
+- struct `EfficiencyRatio` — Kaufman efficiency ratio `|cₜ − cₜ₋ₙ| / Σ|Δc|`, 0–1; `None` when the price did not move.
+- fn `EfficiencyRatio::new(n: usize) -> Self` — Over `n` changes (`n + 1` closes; default 30).
+
+### `src/range.rs` — Range and band indicators: `TrueRange`, `Atr`, `Donchian`, `Bollinger`, `Keltner`, `Squeeze` (docs/06 §2).
+- struct `TrueRange` — True range `max(h − l, |h − c₋₁|, |l − c₋₁|)`, dollars; the first bar (no previous close) gives `h − l`.
+- fn `TrueRange::new() -> Self` — A fresh true range.
+- struct `Atr` — Average true range: Wilder(n) of the true range, dollars.
+- fn `Atr::new(n: usize) -> Self` — ATR of period `n` (default 14).
+- fn `Atr::value(&self) -> Option<f64>` — Current value, if warm.
+- struct `DonchianOut` — Donchian channel output.
+- struct `Donchian` — Highest high and lowest low of the last `n` bars (current bar included).
+- fn `Donchian::new(n: usize) -> Self` — Over `n` bars (default 20).
+- struct `BollingerOut` — Bollinger band output.
+- struct `Bollinger` — Bollinger bands on closes: SMA(n) ± k·σ, σ the population standard deviation (research/02 §4.2).
+- fn `Bollinger::new(n: usize, k: f64) -> Self` — Bands of `n` closes and `k` deviations (default 20, 2).
+- struct `KeltnerOut` — Keltner channel output.
+- struct `Keltner` — Keltner channels: EMA(n) of close ± m·ATR(n).
+- fn `Keltner::new(n: usize, m: f64) -> Self` — Channels of period `n` and multiplier `m` (default 20, 1.5).
+- struct `Squeeze` — Squeeze: Bollinger(20, 2) inside Keltner(20, 1.5) (`bb_upper < kc_upper` and `bb_lower > kc_lower`).
+- fn `Squeeze::new(bn: usize, bk: f64, kn: usize, km: f64) -> Self` — Squeeze of Bollinger(`bn`, `bk`) inside Keltner(`kn`, `km`).
+
+### `src/ring.rs` — Fixed-capacity buffers allocated once: `Ring`, `MonoDeque` and `Window` (rolling mean and variance).
+- struct `Ring<T>` — Ring buffer of fixed capacity; pushing into a full ring evicts the oldest value.
+- fn `Ring::new(cap: usize) -> Self` — A ring holding at most `cap` values (`cap ≥ 1`).
+- fn `Ring::cap(&self) -> usize` — Capacity.
+- fn `Ring::len(&self) -> usize` — Number of values held.
+- fn `Ring::is_empty(&self) -> bool` — True when empty.
+- fn `Ring::is_full(&self) -> bool` — True when `len == cap`.
+- fn `Ring::clear(&mut self)` — Removes every value (keeps the allocation).
+- fn `Ring::push(&mut self, x: T) -> Option<T>` — Appends `x`; returns the evicted oldest value when the ring was full.
+- fn `Ring::get(&self, i: usize) -> Option<T>` — The `i`-th value, oldest first.
+- fn `Ring::back(&self, k: usize) -> Option<T>` — The `k`-th value back from the newest (`0` = newest).
+- fn `Ring::front(&self) -> Option<T>` — Oldest value.
+- fn `Ring::pop_front(&mut self) -> Option<T>` — Removes and returns the oldest value.
+- fn `Ring::pop_back(&mut self) -> Option<T>` — Removes and returns the newest value.
+- fn `Ring::iter(&self) -> impl Iterator<Item = T> + '_` — Values oldest first.
+- struct `MonoDeque` — Monotonic deque giving the rolling maximum (or minimum) of the last `n` values in O(1) amortised.
+- fn `MonoDeque::max(n: usize) -> Self` — Rolling maximum over `n` values.
+- fn `MonoDeque::min(n: usize) -> Self` — Rolling minimum over `n` values.
+- fn `MonoDeque::push(&mut self, x: f64) -> f64` — Adds `x` and returns the extreme of the last `n` values (including `x`).
+- fn `MonoDeque::count(&self) -> u64` — Number of values pushed since the last reset.
+- fn `MonoDeque::reset(&mut self)` — Clears the deque.
+- struct `Window` — Rolling window of the last `n` values with O(1) mean and variance (Welford add/replace,
+- fn `Window::new(n: usize) -> Self` — A window of `n` values (`n ≥ 1`).
+- fn `Window::n(&self) -> usize` — Window length.
+- fn `Window::len(&self) -> usize` — Values held.
+- fn `Window::is_empty(&self) -> bool` — True when empty.
+- fn `Window::is_full(&self) -> bool` — True when the window holds `n` values.
+- fn `Window::push(&mut self, x: f64)` — Adds `x`, evicting the oldest value when full.
+- fn `Window::mean(&self) -> f64` — Mean of the values held.
+- fn `Window::sum(&self) -> f64` — Sum of the values held.
+- fn `Window::var_sample(&self) -> f64` — Sample variance (divisor `len − 1`); `0` with fewer than two values.
+- fn `Window::var_pop(&self) -> f64` — Population variance (divisor `len`).
+- fn `Window::ring(&self) -> &Ring<f64>` — The underlying ring, oldest first.
+- fn `Window::reset(&mut self)` — Clears the window.
+
+### `src/series.rs` — Indicator series for the chart API (`GET …/indicators?tf=&set=`, docs/04 §4).
+- struct `IndicatorSet` — Which indicator groups to compute: `vwap`, `ema`, `bands`, `atr`, `rsi`, `volume`.
+- const `IndicatorSet::ALL: IndicatorSet` — Every group.
+- fn `IndicatorSet::parse(s: &str) -> Result<Self, CoreError>` — Parses a comma-separated list such as `"vwap,ema,bands"`; empty means none.
+- struct `NamedSeries` — One named series aligned to the bars.
+- struct `IndicatorSeries` — Indicator values aligned to a bar slice: `ts[i]` is the open time of bar `i`.
+- fn `IndicatorSeries::compute(bars: &[Bar], tf: Timeframe, set: IndicatorSet) -> Self` — Folds fresh indicators over `bars` (oldest first). VWAP resets at each new session (a gap of
+
+### `src/session.rs` — Session indicators: `SessionVwap`, `RvolTod`, `OpeningRange`, `Pivots` (docs/06 §2).
+- const `SESSION_MINUTES: usize` — Longest regular session in minutes.
+- struct `SessionVwap` — Cumulative session VWAP `Σ(vwapᵢ·vᵢ)/Σvᵢ`, dollars; `reset` at the open. `None` until volume trades.
+- fn `SessionVwap::new() -> Self` — A fresh session.
+- fn `SessionVwap::dollar_volume(&self) -> f64` — `Σ vwapᵢ·vᵢ` so far, dollars.
+- fn `SessionVwap::volume(&self) -> f64` — `Σ vᵢ` so far, shares.
+- fn `SessionVwap::value(&self) -> Option<f64>` — Current VWAP, if any volume has traded.
+- struct `RvolTod` — Time-of-day relative volume: cumulative session volume at minute `m` ÷ the mean cumulative
+- fn `RvolTod::new(d: usize) -> Self` — Over the previous `d` sessions (default 10).
+- fn `RvolTod::sessions(&self) -> usize` — Sessions stored (at most `d`).
+- fn `RvolTod::end_session(&mut self)` — Stores today's cumulative profile and starts a new session (no-op if nothing was fed).
+- struct `OpeningRange` — Opening range: high and low of the bars with `minute_of_session < m`, fixed once minute `m − 1`
+- fn `OpeningRange::new(m: u16) -> Self` — Range of the first `m` minutes (default 15).
+- struct `PivotOut` — Pivots confirmed by one bar.
+- struct `Pivots` — Confirmed swing pivots: the bar `k` bars back is a pivot high when its high strictly exceeds the
+- fn `Pivots::new(k: usize) -> Self` — Pivots of strength `k` (default 3, on 5-minute bars).
+
+### `src/state/daily.rs` — Daily feature assembly (docs/06 §4), updated once per completed session.
+
+### `src/state/history.rs` — Retained intraday bars: the last `max` sessions, contiguous and oldest first.
+
+### `src/state/intraday.rs` — Intraday feature assembly (docs/06 §3): today's state and the 5-minute indicators.
+
+### `src/state/mod.rs` — `SymbolState`: one symbol's indicators, aggregators, volume profile and retained bars (docs/06 §5).
+- const `WARM_MINUTE_SESSIONS: u32` — Sessions of minute history required (with 60 daily sessions) for `quality.warm`.
+- const `WARM_DAILY_SESSIONS: u32` — Daily sessions required (with 10 minute sessions) for `quality.warm`.
+- struct `SymbolState` — Feature state of one symbol. Feed it completed bars in time order; it never reads a bar in progress.
+- fn `SymbolState::new(info: &SymbolInfo, cfg: &FeatureConfig) -> Self` — Fresh state for `info`.
+- fn `SymbolState::warm_up(&mut self, daily: &[Bar], minute_sessions: &[Vec<Bar>], benchmark_daily: &[Bar…` — Loads history: completed daily bars (oldest first), past sessions of one-minute bars (oldest
+- fn `SymbolState::on_session_open(&mut self, day: TradingDay)` — Starts trading day `day`: clears today's state; call before the day's first bar.
+- fn `SymbolState::set_vol_context(&mut self, sigma_day: f64, cum_share: &[f64])` — Sets the day's volatility context for `rv_pace`: `sigma_day` is the forecast session standard
+- fn `SymbolState::set_halted(&mut self, halted: bool)` — Marks the symbol halted or resumed (`quality.halted`).
+- fn `SymbolState::on_minute(&mut self, bar: &Bar, quote: Option<&Quote>, min_of_session: Option<u16>) ->…` — Feeds one completed one-minute bar. `min_of_session` overrides the minute computed from the
+- fn `SymbolState::on_session_close(&mut self, day: TradingDay, benchmark_ret: Option<f64>) -> &FeatureSet` — Ends trading day `day`: completes the day's bars and updates the daily features.
+- fn `SymbolState::features(&self) -> &FeatureSet` — Current features.
+- fn `SymbolState::bars(&self, tf: Timeframe) -> &[Bar]` — Retained completed bars of `tf`, oldest first.
+- fn `SymbolState::indicator_series(&self, tf: Timeframe, set: IndicatorSet) -> IndicatorSeries` — Indicator series aligned to `bars(tf)`, for the chart API.
+
+### `src/stats.rs` — Rolling statistics: `RollingStd`, `RollingMinMax`, `RollingMedian`, `ZScore`, `RobustZ` (docs/06 §2).
+- struct `RollingStd` — Sample standard deviation (divisor `n − 1`) of the last `n` values; units of the input.
+- fn `RollingStd::new(n: usize) -> Self` — Over `n ≥ 2` values.
+- struct `RollingMinMax` — Rolling minimum and maximum of the last `n` values (monotonic deques).
+- fn `RollingMinMax::new(n: usize) -> Self` — Over `n` values.
+- struct `RollingMedian` — Rolling median of the last `n` values (mean of the two middle values when `n` is even).
+- fn `RollingMedian::new(n: usize) -> Self` — Over `n` values.
+- const `ZERO_SD: f64` — A standard deviation below this fraction of |mean| is treated as zero (rounding residue of a constant series).
+- struct `ZScore` — `(x − mean) / std` against the previous `n` values (sample std; the current value is excluded).
+- fn `ZScore::new(n: usize) -> Self` — Against the previous `n ≥ 2` values.
+- struct `RobustZ` — `(x − median) / (1.4826·MAD)` against the previous `n` values; `None` when the MAD is zero.
+- fn `RobustZ::new(n: usize) -> Self` — Against the previous `n` values.
+
+### `src/vol.rs` — Volatility estimators: close-to-close, range-based (research/02 §3), `EwmaVar` and `RealizedVar`.
+- const `SESSIONS_PER_YEAR: f64` — Sessions per year used to annualise daily estimators.
+- const `MINUTES_PER_YEAR: f64` — One-minute steps per year used to annualise intraday realised volatility (`252 × 390`).
+- struct `HvCloseClose` — Close-to-close volatility: sample std of `n` log returns × √periods (annualised, fraction).
+- fn `HvCloseClose::new(n: usize) -> Self` — Over `n` daily returns (default 20), annualised with 252.
+- fn `HvCloseClose::with_periods(n: usize, periods: f64) -> Self` — Over `n` returns, annualised with `periods` steps per year.
+- struct `HvYangZhang` — Yang–Zhang volatility `√((σ²_o + k·σ²_c + (1−k)·σ²_RS) · 252)`, `k = 0.34 / (1.34 + (n+1)/(n−1))`;
+- fn `HvYangZhang::new(n: usize) -> Self` — Over `n ≥ 2` daily bars (default 20); needs one earlier bar for the first overnight return.
+- struct `EwmaVar` — EWMA variance of log returns `σ²ₜ = λσ²ₜ₋₁ + (1−λ)r²ₜ`, seeded with the sample variance of the
+- fn `EwmaVar::new(lambda: f64) -> Self` — λ (default 0.94), seeded from the first 20 returns.
+- fn `EwmaVar::with_seed(lambda: f64, seed: usize) -> Self` — λ with a seed window of `seed ≥ 2` returns.
+- struct `RealizedVar` — Realised variance of a session: running sum of squared 5-minute log returns, the first return
+- fn `RealizedVar::new() -> Self` — A fresh session sum.
+- fn `RealizedVar::value(&self) -> Option<f64>` — Current sum, if at least one return has been seen.
+- fn `RealizedVar::count(&self) -> u32` — Returns counted so far.
 
 ## siddhi-models (`crates/siddhi-models`, 0 items)
 
