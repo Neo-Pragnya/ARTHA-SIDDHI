@@ -19,6 +19,7 @@ pub mod provider;
 pub mod regime;
 pub mod render;
 pub mod rng;
+pub mod scripted;
 pub mod scripts;
 pub mod seasonal;
 pub mod skeleton;

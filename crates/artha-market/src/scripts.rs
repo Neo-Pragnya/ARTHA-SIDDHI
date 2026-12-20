@@ -12,6 +12,7 @@
 //!   (a jump of +35% in minutes 20–59); 10–14 Selloff with TrendDown days whose expected moves add up
 //!   to a fall of U(55%, 80%).
 //! - `stress_gap`: the day's regime is Stress and the market gap is −4 σ_M,d.
+//! - `path`, `halt`, `spread`, `volume`, `stale` (WP-46): see [`crate::scripted`].
 
 use crate::rng::{Draw, Stream};
 use artha_core::CoreError;
@@ -20,6 +21,7 @@ use artha_core::inference::{PatternKind, RegimeState};
 use artha_core::market::{Archetype, Universe};
 
 use crate::regime::MarketOverride;
+use crate::scripted::DayScripts;
 
 /// How a script fixes the episode of a symbol-day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +66,8 @@ pub struct ScriptPlan {
     pump: Option<u32>,
     faults: Option<f64>,
     stress: Vec<i64>,
+    /// The symbol-day scripts of the case library (`path`, `halt`, `spread`, `volume`, `stale`).
+    pub day: DayScripts,
 }
 
 impl ScriptPlan {
@@ -114,6 +118,9 @@ impl ScriptPlan {
                     p.faults = Some(*rate);
                 }
                 Script::StressGap { day_offset } => p.stress.push(i64::from(*day_offset)),
+                other => {
+                    p.day.add(other, universe)?;
+                }
             }
         }
         Ok(p)

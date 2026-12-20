@@ -216,6 +216,7 @@ pub fn truth_session() -> TruthSession {
             hod_min: 380,
             lod_min: 3,
             halts: 0,
+            scripted: false,
         }],
     }
 }

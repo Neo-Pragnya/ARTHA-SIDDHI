@@ -5,6 +5,7 @@ use crate::factors::FactorPaths;
 use crate::path::{self, MinuteLatent, PathInputs};
 use crate::regime::{self, Chain, MarketDay, MarketState};
 use crate::render::{self, RenderInputs, RenderStats};
+use crate::scripted;
 use crate::scripts::ScriptPlan;
 use crate::seasonal::DayShape;
 use crate::skeleton::{self, CatalystDraw, Skeleton, SymbolState};
@@ -196,14 +197,34 @@ impl Generator {
                 self.lat_a[from..].copy_from_slice(&self.lat_b[from..]);
                 labels = sk2;
             }
+            // Symbol-day scripts of the case library (WP-46): a scripted line replaces the latent
+            // path and its gap; spread, volume and a forced halt change the render.
+            let mut logp0 = st.logp + sk.gap;
+            let scripted = match self.scripts.day.path(sym as u32, ctx.offset) {
+                Some(spec) => {
+                    logp0 = scripted::apply_path(spec, shape, &mut self.lat_a, st.last_close);
+                    true
+                }
+                None => false,
+            };
+            let mods = self.scripts.day.render_mods(sym as u32, ctx.offset);
+            let mut params = self.params[sym];
+            if let Some(bps) = mods.spread_bps {
+                params.spread_bps = bps;
+            }
+            // Multiplying by 1 is exact, so an unscripted symbol-day is bit-identical.
+            for l in &mut self.lat_a {
+                l.volume *= mods.volume_mult;
+            }
             let rin = RenderInputs {
                 symbol: SymbolId(sym as u32),
-                params: &self.params[sym],
+                params: &params,
                 shape,
                 first_ts: ctx.first_ts,
-                logp: st.logp + sk.gap,
+                logp: logp0,
                 last_close: st.last_close,
                 halts: self.halts,
+                forced_halt: mods.halt,
             };
             let rs = render::render(&rin, &self.lat_a, &mut self.row, &mut self.qrow, &mut halts);
             let id = SymbolId(sym as u32);
@@ -234,11 +255,12 @@ impl Generator {
                     day_type: labels.day_type,
                     knots: labels.profile.to_vec(),
                     sigma_day: labels.sigma_day,
-                    gap: sk.gap,
+                    gap: if scripted { logp0 - st.logp } else { sk.gap },
                     catalyst: None,
                     hod_min: rs.hod_min,
                     lod_min: rs.lod_min,
                     halts: rs.halts,
+                    scripted,
                 });
             }
             states[sym] = SymbolState {
