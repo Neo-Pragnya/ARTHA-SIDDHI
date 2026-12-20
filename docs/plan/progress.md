@@ -6,7 +6,7 @@ First written by WP-43 (first pass) at `phase-1` c98a518, 2026-12-19, from the g
 
 ## Where we are
 
-All Rust crates of Phase 1 are built and merged into `phase-1`: the foundation, the nine wave 1 crates, the engine and the API with the `artha` binary. `make check` passes with 427 tests (3 ignored), `make determinism` and `make contracts` pass, and every measured budget of [docs/02 §10](../02-architecture.md) is met. The binary serves the API on 127.0.0.1 and runs backtests. **With the default rules a run proposes no plan**: the calibrator starts empty, so the lower bound of every probability is `p − 0.15` and no setup clears the edge rule. Trades appear only with forced trend days and a lowered edge threshold. WP-32 fixes how calibration starts (shadow plans, burn-in, sizing from the outcome distribution, fills on the tick); it has commits on `wp/wp-32` and is not merged. The console (eight screens on a fixture server) lives on `int/web`, not yet on `phase-1`; WP-40 is connecting it to the real server on that branch. The documentation site is built on `wp/wp-41` and not merged. Acceptance (WP-42) has not started.
+All Rust crates of Phase 1 are built and merged into `phase-1`: the foundation, the nine wave 1 crates, the engine and the API with the `artha` binary. WP-32 (how calibration starts: shadow plans, burn-in, the exercise preset, sizing from the outcome distribution, fills on the tick) and WP-33 (what the console needs from the API) were merged together on 2026-12-20 (87d3624), and the documentation site (WP-41) after them (928c3f9). On `phase-1` `make check` passes with 479 tests (3 ignored), and `make determinism`, `make contracts` and `make docs-site` (0 broken links) pass. The binary serves the API on 127.0.0.1 and runs backtests. With the default rules a run now proposes plans after its five burn-in sessions: WP-32 measured 0.23 trades per reported session on 200 symbols. The `exercise` preset exists to exercise orders, fills and settlement whatever calibration concludes. One budget is not met: the memory of a run with 22 days of minute history (435–736 MB against 400 MB, [wp-32](reports/wp-32.md)). The console (eight screens on a fixture server) lives on `int/web`, not yet on `phase-1`; it still reads the API shapes from before WP-33, which WP-40's second pass adapts. Acceptance (WP-42) has not started.
 
 ## How to read this page
 
@@ -61,16 +61,16 @@ Specified in [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md) (c52c1c5, extended
 
 | ID | What | Model | Branch | State | Merge commit | Tests | Headline | Record |
 |---|---|---|---|---|---|---|---|---|
-| WP-32 | How calibration starts: shadow plans, burn-in, exercise preset, sizing from the outcome distribution, fills on the tick, open items of I-1 | Claude Opus 5.5 | `wp/wp-32` | running | — | (builder fills in) | (builder fills in) | (builder writes `reports/wp-32.md`) |
-| WP-33 | What the console needs from the API (15 decided items) | — | — | planned | — | — | Starts from the WP-32 branch | — |
+| WP-32 | How calibration starts: shadow plans, burn-in, exercise preset, sizing from the outcome distribution, fills on the tick, open items of I-1 | Claude Opus 5.5 | `wp/wp-32` | merged (with WP-33) | 87d3624 | `make check`, `make determinism`, `make contracts` green | Default rules now trade: 0.23 trades per reported session over 5 seeds × 60 sessions (200 symbols); 22-day memory 435–736 MB is over the 400 MB budget | [wp-32](reports/wp-32.md) |
+| WP-33 | What the console needs from the API (15 decided items) | Claude Opus 5.5 | `wp/wp-33` | merged | 87d3624 | 17 API tests in `tests/console.rs` plus unit tests; `phase-1` `make check` 479 passed, 3 ignored | Items 1–14 built, item 15 refused as decided; `ticker` on every item; loss checks are positive fractions; WebSocket channels unchanged | [wp-33](reports/wp-33.md) |
 
 ## Wave 3 — console on the real API, documentation, acceptance
 
 | ID | What | Model | Branch | State | Merge commit | Tests | Headline | Record |
 |---|---|---|---|---|---|---|---|---|
 | WP-40 (first pass) | Console against the real server, generated types | Claude Opus 5.5 | `int/web` | running | — | (builder fills in) | (builder fills in) | (builder writes `reports/wp-40.md`) |
-| WP-41 | Documentation site and guides | Claude Opus 5.5 | `wp/wp-41` | done | — | `make docs-site`: 40 pages, 2,713 links, 0 broken | Guides written while the CLI was a skeleton; nine commands to verify | [wp-41](reports/wp-41.md) |
-| WP-33 | (see wave 2b) | | | planned | | | | |
+| WP-41 | Documentation site and guides | Claude Opus 5.5 | `wp/wp-41` | merged | 928c3f9 | `make docs-site` on `phase-1`: 66 pages, 6,354 links, 0 broken | Guides corrected after the merge (3ea3d5d): shadow plans, burn-in, the exercise preset and the CLI flags as built | [wp-41](reports/wp-41.md) |
+| WP-33 | (see wave 2b) | | | merged | 87d3624 | | | |
 | WP-40 (second pass) | Console adapted to WP-32 and WP-33 | — | — | planned | — | — | — | — |
 | WP-42 | Acceptance A1–A12, `docs/guides/debugging.md` | — | — | planned | — | — | — | — |
 | WP-43 | This development record | Claude Opus 5.5 | `wp/wp-43` | running | — | — | First pass: records of every package to date, this board, findings | — |
@@ -98,6 +98,7 @@ From the commit dates on 2026-12-19 (−05:00).
 | 21:50–23:28 | WP-32 commits on `wp/wp-32` (9508543 … 8cf215f) |
 | 21:51–22:16 | WP-40 first-pass commits on `int/web` (7f9dbef, bba46fd, ebec438) |
 | 23:25 | Documentation rule added to `AGENTS.md` (c98a518): this board, the records and the findings log |
+| 12-20 | WP-33 built on `wp/wp-33`; WP-33 (with WP-32) merged into `phase-1` (87d3624), then WP-41 (928c3f9); guides corrected (3ea3d5d); smoke run in release |
 
 ## What changed in the design while building
 
@@ -161,10 +162,13 @@ From the package records:
 
 | Defect | Where found | Tracked in |
 |---|---|---|
-| Default rules propose no plan | [WP-30](reports/wp-30.md), [I-2](reports/integration-2.md) | WP-32 |
+| Default rules propose no plan | [WP-30](reports/wp-30.md), [I-2](reports/integration-2.md) | WP-32: fixed, merged in 87d3624 (0.23 trades per reported session) |
 | Edge rule and Kelly sizing disagree; `binding = zero` hides an exhausted bucket | I-2 | WP-32 (ADR 016, `MinNotional`) |
-| Fill prices off the tick; ledger rounds to the tick | I-2 | WP-32 |
-| `daily_loss_limit` negative while drawdown limit positive | I-2 | WP-33 item 9 |
+| Fill prices off the tick; ledger rounds to the tick | I-2 | WP-32: fixed, merged in 87d3624 (wave 3 smoke run: every fill on the tick) |
+| `daily_loss_limit` negative while drawdown limit positive | I-2 | WP-33 item 9: fixed, merged in 87d3624 |
+| Memory of a 22-day run 435–736 MB against the 400 MB budget | [WP-32](reports/wp-32.md) | open |
+| `rv_pace` is null for stored runs (only the active run has the day's forecast) | [WP-33](reports/wp-33.md) | open |
+| Console on `int/web` reads the shapes from before WP-33 (`top_pattern_p`, items without `ticker`) | [WP-33](reports/wp-33.md) | WP-40 second pass |
 | Bull correlation 0.107 against 0.15–0.40 | WP-11, I-1 | WP-32 Part 6 |
 | `rv_m` needs 22 sessions of minute history; market kept 10 | I-1 | WP-32 Part 6 |
 | `make e2e` exits 2 on `phase-1` (no `web/package.json`) | WP-31, I-2 | WP-40 (merge of `int/web`) |
