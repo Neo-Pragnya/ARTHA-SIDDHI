@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 160" width="480" height="160" role="img" aria-label="Scripted price path">
+<rect width="480" height="160" fill="none" stroke="#8884"/>
+<polyline fill="none" stroke="#2a6fdb" stroke-width="2" points="24.0,136.0 46.2,118.7 68.3,125.5 90.5,107.9 112.6,115.0 134.8,97.4 156.9,104.5 179.1,86.9 201.2,94.0 223.4,76.4 245.5,83.6 267.7,66.0 289.8,73.4 312.0,55.5 323.1,59.2 356.3,105.2 369.6,109.9 378.5,100.1 456.0,24.0"/>
+<text x="24" y="14" font-size="11" fill="#888">53.13</text>
+<text x="24" y="154" font-size="11" fill="#888">49.82</text>
+<text x="280" y="154" font-size="11" fill="#888">minute of session (fills in red)</text>
+</svg>
