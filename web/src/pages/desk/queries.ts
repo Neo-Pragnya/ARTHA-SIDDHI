@@ -89,11 +89,8 @@ export function usePlaceOrder() {
   const run = useRunId();
   const qc = useQueryClient();
   return useMutation({
-    // The cast works around `api.ts` typing the data of POSTs that take a body as `never` (reported to WP-01).
     mutationFn: async (body: ManualOrderBody): Promise<CommandAck> =>
-      unwrap(
-        await api.POST('/runs/{run_id}/orders', { params: { path: { run_id: run } }, body }),
-      ) as unknown as CommandAck,
+      unwrap(await api.POST('/runs/{run_id}/orders', { params: { path: { run_id: run } }, body })),
     onSuccess: () => {
       void refreshAfterChange(qc, [runScope(run, 'decisions'), runScope(run, 'orders')]);
     },
