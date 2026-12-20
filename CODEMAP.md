@@ -1376,9 +1376,82 @@ Test modules and macro bodies are skipped.
 - fn `SeasonalEstimator::cum_share(&self, t: u16) -> f64` — `U_t`, the share of session variance in minutes `1..=t` (`t` clamped to 390).
 - fn `SeasonalEstimator::sessions(&self) -> usize` — Sessions in the estimate.
 
-## siddhi-patterns (`crates/siddhi-patterns`, 0 items)
+## siddhi-patterns (`crates/siddhi-patterns`, 59 items)
+
+### `src/episodes.rs` — Multi-day episode scores and probabilities (docs/07 §5).
+- const `NEUTRAL_SCORE: f64` — Neutral's fixed score.
+- const `SOFTMAX_GAIN: f64` — Softmax sharpness applied to the scores.
+- fn `episode_scores(daily: &DailyFeatures, intraday: &IntradayFeatures, day_type: Option<&DayTypePosteri…` — The six episode hypotheses in `PatternKind::MULTIDAY` order (Rally, Selloff, BlowOff, Bottom,
+
+### `src/filter.rs` — `DayTypeFilter`: running Girsanov log likelihood ratios and the tempered day-type posterior (docs/07 §4.1, §4.3).
+- const `DEFAULT_NOISE: f64` — Default template noise `ν` when a configured value is not usable.
+- const `DEFAULT_TEMPERATURE: f64` — Default temperature `T` when a supplied value is not usable.
+- const `INTERVAL_T_FACTOR: f64` — Factor applied to `T` (down and up) for the interval (docs/07 §4.3).
+- const `INTERVAL_MIN_HALF: f64` — Minimum half-width of a day-type interval.
+- struct `DayTypeFilter` — One symbol's day-type filter: holds the running log likelihood ratio of every template against
+- fn `DayTypeFilter::new(nu: f64) -> Self` — A filter with template noise `nu` (`ν`, per session, in units of `sigma_day`); a non-positive or
+- fn `DayTypeFilter::from_config(cfg: &SiddhiConfig) -> Self` — A filter with `ν = cfg.day_noise`.
+- fn `DayTypeFilter::reset(&mut self, sigma_day_open: f64, open_px: f64)` — Starts a session: `sigma_day_open` is the session-open forecast of the open-to-close log-return
+- fn `DayTypeFilter::on_bar_5m(&mut self, close: f64, minute: u16) -> bool` — Feeds the close of a 5-minute bar; `minute` is minutes since the regular open at the bar's close
+- fn `DayTypeFilter::replay(nu: f64, sigma_day_open: f64, open_px: f64, closes: &[(u16, f64)]) -> Self` — A filter reset with `sigma_day_open` and `open_px` and fed `closes` as `(minute, close)` in order;
+- fn `DayTypeFilter::is_ready(&self) -> bool` — True after a reset with a usable `sigma_day` and open price.
+- fn `DayTypeFilter::step(&self) -> usize` — Grid steps consumed so far (0 at the open, 78 at the close).
+- fn `DayTypeFilter::noise(&self) -> f64` — Template noise `ν` in use.
+- fn `DayTypeFilter::x(&self) -> f64` — Current normalised path value `x = ln(close/open) / sigma_day`.
+- fn `DayTypeFilter::llrs(&self) -> &[f64]` — Running log likelihood ratio of every template against no drift, in `TemplateBank` order.
+- fn `DayTypeFilter::class_probs(&self, prior: &[f64` — Class probabilities in `PatternKind::INTRADAY` order at temperature `temperature`, without
+- fn `DayTypeFilter::posterior(&self, prior: &[f64` — The tempered posterior over the five day types at `as_of`: probabilities with intervals
+- fn `DayTypeFilter::best_templates(&self) -> Vec<TemplateFit>` — The highest-likelihood template of each class, in `PatternKind::INTRADAY` order (first wins ties).
+- fn `log_sum_exp(values: impl Iterator<Item = f64> + Clone) -> f64` — `ln Σ exp(v)`, computed stably; `−∞` for an empty or all-`−∞` input.
+- fn `prob_of(post: &DayTypePosterior, kind: PatternKind) -> Option<f64>` — The probability `p` of day type `kind` in a posterior, or `None` for an episode kind.
+
+### `src/hypotheses.rs` — Day-type prior and the five intraday `PatternHypothesis` built from a posterior (docs/07 §4.3).
+- const `PRIOR_PSEUDO_COUNT: f64` — Pseudo-count added to each class when estimating the prior (docs/07 §4.3).
+- fn `day_type_prior(label_counts: &[u32` — Day-type prior from retrospective label counts (in `PatternKind::INTRADAY` order) over the last
+- fn `day_type_hypotheses(post: &DayTypePosterior, intraday: &IntradayFeatures, sigma_day: f64) -> Vec<Pa…` — The five intraday hypotheses in `PatternKind::INTRADAY` order: probability from the posterior, then
+
+### `src/labeller.rs` — Retrospective full-day label from a completed session's 5-minute bars (docs/07 §4.4).
+- const `EARLY_MINUTES: i64` — Latest minute of the high (low) for SpikeFade (PlungeRecover).
+- const `EXCURSION_SIGMA: f64` — Minimum excursion from the open, in units of `sigma_day`.
+- const `KEEP_FRACTION: f64` — Fraction of the excursion the close may keep for a fade or a recovery.
+- const `TREND_SIGMA: f64` — Minimum open-to-close move for a trend, in units of `sigma_day`.
+- const `TREND_POS: f64` — Close position in the day's range for TrendUp (TrendDown mirrors it at `1 − 0.70`).
+- const `TREND_EFFICIENCY: f64` — Minimum Kaufman efficiency of the session for a trend.
+- struct `SessionShape` — The session summary the labeller's rules read; exposed for reports and tests.
+- fn `SessionShape::of(session_5m: &[Bar]) -> Option<Self>` — Summarises the valid bars of `session_5m` (in time order; invalid bars are skipped); `None` when
+- fn `label_day(session_5m: &[Bar], sigma_day: f64) -> PatternKind` — The retrospective day-type label of a completed session: the first matching rule of docs/07 §4.4
+- fn `label_shape(s: &SessionShape, sigma_day: f64) -> PatternKind` — The label rules applied to a [`SessionShape`].
 
 ### `src/lib.rs` — `siddhi-patterns` — intraday and multi-day pattern hypotheses and the pump-pattern flag.
+- mod `episodes`
+- mod `filter`
+- mod `hypotheses`
+- mod `labeller`
+- mod `pump`
+- mod `ramp`
+- mod `templates`
+
+### `src/pump.rs` — Pump-pattern risk, Phase 1 subset (docs/06 §6.4). A risk score from price and volume only — never
+- const `PHASE1_CONFIDENCE: f64` — Confidence of the Phase 1 score (the promotion and catalyst-gap groups are absent).
+- fn `pump_risk(info: &SymbolInfo, f: &FeatureSet) -> PumpRisk` — Pump-pattern risk 0..100 for one symbol: `100 × S × A^0.5`, with susceptibility `S` the mean of
+
+### `src/ramp.rs` — The clamped linear ramp and the weighted-score helper shared by the episode scores and the pump flag.
+- fn `ramp(x: Option<f64>, lo: f64, hi: f64) -> Option<f64>` — Clamped linear map of `x` from `lo → 0` to `hi → 1`; works in either direction (`lo > hi` ramps
+- fn `Component::new(key: &'static str, value: Option<f64>, norm: Option<f64>, weight: f64) -> Self` — A component; `norm` is dropped when `value` is missing or either is not finite.
+
+### `src/templates.rs` — The day-type template bank (docs/07 §4.2): 81 drift shapes on the 5-minute grid.
+- const `STEPS: usize` — Five-minute steps in a full regular session (390 / 5).
+- const `STEP_MINUTES: u16` — Minutes per step.
+- const `DELTA: f64` — Step length as a session fraction, `Δ = 5/390`.
+- struct `Template` — One drift template with its precomputed grid tables.
+- fn `Template::value_at(&self, tau: f64) -> f64` — The template's value `m(τ)` at session fraction `tau` (exact, not interpolated from the grid).
+- fn `Template::fit(&self, llr: f64) -> TemplateFit` — The template as a [`TemplateFit`] carrying `llr`; amplitudes are reported unsigned.
+- struct `TemplateBank` — The full bank in a fixed order, with each class's templates contiguous.
+- fn `TemplateBank::standard() -> Self` — Builds the docs/07 §4.2 bank: 36 SpikeFade, 4 TrendUp, 36 PlungeRecover, 4 TrendDown, 1 Range.
+- fn `TemplateBank::len(&self) -> usize` — Number of templates (81).
+- fn `TemplateBank::is_empty(&self) -> bool` — Always false for the standard bank.
+- static `BANK: LazyLock<TemplateBank>` — The standard bank, built once.
+- fn `intraday_index(kind: PatternKind) -> Option<usize>` — Position of a day type in `PatternKind::INTRADAY`, or `None` for an episode kind.
 
 ## artha (`bins/artha`, 0 items)
 

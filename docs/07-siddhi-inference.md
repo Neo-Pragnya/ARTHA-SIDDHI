@@ -132,7 +132,7 @@ After the close, each symbol-day gets one label from its completed path. With `o
 | TrendDown | `u ≤ −0.8` and `pos ≤ 0.30` and `E ≥ 0.25` |
 | Range | otherwise |
 
-The labeller is deterministic, uses only the completed session, and is itself scored against the generator's truth in the truth report so its error is known.
+On 5-minute bars, `t_h` (`t_l`) is the minute from the open to the open of the first bar holding the high (low), and `E` runs over the open followed by every 5-minute close. The labeller is deterministic, uses only the completed session, and is itself scored against the generator's truth in the truth report so its error is known.
 
 ## 5. Multi-day episode hypotheses
 
@@ -257,11 +257,12 @@ pub fn brier(..) / log_loss(..) / reliability(..) / multiclass_log_loss(..) / to
 pub struct DayTypeFilter;  // one per symbol; holds the running log likelihood ratios
 impl DayTypeFilter {
     pub fn reset(&mut self, sigma_day_open: f64, open_px: f64);
-    pub fn on_bar_5m(&mut self, close: f64, minute: u16);
-    pub fn posterior(&self, prior: &[f64; 5], temperature: f64) -> DayTypePosterior;   // probabilities, best templates, mean drift path
+    pub fn on_bar_5m(&mut self, close: f64, minute: u16) -> bool;          // minute at the bar's close: 5…390
+    pub fn posterior(&self, prior: &[f64; 5], temperature: f64, as_of: Ts) -> DayTypePosterior; // probabilities, best templates, mean drift path
 }
 pub fn label_day(session_5m: &[Bar], sigma_day: f64) -> PatternKind;
-pub fn episode_scores(daily: &DailyFeatures, intraday: &IntradayFeatures, day_type: &DayTypePosterior, sigma_day: f64) -> Vec<PatternHypothesis>;
+pub fn episode_scores(daily: &DailyFeatures, intraday: &IntradayFeatures, day_type: Option<&DayTypePosterior>, sigma_day: f64) -> Vec<PatternHypothesis>;
+pub fn day_type_hypotheses(post: &DayTypePosterior, intraday: &IntradayFeatures, sigma_day: f64) -> Vec<PatternHypothesis>; // evidence of §4.3
 pub fn pump_risk(info: &SymbolInfo, f: &FeatureSet) -> PumpRisk;               // doc 06 §6.4
 ```
 

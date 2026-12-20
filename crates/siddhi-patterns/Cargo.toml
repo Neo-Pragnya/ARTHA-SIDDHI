@@ -12,5 +12,8 @@ artha-core.workspace = true
 siddhi-features.workspace = true
 siddhi-models.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
