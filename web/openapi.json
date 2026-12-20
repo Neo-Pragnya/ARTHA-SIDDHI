@@ -8393,6 +8393,15 @@
         "description": "Position of an output event in the run's stream, starting at 1.",
         "minimum": 0
       },
+      "Every": {
+        "type": "string",
+        "description": "`?every=5m|session|day` of the portfolio history.",
+        "enum": [
+          "5m",
+          "session",
+          "day"
+        ]
+      },
       "Evidence": {
         "type": "object",
         "description": "One named input to a score or decision, with its raw and normalised value.",
@@ -8714,6 +8723,18 @@
           }
         },
         "additionalProperties": false
+      },
+      "GroupKey": {
+        "type": "string",
+        "description": "Grouping keys of `GET …/evaluation/groups`.",
+        "enum": [
+          "strategy",
+          "bucket",
+          "regime",
+          "thesis",
+          "exit_reason",
+          "day"
+        ]
       },
       "GroupSet": {
         "type": "object",
@@ -13079,6 +13100,15 @@
           "timeout"
         ]
       },
+      "ShadowQuery": {
+        "type": "string",
+        "description": "Which plans `GET …/plans` lists by `shadow_reason`.",
+        "enum": [
+          "only",
+          "exclude",
+          "include"
+        ]
+      },
       "SiddhiConfig": {
         "type": "object",
         "description": "Model and calibration parameters (`config/siddhi.toml`).",
@@ -13934,6 +13964,16 @@
             "description": "Top-1 accuracy."
           }
         }
+      },
+      "Timeframe": {
+        "type": "string",
+        "description": "Bar timeframe. Wire form: `\"1m\"`, `\"5m\"`, `\"15m\"`, `\"1d\"`.",
+        "enum": [
+          "1m",
+          "5m",
+          "15m",
+          "1d"
+        ]
       },
       "TopPattern": {
         "type": "object",

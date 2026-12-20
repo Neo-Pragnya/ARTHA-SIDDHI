@@ -39,6 +39,11 @@ its payload schemas (`ClockState`, `ScreenerSnapshot`, `SymbolLive`, `AlertData`
         artha_core::ledger::PortfolioSnapshot,
         artha_core::inference::MarketRegime,
         artha_core::events::OutputEvent,
+        // Query-parameter enums: referenced by the parameters above, so they must be defined.
+        artha_core::time::Timeframe,
+        crate::routes::portfolio::Every,
+        crate::routes::evaluation::GroupKey,
+        crate::routes::plans::ShadowQuery,
     )),
     tags(
         (name = "system", description = "Health, metadata, metrics, defaults, the contract"),
