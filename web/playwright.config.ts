@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/** End-to-end tests against `npm run dev:fixtures` on 127.0.0.1 (never file://). */
-const PORT = 5199;
+/** End-to-end tests against `npm run dev:fixtures` on 127.0.0.1 (never file://). `AS_E2E_PORT` overrides the port. */
+const PORT = Number(process.env.AS_E2E_PORT) || 5199;
 
 export default defineConfig({
   testDir: 'e2e',

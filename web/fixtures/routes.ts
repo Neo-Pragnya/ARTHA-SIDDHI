@@ -29,6 +29,7 @@ import type {
 import { CONFIG_DEFAULTS, POLICY_DEFAULTS, STRATEGIES_DEFAULTS } from './builders.ts';
 import { backtestReport, calibrationReport, evalSummary, groupStats, truthReport } from './reports.ts';
 import { FIXTURE_RUN_ID, type FixtureSession } from './session.ts';
+import { inferenceHistory, rsiSeries } from './symbol-depth.ts';
 
 export type Variant = 'typical' | 'empty' | 'norun' | 'error' | 'slow';
 
@@ -199,7 +200,7 @@ on('GET', '/runs/{run}/symbols/{ticker}/indicators', (s, m, r) => {
     ema9.push(e9);
     ema20.push(e20);
   }
-  const data: IndicatorSeries = { ts: bars.map((b) => b.ts), series: { vwap, ema9, ema20 } };
+  const data: IndicatorSeries = { ts: bars.map((b) => b.ts), series: { vwap, ema9, ema20, rsi: rsiSeries(bars) } };
   return ok(s, data);
 });
 on('GET', '/runs/{run}/symbols/{ticker}/features', (s, m) => {
@@ -234,7 +235,7 @@ on('GET', '/runs/{run}/symbols/{ticker}/inference', (s, m) => {
 });
 on('GET', '/runs/{run}/symbols/{ticker}/inference/history', (s, m) => {
   const x = symbolOr404(s, m.ticker!);
-  return x ? ok(s, [s.market.inference(x.spec.info.id)]) : fail('not_found', `No symbol ${m.ticker}.`);
+  return x ? ok(s, inferenceHistory(s, x.spec.info.id)) : fail('not_found', `No symbol ${m.ticker}.`);
 });
 
 // ─────────────────────────── plans, allocation, risk ───────────────────────────
