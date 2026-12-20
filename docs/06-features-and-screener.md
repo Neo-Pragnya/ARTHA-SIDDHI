@@ -52,6 +52,8 @@ pub fn batch<I: Indicator>(ind: I, xs: &[I::Input]) -> Vec<Option<I::Output>>;
 
 Each indicator has a golden test against independently computed values (tolerance `1e-9` relative), a property test that streaming equals naive recomputation on random input, and edge tests (zero volume, zero range, gap, constant price). An existing technical-analysis crate may be a dev-dependency for cross-checks of the standard ones.
 
+Conventions fixed by the implementation: `TrueRange` of the first bar (no previous close) is `h − l`; `Rsi` is 100 with no losses and 50 with no movement at all; `Adx` gives `DI = 0` on a zero smoothed range and `DX = 0` when both DIs are 0, first value after `2n` bars; `Bollinger` uses the population standard deviation (research/02 §4.2), `%B` is `None` on zero width; `ZScore` is `None` when the standard deviation is below `1e-12·|mean|` (a constant window), `RobustZ` when the MAD is 0; `EfficiencyRatio` is `None` when the price did not move; `HvYangZhang` and `HvCloseClose` need `n + 1` bars; `EwmaVar` is seeded with the sample variance of its first 20 returns ([07 §2](07-siddhi-inference.md)); `RealizedVar` measures the first 5-minute return from the session open; `Aggregator` aligns intraday buckets to epoch multiples of the timeframe, never mixes sessions, emits a bucket missing its last minute when a later bar arrives (or at the session close), and stamps `D1` bars with the first regular bar's open time.
+
 ## 3. Intraday features
 
 Updated at every one-minute close during the regular session; indicators marked 5m are updated on five-minute boundaries and hold their value between them. All `Option<f64>` unless typed otherwise.
@@ -89,7 +91,9 @@ Updated at every one-minute close during the regular session; indicators marked 
 | `high_30m`, `low_30m` | Highest high and lowest low of the last 30 completed minutes |
 | `range_30m_atr` | `(high_30m − low_30m)` ÷ `atr_5m` |
 | `spread_bps` | `(ask − bid) / mid × 1e4` from the latest quote |
-| `minute_of_session` (`u16`), `frac_session` | Position in the regular session |
+| `minute_of_session` (`u16`), `frac_session` | Position in the regular session; `frac_session = (minute + 1) / session length` (210 on early closes) |
+
+`ret_5m`…`ret_30m`, `high_30m`/`low_30m`, `efficiency_30m` and `rv_intraday` use today's regular-session bars only (`None` until their window has filled today; the first one-minute return is measured from the session open). The 5-minute indicators (`atr_5m`, EMAs, RSI, ADX, MACD) carry across sessions, so they are warm at the open after warm-up; pivots and their counts restart each day.
 
 ## 4. Daily features
 
@@ -121,20 +125,27 @@ Computed at session close from completed sessions; during a session they are the
 
 `quality.warm` is true when `sessions ≥ 60` and at least 10 sessions of minute history exist.
 
+`bb_width_pctile` is the fraction (0–1) of the stored bandwidths (up to 120, the current one included) at or below the current one, given once 60 are stored. `rv_d1`, `rv_w`, `rv_m` come from sessions with minute bars only, so `rv_m` needs 22 such sessions. `beta60` and `rs20` need the benchmark's daily log returns (paired by session); `rs20` subtracts the sum of the last 20 paired benchmark returns.
+
 ## 5. Symbol state
 
 ```rust
 pub struct SymbolState { /* indicators, aggregators, time-of-day volume profile, pivots */ }
 impl SymbolState {
     pub fn new(info: &SymbolInfo, cfg: &FeatureConfig) -> Self;
-    pub fn warm_up(&mut self, daily: &[Bar], minute_sessions: &[Vec<Bar>]);
+    pub fn warm_up(&mut self, daily: &[Bar], minute_sessions: &[Vec<Bar>], benchmark_daily: &[Bar]);
     pub fn on_session_open(&mut self, day: TradingDay);
+    pub fn set_vol_context(&mut self, sigma_day: f64, cum_share: &[f64]);   // for rv_pace; cleared at each open
+    pub fn set_halted(&mut self, halted: bool);
     pub fn on_minute(&mut self, bar: &Bar, quote: Option<&Quote>, min_of_session: Option<u16>) -> &FeatureSet;
-    pub fn on_session_close(&mut self, day: TradingDay) -> &FeatureSet;
+    pub fn on_session_close(&mut self, day: TradingDay, benchmark_ret: Option<f64>) -> &FeatureSet;
+    pub fn features(&self) -> &FeatureSet;
     pub fn bars(&self, tf: Timeframe) -> &[Bar];           // retained history, oldest first
     pub fn indicator_series(&self, tf: Timeframe, set: IndicatorSet) -> IndicatorSeries;   // for the chart API
 }
 ```
+
+`FeatureConfig`, `IndicatorSet` and `IndicatorSeries` are defined in this crate (not in core). The benchmark's daily returns, which `beta60` and `rs20` need, come in at warm-up (`benchmark_daily`, matched by trading day) and at each close (`benchmark_ret`: close the benchmark first and pass its `daily.ret_1d`; the benchmark itself uses its own return). `rv_pace` needs the day's forecast, which `siddhi-models` owns: the engine passes `sigma_day` (forecast session standard deviation at the open, a fraction) and `cum_share[t] = U_t` (cumulative seasonal share through minute `t`); until then `rv_pace` is `None`. Call `on_session_open` before the day's first bar (pre-market included).
 
 Retention: one-minute and five-minute bars for `intraday_history_days` sessions (default 10), fifteen-minute for 20, daily for all.
 
@@ -189,7 +200,24 @@ The full detector is designed in [research/03](research/03-pump-and-dump-detecti
 The wording everywhere is "pump-pattern risk". The platform never asserts that anyone is committing fraud.
 
 ```rust
-pub struct ScreenerConfig { /* thresholds, weights, max_candidates, version */ }
-pub fn scan(cfg: &ScreenerConfig, as_of: Ts, features: &[&FeatureSet], vol: &[Option<VolForecast>],
-            recent_catalysts: &[bool], held: &[bool], universe: &Universe) -> Vec<ScreenerCandidate>;
+// defined in artha_core::config (config/screener.toml, part of RunConfig); re-exported by artha-screener
+pub struct ScreenerConfig { /* version, the §6.1 thresholds, pump_block, pump_tag, max_candidates, max_rejected,
+                               early_session_min, tag levels, excluded tickers, weights */ }
+pub struct ScanInput<'a> {
+    pub features: &'a FeatureSet,
+    pub vol: Option<&'a VolForecast>,
+    pub pump: Option<&'a PumpRisk>,      // from siddhi-patterns::pump_risk; the screener may not depend on it
+    pub recent_catalyst: bool,
+    pub held: bool,
+}
+pub fn scan(cfg: &ScreenerConfig, inputs: &[ScanInput<'_>], universe: &Universe) -> Vec<ScreenerCandidate>;
+pub fn evaluate(cfg: &ScreenerConfig, input: &ScanInput<'_>, universe: &Universe) -> ScreenerCandidate;
 ```
+
+### 6.5 Implementation notes (WP-18)
+
+- One `ScanInput` per symbol replaces the parallel slices; pump-pattern risk is an input because `artha-screener` may not depend on `siddhi-patterns` (02 §2). `ScreenerCandidate.as_of` is the features' `as_of`.
+- Output order: eligible symbols by rank (rank is 1-based among **all** eligible), the top `max_candidates` plus every held one; then rejected symbols by score, the best `max_rejected` (default 30) plus every held one. Benchmark and excluded symbols appear among the rejected.
+- A rule whose input is missing fails with its low-side code (`PriceBelowMin`, `DollarVolumeLow`, `AtrPctLow`, `SpreadWide`); a missing pump estimate does not reject. `Excluded` is set for tickers in `excluded` and for a symbol absent from the universe; it is evaluated right after `Benchmark`.
+- `sigma_day` is the forecast's; without one, `daily.ewma_vol / √252` (noted in the evidence).
+- Early session (`minute_of_session < 15` or outside the session): Movement uses `|gap_pct|`, and Structure drops out (it has no pre-market equivalent) and is renormalised away.

@@ -7,10 +7,40 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = ["console"]
+# Serve the built console (`web/dist`, embedded with rust-embed). Without a build, a plain
+# "console not built" page is served instead.
+console = ["dep:rust-embed", "dep:mime_guess"]
+
 [dependencies]
 artha-core.workspace = true
 artha-engine.workspace = true
 artha-store.workspace = true
+artha-eval.workspace = true
+artha-market.workspace = true
+artha-strategy.workspace = true
+siddhi-features.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+axum.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+utoipa.workspace = true
+arc-swap.workspace = true
+parking_lot.workspace = true
+futures.workspace = true
+rust-embed = { workspace = true, optional = true }
+mime_guess = { workspace = true, optional = true }
+
+[dev-dependencies]
+artha-core = { workspace = true, features = ["samples"] }
+tempfile.workspace = true
+tokio-tungstenite.workspace = true
 
 [lints]
 workspace = true

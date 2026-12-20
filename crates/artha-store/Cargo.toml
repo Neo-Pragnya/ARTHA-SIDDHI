@@ -10,6 +10,20 @@ publish.workspace = true
 [dependencies]
 artha-core.workspace = true
 artha-engine.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+artha-core = { workspace = true, features = ["samples"] }
+tempfile.workspace = true
+proptest.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "write_batch"
+harness = false
 
 [lints]
 workspace = true

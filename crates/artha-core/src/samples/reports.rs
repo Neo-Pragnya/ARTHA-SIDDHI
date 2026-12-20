@@ -131,6 +131,13 @@ pub fn truth_report() -> TruthReport {
             target_rate: Some(0.5),
             mean_r: None,
         }],
+        day_type_first_confident: FirstConfident {
+            by_checkpoint: vec![FirstConfidentAt {
+                at: "10:00".into(),
+                count: 2,
+            }],
+            never: 1,
+        },
     }
 }
 

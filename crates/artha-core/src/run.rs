@@ -1,6 +1,8 @@
 //! Runs: environment, mode, status, `RunConfig` and its hash, `RunInfo` (docs/03 §9).
 
-use crate::config::{MARKET_MODEL_VERSION, MarketConfig, Policy, SiddhiConfig, StrategiesConfig};
+use crate::config::{
+    MARKET_MODEL_VERSION, MarketConfig, Policy, ScreenerConfig, SiddhiConfig, StrategiesConfig,
+};
 use crate::error::CoreError;
 use crate::ids::RunId;
 use crate::money::Money;
@@ -83,6 +85,8 @@ pub struct RunConfig {
     pub strategies: StrategiesConfig,
     /// Inference configuration (docs/07).
     pub siddhi: SiddhiConfig,
+    /// Screener configuration (docs/06 §6).
+    pub screener: ScreenerConfig,
     /// First trading day after warm-up.
     pub start_day: TradingDay,
     /// Trading sessions to run after warm-up.

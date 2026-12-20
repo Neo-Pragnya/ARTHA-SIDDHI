@@ -1,0 +1,30 @@
+# Screener (docs/06 §6): eligibility thresholds, score weights, tag levels and list sizes. Prices and
+# dollar volume in dollars, spreads in basis points, pump-pattern risk scores 0-100. Part of RunConfig.
+
+version = 1
+min_price = 5.0
+max_price = 1000.0
+min_dollar_adv = 5000000.0
+min_atr_pct = 0.012
+max_atr_pct = 0.15
+max_spread_bps = 25.0
+pump_block = 60.0
+pump_tag = 40.0
+max_candidates = 20
+max_rejected = 30
+early_session_min = 15
+gap_tag_sigma = 1.5
+high_rvol = 2.0
+trend_day_efficiency = 0.5
+trend_day_sigma = 1.0
+near_high_dist = -0.02
+excluded = []
+
+[weights]
+activity = 0.25
+movement = 0.2
+range = 0.15
+liquidity = 0.15
+gap = 0.1
+structure = 0.1
+catalyst = 0.05

@@ -25,7 +25,8 @@ pub struct ExecConfig {
     pub taf_per_share: f64,
     /// Cap of the activity fee per fill, dollars (8.30, illustrative).
     pub taf_cap: f64,
-    /// Resolve a bar that touches both stop and target as a stop (true).
+    /// Entry and its own stop in one bar: the stop fills in that bar (docs/10 §3.5 rule 2; true).
+    /// Rule 1 (stop and target both reachable: the stop fills) always applies.
     pub same_bar_stop: bool,
 }
 

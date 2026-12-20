@@ -73,7 +73,7 @@ artha-core
 
 - Every crate depends on `artha-core`. A pure crate may depend on a pure crate to its left on the same line; it never depends on `artha-engine`, `artha-store` or `artha-api`.
 - `siddhi-*` crates never depend on `artha-*` crates other than `artha-core`. This keeps the intelligence reusable.
-- `artha-market` is used by the engine at run time and by other crates **only as a dev-dependency** (to generate test data).
+- `artha-market` is used by the engine at run time and by other crates **only as a dev-dependency** (to generate test data). One exception: `artha-api` regenerates the bars, catalysts and halts of a run from its seed (bars are not stored), through `artha_engine::market_for` with truth generation disabled, and cuts them at the run's clock.
 - Only `artha-store`, `artha-api` and `bins/artha` may use `tokio`, files, sockets or the wall clock.
 - Cross-crate types live in `artha-core`. If two crates need a type, it moves to core; crates do not re-export each other's types.
 
@@ -111,9 +111,9 @@ A minute bar close for the whole universe is delivered as one `InputEvent::Minut
 |---|---|---|---|---|
 | 1 | Broker simulation | every minute close | bars, quotes, halts, working orders | `OrderUpdated`, `Fill` |
 | 2 | Ledger and positions | on each fill; settlement at session open | fills | `LedgerEntry`, `PositionUpdated`, `PortfolioSnapshot` |
-| 3 | Position management | every minute close | open positions, features | exit `OrderIntent` (time stop, bucket end, invalidation) |
+| 3 | Position management | every minute close | open positions, features | exit `OrderIntent` (time stop, session end at `flat_by`, invalidation one minute after the scan that saw it; `BucketEnd` is unused in Phase 1, see [08 §2](08-strategies-and-plans.md) rule 2) |
 | 4 | Features | every minute close; 5- and 15-minute aggregates on their boundaries; daily at session close | bars | `FeaturesUpdated` (to subscribers only) |
-| 5 | Screener | focused scan every `scan_interval` (default 5 min) and at each bucket start; daily ranking at close | features | `ScreenerUpdated` |
+| 5 | Screener | focused scan every 5 completed regular minutes (`artha_engine::SCAN_INTERVAL_MIN`, not configurable) and at each bucket start inside the regular session; daily ranking at close | features | `ScreenerUpdated` |
 | 6 | Inference | on scan, for candidates and held symbols; market regime daily and at each scan | features, model state | `InferenceUpdated` |
 | 7 | Strategies | on scan, per candidate and eligible strategy | features, inference, bucket | `PlanProposed` or `Abstained` |
 | 8 | Allocation and sizing | on scan, over all live proposals | plans, portfolio | `AllocationDecided` |
@@ -178,6 +178,7 @@ Layered TOML in `config/` with environment overrides (`ARTHA__SECTION__KEY`):
 | `policy.toml` | risk limits, buckets, sizing, costs — the versioned `Policy` ([09](09-portfolio-and-risk.md)) |
 | `strategies.toml` | enabled strategies and their parameters ([08](08-strategies-and-plans.md)) |
 | `siddhi.toml` | model parameters and calibration settings ([07](07-siddhi-inference.md)) |
+| `screener.toml` | eligibility thresholds, score weights, tag levels, list sizes ([06 §6](06-features-and-screener.md)) |
 
 The full resolved configuration is stored with each run and hashed into `RunConfig.config_hash`. Changing any value yields a new hash; results from different hashes are never merged silently.
 

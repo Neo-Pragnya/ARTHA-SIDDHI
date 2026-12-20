@@ -255,7 +255,7 @@ pub struct TradePlan {
 pub struct Abstention { pub symbol: SymbolId, pub as_of: Ts, pub strategy: StrategyRef, pub code: AbstainCode, pub detail: Vec<Evidence> }
 pub enum AbstainCode { NotWarm, StaleData, LowConfidence, Halted, NoSetup, NegativeEdge, OutsideBucket, RegimeBlocked, CostsExceedEdge }
 
-pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Zero }
+pub enum SizingBound { Risk, Cash, PositionCap, Liquidity, Bucket, Kelly, Slots, Zero }
 pub struct AllocationDecision {
     pub plan: PlanId, pub as_of: Ts,
     pub rank: u32, pub utility: f64,
@@ -433,6 +433,7 @@ pub struct RunConfig {
     pub policy: Policy,              // doc 09
     pub strategies: StrategiesConfig,// doc 08
     pub siddhi: SiddhiConfig,        // doc 07
+    pub screener: ScreenerConfig,    // doc 06 §6 (added in I-1)
     pub start_day: TradingDay, pub sessions: u32,       // trading sessions to run after warm-up
     pub starting_cash: Money,
     pub config_hash: String,         // hex SHA-256 of the canonical JSON of everything above except id
@@ -441,7 +442,7 @@ pub struct RunConfig {
 pub struct RunInfo { pub config: RunConfig, pub status: RunStatus, pub created_wall: String, pub clock: Option<Ts>, pub sessions_done: u32, pub last_seq: u64 }
 ```
 
-`Policy`, `BucketWindow`, `MarketConfig`, `StrategiesConfig` and `SiddhiConfig` are specified in their own documents and defined in core, each with a `version: u32` and a `Default` that matches the shipped `config/*.toml`.
+`Policy`, `BucketWindow`, `MarketConfig`, `StrategiesConfig`, `SiddhiConfig` and `ScreenerConfig` are specified in their own documents and defined in core, each with a `version: u32` and a `Default` that matches the shipped `config/*.toml`.
 
 ## 10. Storage schema
 
@@ -465,7 +466,7 @@ CREATE TABLE fills      (run_id TEXT, fill_id INTEGER, order_id INTEGER, symbol_
 CREATE TABLE ledger     (run_id TEXT, seq INTEGER, ts_ms INTEGER, kind TEXT, json TEXT, PRIMARY KEY (run_id, seq));
 CREATE TABLE positions  (run_id TEXT, symbol_id INTEGER, json TEXT, PRIMARY KEY (run_id, symbol_id));           -- latest state; closed rows removed
 CREATE TABLE trades     (run_id TEXT, trade_id INTEGER, symbol_id INTEGER, strategy TEXT, bucket TEXT, exit_ms INTEGER, net_micro INTEGER, r REAL, json TEXT, PRIMARY KEY (run_id, trade_id));
-CREATE TABLE portfolio  (run_id TEXT, ts_ms INTEGER, equity_micro INTEGER, json TEXT, PRIMARY KEY (run_id, ts_ms));   -- one row per 5 virtual minutes and at session close
+CREATE TABLE portfolio  (run_id TEXT, ts_ms INTEGER, equity_micro INTEGER, at_close INTEGER NOT NULL DEFAULT 0, json TEXT, PRIMARY KEY (run_id, ts_ms));   -- one row per 5 virtual minutes and at session close (at_close = 1)
 CREATE TABLE screener   (run_id TEXT, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, ts_ms));                  -- one row per scan
 CREATE TABLE inference  (run_id TEXT, symbol_id INTEGER, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, symbol_id, ts_ms));
 CREATE TABLE regimes    (run_id TEXT, ts_ms INTEGER, json TEXT, PRIMARY KEY (run_id, ts_ms));
@@ -479,7 +480,7 @@ CREATE INDEX orders_run_status ON orders(run_id, status);
 CREATE INDEX trades_run_exit ON trades(run_id, exit_ms);
 ```
 
-Writes are batched per kernel step in one transaction. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
+Writes are batched per kernel step in one transaction. The batch also sets `runs.last_seq` and `clock_ms` and adds one to `sessions_done` per `SessionSummary`; events whose `seq` is not above `last_seq` are skipped. `IntentCreated` (carried by the order), `BucketChanged` and `KillSwitchChanged` (carried by the snapshot) are not stored. `at_close` marks the session-close portfolio row for `every=session` (added by WP-16). `artha-store` adds indexes for the plan trail and list filters; its `migrations/` folder is the executable form of this schema. Backtest runs write only `runs`, `trades`, `summaries`, a thinned `portfolio` (session close only) and the report unless `--keep-events` is set.
 
 ## 11. Where the remaining core types are specified
 
@@ -488,6 +489,7 @@ Writes are batched per kernel step in one transaction. Backtest runs write only 
 | `config::market` | `MarketConfig`, `Script`, `FutureSplice` | [05 §12, §9](05-mock-market.md) |
 | `truth` | `TruthSymbolDay`, `TruthSession` | [05 §10](05-mock-market.md) |
 | `config::siddhi` | `SiddhiConfig` | [07 §9](07-siddhi-inference.md) |
+| `config::screener` | `ScreenerConfig`, `ScoreWeights` | [06 §6](06-features-and-screener.md) |
 | `config::strategies` | `StrategiesConfig`, `StrategyConfig` | [08 §6](08-strategies-and-plans.md) |
 | `config::policy` | `Policy`, `BucketWindow` | [09 §6](09-portfolio-and-risk.md) |
 | `cost` | `ExecConfig`, `estimate_round_trip`, `impact` | [10 §4, §5, §7](10-paper-execution.md) |

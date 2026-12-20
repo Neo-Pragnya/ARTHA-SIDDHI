@@ -23,6 +23,7 @@ fn shipped_files_equal_defaults() {
         include_str!("../../../../config/strategies.toml"),
     );
     check::<SiddhiConfig>("siddhi.toml", include_str!("../../../../config/siddhi.toml"));
+    check::<ScreenerConfig>("screener.toml", include_str!("../../../../config/screener.toml"));
 }
 
 #[test]

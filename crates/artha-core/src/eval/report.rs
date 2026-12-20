@@ -157,6 +157,28 @@ pub struct TruthReport {
     pub vol_mape: f64,
     /// Plans by strategy and true day type.
     pub plans_by_true_day_type: Vec<PlansByDayType>,
+    /// When the true day type's probability first exceeded 0.5 (docs/11 §5).
+    pub day_type_first_confident: FirstConfident,
+}
+
+/// Symbol-days whose true day type first exceeded probability 0.5 at one checkpoint.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct FirstConfidentAt {
+    /// ET clock time of the checkpoint, e.g. "10:00".
+    pub at: String,
+    /// Symbol-days.
+    pub count: u32,
+}
+
+/// Distribution of the earliest checkpoint at which the true day type's probability exceeded 0.5.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct FirstConfident {
+    /// Per checkpoint, in clock order (10:00, 11:00, 13:00, 15:00).
+    pub by_checkpoint: Vec<FirstConfidentAt>,
+    /// Symbol-days with snapshots where it never did.
+    pub never: u32,
 }
 
 /// One seed's run in a backtest.

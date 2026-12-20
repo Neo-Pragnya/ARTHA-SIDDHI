@@ -6,7 +6,7 @@ SHELL := /bin/bash
 ENV := export PATH="$$HOME/.cargo/bin:$$PATH"; unset CONDA_PREFIX;
 PYTHON ?= python3
 
-.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run
+.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -25,26 +25,48 @@ web-check: ## Biome, tsc and vitest in web/ (WP-01)
 	else echo "make web-check: not available until WP-01 (console foundation) adds web/package.json"; exit 2; fi
 
 contracts: ## Regenerate web/openapi.json and the TS schema; fail on drift (WP-31)
-	@echo "make contracts: not available until WP-31 (artha-api, artha openapi --check)"; exit 2
+	@$(ENV) if ! cargo run -q -p artha -- openapi --check; then \
+	  cargo run -q -p artha -- openapi --out web/openapi.json; \
+	  echo "make contracts: web/openapi.json was out of date and has been regenerated; review and commit it"; exit 1; fi
+	@if [ -f web/package.json ] && grep -q '"contracts"' web/package.json; then cd web && npm run contracts; \
+	else echo "make contracts: TS schema skipped (web/package.json has no contracts script yet)"; fi
 
 determinism: ## Double-run, speed-independence and shifted-future tests (WP-30/WP-31)
-	@echo "make determinism: not available until WP-30 (artha-engine) and WP-31 (run driver)"; exit 2
+	@$(ENV) cargo test --release -p artha-engine --test determinism
+	@$(ENV) cargo test --release -p artha-api --test determinism
 
-bench: ## criterion benchmarks against the stored baselines (WP-31)
-	@echo "make bench: not available until WP-31 wires the benchmark baselines"; exit 2
+BENCH_ARGS ?= --save-baseline local
+bench: ## criterion benchmarks; BENCH_ARGS="--baseline local" compares with a saved baseline (WP-31)
+	@$(ENV) cargo bench -p artha-engine -p artha-store -p artha-market -p siddhi-features -p siddhi-models \
+	  --bench kernel --bench write_batch --bench session --bench minute_close --bench outcome -- $(BENCH_ARGS)
 
+E2E_PORT ?= 8797
+E2E_SEED ?= 7
 e2e: ## Build the console, start the binary at a fixed seed, run Playwright (WP-31/WP-40)
-	@echo "make e2e: not available until WP-31 (artha serve) and WP-40 (console on the real API)"; exit 2
+	@if [ ! -f web/package.json ] || [ ! -f web/playwright.config.ts ]; then \
+	  echo "make e2e: not available until WP-40 (console on the real API) adds web/ with Playwright"; exit 2; fi
+	@set -e; $(ENV) (cd web && npm ci && npm run build); \
+	cargo build --release -p artha; \
+	tgt="$${CARGO_TARGET_DIR:-target}"; \
+	"$$tgt/release/artha" --data-dir "$$tgt/e2e-data" serve --bind 127.0.0.1:$(E2E_PORT) & pid=$$!; \
+	trap 'kill $$pid 2>/dev/null' EXIT; \
+	for i in $$(seq 1 50); do curl -sf http://127.0.0.1:$(E2E_PORT)/api/v1/health >/dev/null && break; sleep 0.1; done; \
+	cd web && ARTHA_BASE_URL=http://127.0.0.1:$(E2E_PORT) ARTHA_E2E_SEED=$(E2E_SEED) npx playwright test
 
 docs-site: ## Build website/ and check links (WP-41)
 	@if [ -f website/package.json ]; then cd website && npm ci && npm run build; \
 	else echo "make docs-site: not available until WP-41 adds website/"; exit 2; fi
 
+market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10 (release build, WP-11)
+	@$(ENV) cargo test --release -p artha-market --test stats -- --ignored --nocapture
+
 codemap: ## Regenerate CODEMAP.md from the public items of every crate
 	@$(PYTHON) tools/codemap.py
 
 run: ## Build the console and start the server on 127.0.0.1:8787 (WP-31)
-	@echo "make run: not available until WP-31 (artha serve)"; exit 2
+	@if [ -f web/package.json ]; then cd web && npm ci && npm run build; \
+	else echo "make run: no web/ yet; the server answers / with a console-not-built page"; fi
+	@$(ENV) cargo run --release -p artha -- serve
 
 gate: ## Every check that exists today (all of the above except bench); unavailable ones are listed
 	@set -u; failed=0; skipped=""; \

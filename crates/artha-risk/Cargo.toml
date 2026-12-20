@@ -9,6 +9,12 @@ publish.workspace = true
 
 [dependencies]
 artha-core.workspace = true
+# Only for `PortfolioView` (and its element `WorkingEntry`): the read model the gate takes.
+artha-portfolio.workspace = true
+
+[dev-dependencies]
+artha-core = { workspace = true, features = ["samples"] }
+proptest.workspace = true
 
 [lints]
 workspace = true

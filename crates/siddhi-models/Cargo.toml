@@ -10,6 +10,18 @@ publish.workspace = true
 [dependencies]
 artha-core.workspace = true
 siddhi-features.workspace = true
+thiserror.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+rand_distr.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "outcome"
+harness = false
 
 [lints]
 workspace = true

@@ -16,6 +16,7 @@ See [CODEMAP.md](../../CODEMAP.md) for every item. Modules:
 | `events`, `run` | `InputEvent` (+ `order_key`), `Command`, `OutputEvent`/`OutputBody`; `RunConfig` (+ `compute_hash`), `RunInfo` |
 | `config`, `cost` | `MarketConfig`, `Policy`/`BucketWindow`, `StrategiesConfig`, `SiddhiConfig`, `ArthaConfig`; `ExecConfig`, `impact`, `fill_fees`, `estimate_round_trip` |
 | `eval`, `truth` | `EvalSummary`, `GroupStats`, `CalibrationReport`, `TruthReport`, `BacktestReport`; `TruthSession` |
+| `rng` | Addressed random streams: `stream_seed`, `stream_rng`, `hash_tag`, tag constants `rng::tag::*` |
 | `num`, `prelude`, `samples` | `NaN` guards; one-line import; builders of every type (feature `samples`) |
 
 Features: `openapi` (default) derives `utoipa::ToSchema`; `samples` exposes the builders to other crates' tests (`artha-core = { workspace = true, features = ["samples"] }` under `[dev-dependencies]`).
@@ -28,6 +29,7 @@ Features: `openapi` (default) derives `utoipa::ToSchema`; `samples` exposes the 
 - `config/*.toml` equal the `Default` of their types (tested).
 - `RunConfig::compute_hash` = SHA-256 of canonical JSON without `id`, `label`, `config_hash`, plus `MARKET_MODEL_VERSION`.
 - Truth types never enter the kernel.
+- `rng::stream_seed(seed, tag, a, b)` = SHA-256 of `seed u64 ‖ tag u32 ‖ a u64 ‖ b u64` (little-endian); tag values are never renumbered (golden digest in `artha-market/tests/golden.rs`).
 
 ## Test
 
