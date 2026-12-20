@@ -143,7 +143,7 @@ Everything a run writes goes under the data directory, `data/` by default (`data
 |---|---|
 | `data/artha.db` | the SQLite database: runs and their resolved configuration, plans, decisions, orders, fills, ledger entries, trades, evaluation, daily inference and screener snapshots, backtest reports ([02 §8](../02-architecture.md#8-storage)) |
 | `data/runs/<report_id>/report.json` | each backtest report as JSON (the CLI prints the path on its `file` line) |
-| `data/logs/artha.log` | structured JSON log lines (when `log.json_file = true`), each inside a `run` span with the run id and seed. At the default level it holds only warnings and start-up lines; `RUST_LOG=info,artha_engine::event=debug` adds one line per decision-chain event ([Debugging](debugging.md#debug-logging-and-per-stage-timing), [02 §12](../02-architecture.md#12-observability)) |
+| `data/logs/artha.log` | structured JSON log lines (when `log.json_file = true`), each inside a `run` span with the run id and seed. At the default level it holds only warnings and start-up lines; `RUST_LOG=info,artha_engine::event=debug` adds one line per decision-chain event ([Debugging](debugging.md#6-debug-logging-and-per-stage-timing), [02 §12](../02-architecture.md#12-observability)) |
 
 Bars and quotes are **not** stored. A run's market is a pure function of its market configuration and seed, so the server regenerates it when you open a stored run. That keeps a 200-symbol, 60-session run to a database of a few megabytes.
 

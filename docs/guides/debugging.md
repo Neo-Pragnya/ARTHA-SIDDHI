@@ -198,7 +198,7 @@ The minute-close budget of [02 §10](../02-architecture.md#10-performance-budget
 | One crate | `cargo test -p artha-exec` (any crate name from `crates/`; add `--test broker` for one file, a test name to filter) |
 | The Rust workspace | `cargo test --workspace` (or `make check`, which adds fmt, clippy and the code map check) |
 | Determinism and look-ahead | `make determinism`: `cargo test --release -p artha-engine --test determinism` (double run over three seeds, stepping units, mixed stepping, **shifted future**: `a_different_future_leaves_the_output_prefix_unchanged`, truth isolation) and `cargo test --release -p artha-api --test determinism` (stepping and pacing through the server) |
-| Ledger and fill properties over 20 seeds × 20 sessions, with the kernel's debug checks on | `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo test --release -p artha-engine --test invariants -- --ignored --nocapture` (several minutes; 1,914 trades and no failure in the acceptance pass) |
+| Ledger and fill properties over 20 seeds × 20 sessions, with the kernel's debug checks on | `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo test --release -p artha-engine --test invariants -- --ignored --nocapture` (about 5 s after the build on a many-core machine, one thread per seed; 1,914 trades and no failure in the acceptance pass) |
 | Console unit tests | `cd web && npm run check` (Biome, TypeScript, Vitest) |
 | Console in a browser against fixtures | `cd web && npx playwright test` (set `AS_E2E_PORT` if 5173 is taken) |
 | Console against the real server | `make e2e` (builds the binary, serves on port 8797 with a data folder under the build directory) |

@@ -6,7 +6,7 @@ First written by WP-43 (first pass) at `phase-1` c98a518, 2026-12-19, from the g
 
 ## Where we are
 
-All Rust crates of Phase 1 are built and merged into `phase-1`: the foundation, the nine wave 1 crates, the engine and the API with the `artha` binary. WP-32 (how calibration starts: shadow plans, burn-in, the exercise preset, sizing from the outcome distribution, fills on the tick) and WP-33 (what the console needs from the API) were merged together on 2026-12-20 (87d3624), and the documentation site (WP-41) after them (928c3f9). On `phase-1` `make check` passes with 479 tests (3 ignored), and `make determinism`, `make contracts` and `make docs-site` (0 broken links) pass. The binary serves the API on 127.0.0.1 and runs backtests. With the default rules a run now proposes plans after its five burn-in sessions: WP-32 measured 0.23 trades per reported session on 200 symbols. The `exercise` preset exists to exercise orders, fills and settlement whatever calibration concludes. One budget is not met: the memory of a run with 22 days of minute history (435–736 MB against 400 MB, [wp-32](reports/wp-32.md)). The console (eight screens) was adapted to the final API by WP-40 and merged into `phase-1` (847c569): `make gate` (check, web-check, contracts, determinism, e2e, docs-site) passes, and `make run` serves the built console and the API on 127.0.0.1:8787. Acceptance (WP-42) has not started.
+All Rust crates of Phase 1 are built and merged into `phase-1`: the foundation, the nine wave 1 crates, the engine and the API with the `artha` binary. WP-32 (how calibration starts: shadow plans, burn-in, the exercise preset, sizing from the outcome distribution, fills on the tick) and WP-33 (what the console needs from the API) were merged together on 2026-12-20 (87d3624), and the documentation site (WP-41) after them (928c3f9). On `phase-1` `make check` passes with 479 tests (3 ignored), and `make determinism`, `make contracts` and `make docs-site` (0 broken links) pass. The binary serves the API on 127.0.0.1 and runs backtests. With the default rules a run now proposes plans after its five burn-in sessions: WP-32 measured 0.23 trades per reported session on 200 symbols. The `exercise` preset exists to exercise orders, fills and settlement whatever calibration concludes. One budget is not met: the memory of a run with 22 days of minute history (435–736 MB against 400 MB, [wp-32](reports/wp-32.md)). The console (eight screens) was adapted to the final API by WP-40 and merged into `phase-1` (847c569): `make gate` (check, web-check, contracts, determinism, e2e, docs-site) passes, and `make run` serves the built console and the API on 127.0.0.1:8787. Acceptance (WP-42) ran on 2026-12-20 on `phase-1`: A1–A8 and A10–A12 pass (A3 with 3 sessions; A6 after a fix to the kernel's debug fill check); A9 fails and is listed: stated `P(target)` does not beat the base rate on held-out seeds. The hand reconciliation of two exercise runs found no mismatch. See [wp-42](reports/wp-42.md) and the [debugging guide](../guides/debugging.md).
 
 ## How to read this page
 
@@ -72,7 +72,7 @@ Specified in [wp-32-33-follow-ups.md](wp-32-33-follow-ups.md) (c52c1c5, extended
 | WP-41 | Documentation site and guides | Claude Opus 5.5 | `wp/wp-41` | merged | 928c3f9 | `make docs-site` on `phase-1`: 66 pages, 6,354 links, 0 broken | Guides corrected after the merge (3ea3d5d): shadow plans, burn-in, the exercise preset and the CLI flags as built | [wp-41](reports/wp-41.md) |
 | WP-33 | (see wave 2b) | | | merged | 87d3624 | | | |
 | WP-40 (second pass) | Console adapted to WP-32 and WP-33; `int/web` merged into `phase-1` | Claude Opus 5.5 | `int/web` | merged | 847c569 | Vitest 250; Playwright 142 under `make e2e` (118 fixture, 24 real); `make gate` green | Shadow plans, burn-in, exercise mark and notice in the console; real e2e on a default run and an exercise run with axe in both themes; initial load 137.7 kB gzip of 350 | [wp-40](reports/wp-40.md) |
-| WP-42 | Acceptance A1–A12, `docs/guides/debugging.md` | — | — | planned | — | — | — | — |
+| WP-42 | Acceptance A1–A12, defect fixes, `docs/guides/debugging.md` | Claude Opus 5.5 | `phase-1` | done (local commits) | 5b627f2 … | `make gate` green (counts in the report) | 11 of 12 acceptance items pass; A9 (calibration on held-out seeds) fails and is listed | [wp-42](reports/wp-42.md) |
 | WP-43 | This development record | Claude Opus 5.5 | `wp/wp-43` | running | — | — | First pass: records of every package to date, this board, findings | — |
 
 ## Timeline
@@ -172,16 +172,21 @@ From the package records:
 | Bull correlation 0.107 against 0.15–0.40 | WP-11, I-1 | WP-32 Part 6 |
 | `rv_m` needs 22 sessions of minute history; market kept 10 | I-1 | WP-32 Part 6 |
 | `make e2e` exits 2 on `phase-1` (no `web/package.json`) | WP-31, I-2 | WP-40: fixed, `make e2e` passes on `phase-1` (142 tests) |
-| Metrics per step, not per stage | WP-31 | not tracked |
-| WebSocket p99 and console paint not measured | I-2 | WP-42 |
+| Metrics per step, not per stage | WP-31 | WP-42: fixed (`/metrics` `stages`, `artha backtest --timing`) |
+| WebSocket p99 and console paint not measured | I-2 | WP-42: measured (step → bar frame p99 10.17 ms including HTTP; 60 fps at 600×) |
 | `breakeven_at_r` not implemented (off by default) | [WP-30](reports/wp-30.md) | not tracked |
 | Deferred: `LedgerEntry` intent field, risk code for a non-reducing exit, below-VWAP counter feature | I-1 | not tracked |
-| Inspector cannot be resized | WP-21 | not tracked |
+| Inspector cannot be resized | WP-21 | WP-42: fixed |
 | RV-pace pane is a browser estimate; volume not coloured by RVOL | WP-20 | RV pace: WP-40 uses the engine series (fixed); volume colour not tracked |
 | Fixture cancel and close routes change nothing | WP-21 | not tracked (fixture only) |
 | Enter on an order while its panel loads leaves focus behind | WP-21 | not tracked |
-| With one session the Evaluation daily-results bar fills its panel | [WP-22](reports/wp-22.md), console integration | WP-40 reads `every=day`; a single bar is still drawn wide (not tracked) |
-| Guides state commands not yet run against the binary | WP-41 | WP-42 |
+| With one session the Evaluation daily-results bar fills its panel | [WP-22](reports/wp-22.md), console integration | WP-40 reads `every=day`; WP-42: bars at most 1/16 of the panel, centred (fixed) |
+| Guides state commands not yet run against the binary | WP-41 | WP-42: every command run; guides corrected |
 | Console lists stop at the 500-row page (abstentions of multi-session runs); the console says so but cannot page | [WP-40](reports/wp-40.md) | open |
-| Desk inspector cuts "calibrated n=…" of pattern probabilities at 1440 px | [WP-40](reports/wp-40.md) | open |
-| Across-seed expectancy and Sharpe are 0 instead of null when every seed is below the gate | [WP-40](reports/wp-40.md) | open (console shows "n too small") |
+| Desk inspector cuts "calibrated n=…" of pattern probabilities at 1440 px | [WP-40](reports/wp-40.md) | WP-42: fixed |
+| Across-seed expectancy and Sharpe are 0 instead of null when every seed is below the gate | [WP-40](reports/wp-40.md) | WP-42: fixed (`null`) |
+| `truth_revealed` lost on restart | I-2 reading, [WP-42](reports/wp-42.md) | WP-42: fixed (stored) |
+| Debug fill check stopped a legitimate gap fill of a triggered stop | WP-42 (A6) | WP-42: fixed |
+| Stated `P(target)` worse than the base rate on held-out seeds (A9) | WP-42 | open (high) |
+| Regime filter overconfident (log loss 5.9 against 1.39 uniform) | WP-42 (A8) | open |
+| `artha backtest --keep-events` specified but missing | WP-42 | WP-42: fixed |
