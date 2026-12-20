@@ -41,6 +41,7 @@ function columns(ticker: (id: number) => string): Column<Trade>[] {
       sortValue: (t) => t.bucket,
       filterText: (t) => t.bucket,
       cell: (t) => codeText(t.bucket),
+      className: 'w-28',
     },
     { id: 'qty', header: 'Qty', numeric: true, sortValue: (t) => t.qty, cell: (t) => int(t.qty) },
     { id: 'entry', header: 'Entry', numeric: true, sortValue: (t) => t.entry_px, cell: (t) => price(t.entry_px) },
@@ -54,6 +55,7 @@ function columns(ticker: (id: number) => string): Column<Trade>[] {
       cell: (t) => (
         <span className={t.net > 0 ? 'text-up' : t.net < 0 ? 'text-down' : ''}>{moneySigned(t.net, 2)}</span>
       ),
+      className: 'w-28',
     },
     {
       id: 'r',
@@ -64,8 +66,22 @@ function columns(ticker: (id: number) => string): Column<Trade>[] {
       cell: (t) => rMultiple(t.r),
       className: 'w-20',
     },
-    { id: 'mae', header: 'MAE', numeric: true, sortValue: (t) => t.mae_r, cell: (t) => rMultiple(t.mae_r) },
-    { id: 'mfe', header: 'MFE', numeric: true, sortValue: (t) => t.mfe_r, cell: (t) => rMultiple(t.mfe_r) },
+    {
+      id: 'mae',
+      header: 'MAE',
+      numeric: true,
+      sortValue: (t) => t.mae_r,
+      cell: (t) => rMultiple(t.mae_r),
+      className: 'w-20',
+    },
+    {
+      id: 'mfe',
+      header: 'MFE',
+      numeric: true,
+      sortValue: (t) => t.mfe_r,
+      cell: (t) => rMultiple(t.mfe_r),
+      className: 'w-20',
+    },
     {
       id: 'p',
       header: 'P(target)',

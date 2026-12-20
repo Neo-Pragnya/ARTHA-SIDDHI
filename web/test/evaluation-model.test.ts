@@ -139,3 +139,18 @@ describe('stats geometry', () => {
     expect(rangeGeom({ p05: 1, median: 2, p95: 3 }, [0.5, 4], 100).zero).toBeNull();
   });
 });
+
+describe('calibrationNote', () => {
+  it('lists non-zero statuses with n, and a dash when absent', async () => {
+    const { calibrationNote } = await import('../src/pages/evaluation/model.ts');
+    expect(calibrationNote(undefined)).toBe('P(target) status: —');
+    const c = {
+      n: 5,
+      status_counts: [
+        { status: 'shrunk', count: 5 },
+        { status: 'calibrated', count: 0 },
+      ],
+    } as never;
+    expect(calibrationNote(c)).toBe('P(target) status: 5 shrunk · n=5');
+  });
+});

@@ -242,6 +242,13 @@ export interface ScoreRow {
   mark: '✓' | '✕' | '·';
 }
 
+/** Calibration status of the probabilities behind a mean P(target), e.g. "P(target) status: 180 shrunk, 56 uncalibrated". */
+export function calibrationNote(c: CalibrationReport | undefined): string {
+  if (!c) return 'P(target) status: —';
+  const parts = c.status_counts.filter((s) => s.count > 0).map((s) => `${s.count} ${s.status}`);
+  return `P(target) status: ${parts.length ? parts.join(', ') : '—'} · n=${c.n}`;
+}
+
 /** Brier and log loss against the base-rate baseline (lower is better), skill and ECE (docs/07 §7.3). */
 export function calibrationScores(c: CalibrationReport): ScoreRow[] {
   const vs = (v: number, b: number): Pick<ScoreRow, 'verdict' | 'mark'> =>

@@ -133,6 +133,7 @@ export function Attribution({
   byParam = 'by',
   bys,
   caption = 'Attribution',
+  pNote,
 }: {
   rows: readonly GroupStats[] | undefined;
   loading?: boolean;
@@ -143,6 +144,8 @@ export function Attribution({
   /** Groupings on offer (default: all five). */
   bys?: readonly string[];
   caption?: string;
+  /** Calibration status of the stated probabilities (Mean P(target) column). */
+  pNote?: string;
 }) {
   const tabs = GROUP_BYS.filter((g) => !bys || bys.includes(g.id));
   const { all, groups } = splitGroups(rows ?? []);
@@ -152,7 +155,7 @@ export function Attribution({
       {all && (
         <p className="m-0 text-meta text-muted tabular" data-testid="attribution-total">
           All trades: n={int(all.trades)} · {groups.length} group{groups.length === 1 ? '' : 's'} · ratios need{' '}
-          {MIN_TRADES} trades in a group
+          {MIN_TRADES} trades in a group{pNote ? ` · ${pNote}` : ''}
         </p>
       )}
       <DataTable

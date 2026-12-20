@@ -10,7 +10,7 @@ import { RangeBar, SignedBars } from '../../ui/charts/stats.tsx';
 import { Badge, Button, Card, ErrorBox, Skeleton, StateBadge } from '../../ui/kit.tsx';
 import { Attribution } from '../evaluation/Attribution.tsx';
 import { CalibrationPanel } from '../evaluation/Calibration.tsx';
-import { gate, parseGroupBy } from '../evaluation/model.ts';
+import { calibrationNote, gate, parseGroupBy } from '../evaluation/model.ts';
 import { HeadlineTiles } from '../evaluation/Tiles.tsx';
 import { ProgressBar } from './Backtests.tsx';
 import { dsrText, positiveText, progressOf, spreadRows } from './model.ts';
@@ -234,7 +234,13 @@ export function ReportView({ id }: { id: string }) {
         <HeadlineTiles summary={r.pooled} />
       </Card>
       <Card title="Pooled attribution">
-        <Attribution rows={groups ?? []} byParam="rby" bys={r.groups.map((g) => g.by)} caption="Pooled attribution" />
+        <Attribution
+          rows={groups ?? []}
+          byParam="rby"
+          bys={r.groups.map((g) => g.by)}
+          caption="Pooled attribution"
+          pNote={calibrationNote(r.calibration)}
+        />
       </Card>
       <Card title="Calibration of P(target), pooled">
         <CalibrationPanel report={r.calibration} />

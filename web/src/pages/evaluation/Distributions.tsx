@@ -44,7 +44,7 @@ export function Excursions({ trades }: { trades: readonly Trade[] }) {
         width={340}
         height={200}
         diagonal
-        format={(x) => num(x, 1)}
+        format={(x) => num(x, 2)}
       />
       <p className="m-0 text-meta text-muted tabular">
         Median MAE {num(median(pts.map((p) => p.x)), 2)}R · median MFE {num(median(pts.map((p) => p.y)), 2)}R · dashed:

@@ -17,7 +17,7 @@ import { Attribution } from './Attribution.tsx';
 import { CalibrationPanel } from './Calibration.tsx';
 import { CoveragePanel } from './Coverage.tsx';
 import { Excursions, RHistogram } from './Distributions.tsx';
-import { dailyBars, parseGroupBy } from './model.ts';
+import { calibrationNote, dailyBars, parseGroupBy } from './model.ts';
 import {
   useCalibration,
   useEquity,
@@ -154,6 +154,7 @@ export default function EvaluationPage() {
             fetching={groups.isFetching}
             error={groups.error}
             onRetry={() => void groups.refetch()}
+            pNote={calibrationNote(calibration.data)}
           />
         </Card>
         <Card title="Calibration of P(target)">

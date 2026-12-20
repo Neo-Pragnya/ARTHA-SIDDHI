@@ -29,7 +29,8 @@ export function signedBars(
   const hi = Math.max(0, ...values);
   const y = linear(lo === hi ? [-1, 1] : [lo, hi], [height, 0]);
   const zero = y(0);
-  const bw = width / values.length;
+  // Few values keep narrow bars (at most an eighth of the width each), so one session is not one block.
+  const bw = Math.min(width / values.length, width / 8);
   const bars = values.map((v, i) => {
     const top = Math.min(y(v), zero);
     return {

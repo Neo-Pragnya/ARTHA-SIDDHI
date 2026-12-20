@@ -196,6 +196,7 @@ export function TruthTab() {
       <label className="flex items-center gap-2 text-row">
         <span className="text-muted">Run</span>
         <select
+          aria-label="Run to score"
           className="as-input"
           value={run}
           onChange={(e) => {
