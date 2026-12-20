@@ -1,6 +1,6 @@
 # Debugging
 
-This page is for the moment something looks wrong: a run that never trades, a number that does not add up, a screen that disagrees with the API. It says where things are, how to reproduce a run exactly, how to follow one plan from candidate to trade, and which switches give more detail. Every command and output on this page was run on `phase-1` during the [Phase 1 acceptance pass](../plan/reports/wp-42.md); the output is trimmed, never edited.
+This page is for the moment something looks wrong: a run that never trades, a number that does not add up, a screen that disagrees with the API. It says where things are, how to reproduce a run exactly, how to follow one plan from candidate to trade, and which switches give more detail. Every command and output on this page was run on `phase-1` during the [Phase 1 acceptance pass](../plan/reports/wp-42.md) or, for the null market, the presets, the case library and the backtest methods, by the packages that built them ([wp-44](../plan/reports/wp-44.md), [wp-46a](../plan/reports/wp-46a.md), [wp-46b](../plan/reports/wp-46b.md)); the closing pass ([wp-45](../plan/reports/wp-45.md)) re-ran the command-line ones on the final tree (`gen`, `report`, `case list|run|check`, `backtest` with a misspelt `--set` key, the presets, `--timing` and `--sweep`, `compare` paired and `--unpaired`, `reproduce`, `openapi --check`): each behaved as shown. The API examples of §2–§4 come from the acceptance pass, when burn-in was 5 sessions; the same bodies now run 20 burn-in sessions, so their ids and numbers differ (seed 7's first sessions have no setup at all; use seed 2 to see plans). Output is trimmed, never edited; run ids, which come from the wall clock, differ on every run.
 
 > [!IMPORTANT]
 > Everything here is about a **synthetic market** generated on your machine. A result, a trade or a calibration number on it says something about the code and the generator, not about any real market, and nothing on this page is investment advice.
@@ -88,7 +88,7 @@ trade       net +66.61, r 1.42, exit_reason session_end, hold 84 min
 resolution  outcome timeout, r 1.714 (the plan's own yardstick, at its time stop, before costs and the session exit)
 ```
 
-The trade's `r` (1.42, after slippage and fees, exit at the session close) and the resolution's `r` (1.71, the plan's own price path to its time stop) answer different questions and are not expected to agree. The other list endpoints take filters: `plans?status=&shadow=&strategy=&bucket=&symbol=&day=`, `decisions?approved=&code=`, `orders?status=&symbol=`, `fills?symbol=`, `abstentions?strategy=&code=&day=`, `ledger?kind=`, all with `limit` (at most 500) and `cursor`.
+The trade's `r` (1.42, after slippage and fees, exit at the session close) and the resolution's `r` (1.71, the plan's own price path to its time stop) answer different questions and are not expected to agree. The other list endpoints take filters: `plans?status=&shadow=&strategy=&bucket=&symbol=&day=`, `decisions?approved=&code=`, `orders?status=&symbol=`, `fills?symbol=`, `abstentions?strategy=&code=&day=`, `ledger?kind=`, all with `limit` (at most 500), `offset` and `cursor`; every list envelope carries `meta.total` (WP-46a).
 
 To check the money rather than one plan, replay the ledger: the first entry is the opening deposit of `starting_cash`, the running sum of `amount` must equal `portfolio.cash`, each sale settles on the next trading day, and the sum of each order's fills must equal its `filled_qty`. The acceptance pass did this by hand for two exercise runs; every check held ([report](../plan/reports/wp-42.md#reconciliation)).
 
@@ -164,6 +164,10 @@ How to read a failure: compare R at mids with R after costs trade by trade. A fi
 
 `"hard"` (0.35) keeps a weak drift; results there show how much of a playbook's result depends on the strength of the generator's edges.
 
+**The two presets are independent.** `preset` (`exercise` or none) changes the policy; `market_preset` (`standard`, `hard`, `null`) changes the generator. They combine: `artha backtest --preset exercise --market-preset null` is check 1 of `make null-market`. In the console the Lab's *New paper run* and backtest forms have a market preset select; a run on the null market shows a `NULL` mark in the global bar and the null-market notice on its reports, and an exercise run shows `EXERCISE`. A null-market run's label starts `null market: ` (before `exercise: ` when both apply).
+
+**What `make null-market` printed on the final tree** (WP-45, seeds 1–10 × 60 × 200): see [wp-45](../plan/reports/wp-45.md#measurements) for the numbers. Check 1's C2 (mean R after costs below 0) has failed on every run since WP-44 with a small positive mean on 23–33 trades and an interval that contains 0; C1 and C3 pass; check 2 passes. No defect was found behind it (WP-44 and WP-47 each hunted for one); it is listed as an open item for the architect, not hidden by moving a bound.
+
 ## 6. Debug logging and per-stage timing
 
 **Log levels.** The server and the CLI read `RUST_LOG` (default `info`, or `log.level` of `artha.toml`). Each run's lines sit inside a `run` span with the run id and seed. Two targets are worth knowing:
@@ -220,7 +224,9 @@ The minute-close budget of [02 §10](../02-architecture.md#10-performance-budget
 | Console unit tests | `cd web && npm run check` (Biome, TypeScript, Vitest) |
 | Console in a browser against fixtures | `cd web && npx playwright test` (set `AS_E2E_PORT` if 5173 is taken) |
 | Console against the real server | `make e2e` (builds the binary, serves on port 8797 with a data folder under the build directory) |
-| The case library | `make cases` (every case, its stored hash, the catalogue; about 4 s wall for 160 cases on a many-core machine) and `cargo test -p artha-api --test library` (completeness and `shows` links) |
+| The case library | `make cases` (every case, its stored hash, the catalogue, then `make case-docs-check`; about 4 s wall for 160 cases on a many-core machine) and `cargo test -p artha-api --test library --test example_pages` (completeness, `shows` links and the example pages' structure) |
+| The null market | `make null-market` (slow: the two checks of [13 §5](../13-testing-and-gates.md) rule 9, release build, one thread per check) |
+| The generator's statistics | `make market-stats` (the targets of [05 §11](../05-mock-market.md) and the null market's generator test, release) |
 | Everything | `make gate` |
 
 In a debug build the kernel checks its own ledger and fill rules after every step and stops the run with a message such as `stop sell fill 60 above its stop` when one fails. That message is the thing to look at first: the step, symbol and order it names are reproducible with the same configuration.
@@ -265,32 +271,46 @@ Built from problems actually met while building and accepting Phase 1.
 | A debug build stops with "… fill … above its stop" or "… below its limit" | the kernel's fill-rule check (`artha-engine/src/limits.rs`, `check_fill_rules`). A stop that triggers inside a bar may fill at a worse price in that bar ([10 §3.6](../10-paper-execution.md)); the check allows that only for the bar that triggered it. Any other case is a broker defect |
 | A cancelled order showing `0 / 0` | an OCO member cancelled because its sibling filled (`reason: oco`) or a child whose parent never filled; the Orders screen adds "sibling filled" or "parent not filled" |
 | Cash that does not reconcile by exactly `starting_cash` | the opening deposit is the first ledger entry; replay from 0, not from `starting_cash` |
-| `GET …/plans` empty for a backtest run | backtests store only trades, summaries and session-close portfolio rows unless run with `artha backtest --keep-events` (a backtest started from the console or `POST /backtests` cannot keep them); use a paper run |
+| `GET …/plans` empty for a backtest run | backtests store only trades, summaries and session-close portfolio rows unless run with `artha backtest --keep-events` or `"keep_events": true` in `POST /backtests` (the console's backtest form has no such switch); use a paper run |
 | `400 … unknown variant 'true'` on `plans?shadow=` | the values are `only`, `exclude` (default) and `include` |
 | `expectancy_r` or `sharpe` is `null` in a backtest report; the CLI prints `n<30` | fewer than 30 trades in every seed; the spread covers only seeds with a value, and none had one |
 | The Truth tab was revealed, but after a restart the run says it was not | runs revealed by a binary older than WP-42 (store migration 0003 added `truth_revealed`) |
-| "console not built" at `/` | the binary was built without `web/dist`; run `make run`, or `cd web && npm ci && npm run build` before `cargo build` |
+| "console not built" at `/` | the binary was built without `web/dist`; run `make run`, or `cd web && npm ci && npm run build` before `cargo build`. A release binary built before `web/dist` existed keeps serving this page even after the console is built: `touch crates/artha-api/src/console.rs` and build again |
 | `make run` or `artha serve` fails to bind | another server holds the port: `lsof -nP -iTCP:8787 -sTCP:LISTEN`, or use `--bind` or `ARTHA__SERVER__BIND` |
 | `make e2e` fails before any test | port 8797 in use, or a stale `e2e-data` folder under the build directory |
 | The console's clock frames arrive about ten per second at 600× | the `clock` channel is throttled to 10 per second by design; bar, plan and order frames go out right after each step |
-| Lists that stop at 500 rows | the server's page size; since WP-46a every list takes `offset` and reports `meta.total`, so a client can page; the console does not page yet |
+| Lists that stop at 500 rows | the server's page size; since WP-46a every list takes `offset` and reports `meta.total`; since WP-46c the console pages ("Showing 500 of 1,234", **Load more**). `GET /config/keys` alone answers with `meta.total` `null` before WP-45 |
 | A case fails with `output hash differs` | the run's output changed although its expectations hold; `artha case run <id> --dump <kind>` and compare, then `artha case bless <id>` if the change is intended (§7) |
 | `catalogue UNCOVERED` from `artha case check` | a catalogue member has no case: add one, or for a non-enum member that cannot be constructed, list it with the reason in `cases/uncovered.toml` |
 | Peak memory over 400 MB on a 200-symbol run | one backtest worker of 200 × 60 peaks at about 195 MB footprint since WP-44 (streamed warm-up); the budget is per worker, so `--workers 5` needs about 950 MB. `artha backtest` prints its expectation first |
 | An edge on the null market (`null market:` label, `NULL` mark) | a platform defect: look-ahead, optimistic fills or a counting error; run `make null-market` and see §5 |
 | A young playbook never trades although its `p` looks fine | its offset is not yet trusted: the interval is widened by `(1 − w)·|δ|` ([07 §7.2](../07-siddhi-inference.md)), so `exp_r_net_lo` is low and Kelly gives zero; the report's `offset_delta` and `offset_weight` show it |
-| Brier score above the base-rate baseline in a report | calibration has too few cases: most `p_target` values are `uncalibrated` or `shrunk` (open, acceptance item A9) |
+| Brier score above the base-rate baseline in a report | calibration has too few cases: most `p_target` values are `uncalibrated` or `shrunk`. On held-out seeds the stated probabilities now beat the base rate by a small margin (A9, since WP-47); on short runs or the hard market they may not |
+| A sweep's `GET /backtests/sweeps/{id}` answers 404 | the sweep has a point still queued or running; its reports are listed by `GET /backtests`. The console polls until every point is done |
+| `artha compare` refuses with "cannot be paired" | the two reports ran different seeds, sessions, first day, burn-in or market settings; `--unpaired` (console: **Compare unpaired**) compares them as two independent samples |
+| A case's **Step through** in the console stops before the moment it names | clock steps are uneven (`bucket` jumps to 07:00 pre-market, then 09:30; `session` to the close); the console reads the clock after every step |
 | The disk fills during builds | every clone and worktree has its own build directory of tens of gigabytes; share one `CARGO_TARGET_DIR` |
 
-## 10. Known limitations and open questions
+## 10. Known limitations, open defects and open questions
 
-From the acceptance pass, the builders' reports and [14 — Roadmap](../14-roadmap.md):
+The list as of the closing pass ([wp-45](../plan/reports/wp-45.md), which has them by severity). Each is also on the [status board](../plan/progress.md#known-defects-and-where-they-are-tracked).
 
-- **Calibration** of `P(target)`: acceptance (WP-42) found it no better than the base rate on held-out seeds (A9). After WP-47 (20 burn-in sessions, the level correction) the held-out Brier score is 0.2463 against the base rate's 0.2497 (skill +0.014, one run of seeds 1001–1020): a small improvement, not a large one. The regime filter's log loss is now 1.340, below uniform (1.386) but above the climatology reference (1.222), and its Brier score (0.769) is still above uniform (0.75).
-- **Memory**: fixed in WP-44 (streamed warm-up): one 200-symbol backtest worker peaks at about 195 MB footprint, 280 MB resident.
-- **Paging**: the console stops at the server's 500-row page (the API pages with `offset` since WP-46a).
+- **Null-market C2** (acceptance A13): with the exercise preset on the null market, the mean R after costs is slightly positive on 23–33 trades, with an interval that contains 0. C1, C3 and check 2 pass; no defect has been found behind it. Open for the architect: more seeds, or a different test.
+- **Calibration** of `P(target)`: the held-out Brier score is 0.2463 against the base rate's 0.2497 (skill +0.014, one run of seeds 1001–1020, WP-47): better than the base rate, by a small margin. The regime filter's log loss is 1.340, below uniform (1.386) but above the climatology reference (1.222); its Brier score (0.769) is above uniform (0.75). On the hard market the day-type log loss is worse than uniform (1.91–2.09 against 1.609, development seeds).
+- **Level correction** jumps by about +0.115 at 20 cases, when the pooled map takes over ([wp-47](../plan/reports/wp-47.md)).
+- **Young playbooks** stay at zero size under Kelly sizing while their offset is untrusted (§9).
+- **Two playbooks rarely trade**: `orb_long` and `vwap_pullback_long` made no trade in 400 exercise seed-sessions on development seeds; fifteen catalogue members have no case for that reason (`cases/uncovered.toml`).
+- **No switch for playbook offsets**, so the "offsets on and off" ablation cannot be run from configuration.
+- **The playbook offset shown in the console's plan trail** is the run's calibration report as it is now, not the offset in force when the plan was made.
+- **`GET /backtests/sweeps/{id}`** answers 404 while running (409 was once intended); the console accepts both.
+- **The compare refusal** names the CLI flag `--unpaired` also when the request came from the API or the console.
+- **The `g` shortcuts** open Plans, Orders and Portfolio without the case filter that the rail applies.
+- **A growing newest-first list** can show one row on two pages until the next refetch.
+- **No console form** for `enable_only` or `reproduce`; the backtest form has no keep-events switch.
 - **`rv_pace`** is `null` for stored runs; only the active run has the day's forecast.
 - **`breakeven_at_r`** is not implemented (off by default).
-- A backtest keeps every event only when asked (`--keep-events`, or `keep_events` in `POST /backtests` since WP-46a); the console's backtest form does not offer it yet.
-- `session_open` takes about half of the kernel's time in a paper run (about 10 ms per session for 200 symbols, 54 ms in a 200 × 60 backtest).
-- Owner decisions still open ([14 §Open questions](../14-roadmap.md#open-questions-for-the-owner)): bucket weights (marked illustrative), risk thresholds, overnight and pre-market, the short side, the tradable universe, the Phase 2 data vendor and broker. The architect's decisions in [wp-32-33-follow-ups.md](../plan/wp-32-33-follow-ups.md) (shadow plans, burn-in, the exercise preset, sizing, tick rounding) are not yet confirmed by the owner.
+- **`RegenData`** (the API's chart history of a stored run) still runs the whole warm-up, not the streamed one.
+- **CLI output hashes** cannot be compared across two invocations: the run id comes from the wall clock. `artha reproduce` is the way to check reproduction.
+- **The conditional entry model**'s full-session outcome row sits at the 8 ms budget line (not the default model).
+- `session_open` takes about half of the kernel's time in a 200 × 60 backtest (about 54 ms per session).
+- Owner decisions still open ([14 §Open questions](../14-roadmap.md#open-questions-for-the-owner)): bucket weights (marked illustrative), risk thresholds, overnight and pre-market, the short side, the tradable universe, the Phase 2 data vendor and broker. The architect's decisions not yet confirmed by the owner are listed on the [status board](../plan/progress.md#open-questions-for-the-owner): ADR 015–018, tick rounding, playbook offsets, the 22-day history, the burn-in default, the TypeScript console, the built-in paper broker, long-only with no overnight positions.

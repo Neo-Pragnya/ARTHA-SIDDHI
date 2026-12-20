@@ -6,7 +6,7 @@ This page takes you from a fresh clone to a paper session in the console and a h
 > ARTHA SIDDHI runs on a **synthetic market**: every price is generated from a seed on your machine. There is no real data, no broker connection and no live trading in Phase 1. Nothing it shows is investment advice, and a result on the synthetic market says nothing about profit in a real one.
 
 > [!NOTE]
-> Every command on this page was run as written, from a fresh shell, in the [Phase 1 acceptance pass](../plan/reports/wp-42.md). The console is embedded in the `artha` binary when `web/dist` exists at build time; `make run` builds it first. If you build the binary yourself without `web/dist`, `/` answers with a "console not built" page and only the API is available.
+> Every command on this page was run as written, from a fresh shell, in the [Phase 1 acceptance pass](../plan/reports/wp-42.md) and again on a fresh data folder in the closing pass ([wp-45](../plan/reports/wp-45.md)). The console is embedded in the `artha` binary when `web/dist` exists at build time; `make run` builds it first. If you build the binary yourself without `web/dist`, `/` answers with a "console not built" page and only the API is available.
 
 ## 1. Prerequisites
 
@@ -38,7 +38,7 @@ The console has its own check (it runs `npm ci` in `web/` on first use):
 make web-check   # Biome, TypeScript, Vitest inside web/
 ```
 
-`make gate` runs every check: `check`, `web-check`, `contracts`, `determinism`, `e2e` (the browser tests, on port 8797) and `docs-site`. On a laptop a first run from a fresh clone takes about 17 minutes.
+`make gate` runs every check: `check`, `cases` (the case library and its example pages), `web-check`, `contracts`, `determinism`, `e2e` (the browser tests, on port 8797) and `docs-site`, and prints one line per target with its time. From a fresh clone with a fresh build folder it takes tens of minutes, most of it compiling; the time of the closing pass's clean-clone run is in [wp-45](../plan/reports/wp-45.md#final-gate-from-a-clean-clone). The slow checks `make null-market` and `make market-stats` are separate.
 
 ## 3. Start the server and open the console
 
@@ -62,7 +62,7 @@ Open `http://127.0.0.1:8787` in a browser. The console opens on **Desk**. Every 
 ## 4. Run a paper session
 
 1. Go to **Lab** (press `g` then `l`, or click *Lab* in the left rail) and choose **New paper run**.
-2. Pick a seed (for example `7`), a number of sessions and the starting cash. Leave the rest at the defaults.
+2. Pick a seed, a number of sessions and the starting cash, and leave the rest at the defaults. Seed `2` with `5` sessions is a good first run: in the closing pass it made 11 plans, 13 risk decisions, 23 orders, 10 fills and 5 trades with the default settings (200 symbols, 20 burn-in sessions). Seed `7` is a poor first choice: its first five sessions have no setup at all, so a short seed-7 run shows only `no_setup` abstentions, with or without the exercise preset. That is a correct result, not a fault.
 3. Press play in the top bar (or `Space`). Virtual time starts moving at the speed shown next to the play button (60× means one virtual minute per wall-clock second).
 4. Watch **Desk**: candidates appear in the screener after the first scan, plans appear in the inspector, and orders and fills follow. Pause, step one minute (`.`), one scan (`Shift .`) or to the next bucket (`]`) with the buttons beside play. Keys `1` to `5` set the speed from 1× to 600×.
 
@@ -71,7 +71,7 @@ The same run can be created through the API ([04 §3](../04-api.md#3-runs-and-th
 ```bash
 curl -s -X POST http://127.0.0.1:8787/api/v1/runs \
   -H 'content-type: application/json' \
-  -d '{"mode":"paper","seed":7,"sessions":5,"starting_cash":100000}'
+  -d '{"mode":"paper","seed":2,"sessions":5,"starting_cash":100000}'
 curl -s -X POST http://127.0.0.1:8787/api/v1/runs/current/clock \
   -H 'content-type: application/json' -d '{"action":"play","speed":60}'
 ```
