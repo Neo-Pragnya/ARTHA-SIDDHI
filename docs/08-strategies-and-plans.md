@@ -53,6 +53,11 @@ The kernel, not the strategy, then: assigns the id, asks `siddhi-models` for the
 
 In `artha-strategy`: `PlanDraft::into_plan(id, outcome)` makes the `TradePlan`; `PlanDraft::horizon_min()` is the outcome horizon (creation to time stop). `Proposal::Abstain` from a playbook is always `NoSetup` with the evidence of every forming and setup check.
 
+The life of one plan, from proposal to evaluation. Pages [09](09-portfolio-and-risk.md) and [10](10-paper-execution.md) describe the sizing, gate and fill stages.
+
+![Animated flow of a plan's life: proposal, allocation, risk gate (or rejected), bracket orders, fills, ledger, trade; shadow plans skip sizing; both resolve and feed calibration](assets/flows/plan-life.svg#gh-light-mode-only)
+![Animated flow of a plan's life: proposal, allocation, risk gate (or rejected), bracket orders, fills, ledger, trade; shadow plans skip sizing; both resolve and feed calibration](assets/flows/plan-life.dark.svg#gh-dark-mode-only)
+
 ## 2. Time buckets
 
 Buckets are **capital envelopes by time of day**. The source notes give seven weights that sum to 110%. They are stored here as exact fractions of 110 (the normalised illustration), and the whole table is marked `illustrative: true` in the policy until the owner approves weights.

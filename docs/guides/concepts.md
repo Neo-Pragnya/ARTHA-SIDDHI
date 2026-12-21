@@ -46,6 +46,11 @@ flowchart LR
 
 The ledger (cash and positions) sits between the broker and the next allocation, so the portfolio a plan is sized against always reflects the fills so far. The full stage table, with the cadence of each stage, is in [architecture §4](../02-architecture.md#4-pipeline-stages-and-their-cadence).
 
+The same pipeline seen from one plan's point of view.
+
+![Animated flow of a plan's life: proposal, allocation, risk gate (or rejected), bracket orders, fills, ledger, trade; shadow plans skip sizing; both resolve and feed calibration](../assets/flows/plan-life.svg#gh-light-mode-only)
+![Animated flow of a plan's life: proposal, allocation, risk gate (or rejected), bracket orders, fills, ledger, trade; shadow plans skip sizing; both resolve and feed calibration](../assets/flows/plan-life.dark.svg#gh-dark-mode-only)
+
 ## Run modes
 
 A **run** is one isolated execution of the engine with its own seed, configuration, ledger and results.
@@ -103,6 +108,11 @@ Two mechanisms ([WP-32](../plan/wp-32-33-follow-ups.md)) address this:
 - **Burn-in sessions.** A run starts with a number of sessions (20 by default; `burn_in_sessions` in `POST /runs`, `--burn-in-sessions` for `artha backtest`) that only learn: the pipeline runs, shadow plans resolve, calibration maps are fitted, but nothing is allocated, gated or filled and equity stays at the starting cash. Burn-in sessions come strictly before the reported sessions, so this is not look-ahead.
 
 They give calibration cases, but they do not make a run trade: in the [WP-32 measurement](../plan/reports/wp-32.md) (200 symbols, 5 seeds of 60 sessions, default settings) runs averaged 0.23 trades per reported session, and 15 % of sessions had a trade. The `exercise` preset (`"preset": "exercise"`, `artha serve --preset exercise`, `artha backtest --preset exercise`) lowers the edge threshold to −1 R, turns Kelly sizing off and risks a fixed 0.25 % per trade, so that orders, fills and the ledger can be exercised even when calibration concludes there is no edge. Results of such a run say nothing about a strategy, and every report of one says so.
+
+How shadow plans feed calibration.
+
+![Animated flow of calibration: burn-in and resolved cases move a probability from uncalibrated to shrunk to calibrated, with playbook offsets, before P(target) is used for the edge rule and sizing](../assets/flows/calibration-life.svg#gh-light-mode-only)
+![Animated flow of calibration: burn-in and resolved cases move a probability from uncalibrated to shrunk to calibrated, with playbook offsets, before P(target) is used for the edge rule and sizing](../assets/flows/calibration-life.dark.svg#gh-dark-mode-only)
 
 ## Abstentions
 

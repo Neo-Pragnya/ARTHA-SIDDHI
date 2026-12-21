@@ -6,6 +6,7 @@ New to the project? Start with the guides:
 |---|---|
 | [Getting started](guides/getting-started.md) | Prerequisites, build, starting the console, a paper run, a backtest, where output goes |
 | [Concepts](guides/concepts.md) | The pipeline in plain words, ARTHA and SIDDHI, synthetic data and truth labels, calibration, abstentions |
+| [Walkthroughs](guides/walkthroughs.md) | Animated replays of real commands (first run, backtest, case library, sweep and compare, null market) and the five architecture flows; how to regenerate them with `make flows` |
 | [Console tour](guides/console-tour.md) | One section per console screen, with screenshots |
 | [Configuration](guides/configuration.md) | The files in `config/` and what their main settings do |
 | [Backtesting](guides/backtesting.md) | The backtest methods, each with a real command and its output: many seeds, the three markets, `--set` and `artha compare`, sweeps and the deflated Sharpe ratio, ablations, walk-forward, stress scripts, exact reproduction, keep-events and timing |

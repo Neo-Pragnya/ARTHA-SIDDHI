@@ -54,6 +54,11 @@ stateDiagram-v2
 - **Expiry.** An entry not filled by `plan.expiry` is cancelled with its children; if it was partly filled the filled part keeps its children.
 - **Validation at submit:** positive quantity, prices tick-aligned and positive, stop below limit for a buy stop-limit's trigger ≤ limit, sell quantity not above the position plus working sells. Failure → `Rejected` with a reason.
 
+Where the paper broker sits in a plan's life.
+
+![Animated flow of a plan's life: proposal, allocation, risk gate (or rejected), bracket orders, fills, ledger, trade; shadow plans skip sizing; both resolve and feed calibration](assets/flows/plan-life.svg#gh-light-mode-only)
+![Animated flow of a plan's life: proposal, allocation, risk gate (or rejected), bracket orders, fills, ledger, trade; shadow plans skip sizing; both resolve and feed calibration](assets/flows/plan-life.dark.svg#gh-dark-mode-only)
+
 ## 3. Fill rules
 
 Evaluated at each minute close, for each working order in `OrderId` order, against that minute's bar. Let `o, h, l, c, v` be the bar, `half` half the spread of the **previous** minute's quote (the last one known before this bar began), `imp` the impact of §4 in price terms, and `cap` the shares still available to this account in this bar (§3.6).

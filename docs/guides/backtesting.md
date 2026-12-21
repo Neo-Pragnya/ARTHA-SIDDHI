@@ -66,6 +66,11 @@ The printed table is a summary. Every tile and table of [11 §3](../11-evaluatio
 
 Per-seed statistics need 30 trades per seed, so the report-level `expectancy_r` and `sharpe` (medians across seeds) are `null` here. Run more sessions per seed when you need them (§5).
 
+The same kind of run, smaller (3 seeds, 100 symbols, the exercise preset of §4), replayed as an animated walkthrough of its real output:
+
+![Animated terminal: artha backtest over seeds 1 to 3 with the exercise preset, one row per seed, the spread across seeds and the notice](../assets/flows/walkthrough-backtest.svg#gh-light-mode-only)
+![Animated terminal: artha backtest over seeds 1 to 3 with the exercise preset, one row per seed, the spread across seeds and the notice](../assets/flows/walkthrough-backtest.dark.svg#gh-dark-mode-only)
+
 ## 2. Many seeds, and why one seed proves nothing
 
 The first eight seeds alone (`artha backtest --seeds 1..8 --sessions 20 --label guide-base`) gave 19 trades and a median of +0.11 %. Three of the eight seeds made no trade at all. Twenty seeds gave 64 trades. Across those twenty seeds the net return ranged from 0.00 % to +0.64 %, and 7 of them had no trade. One seed is one draw of the market: its result depends on which day types and regimes that draw produced. Read the spread across seeds, never one seed.
@@ -254,6 +259,11 @@ artha backtest --seeds 1..20 --sessions 20 --preset exercise --market-preset nul
 
 The same configuration with the same Sharpe ratio drops from 0.643 to 0.589 once three more configurations have been tried under its label. The single run counted as one of the four, because it has the same config hash as point 2. The second sweep raised the count to 8, since its four configurations are all new. On the null market every one of these Sharpe ratios is noise. The best point of each sweep looks better than the rest only because it is the best of several draws. The deflated figure is what keeps that visible: report it, with its trial count, for any configuration that was chosen by trying others. The sweep table is also in `GET /api/v1/backtests/sweeps/<sweep_id>`.
 
+A sweep and a paired comparison, replayed from real output: two values of `policy.risk_per_trade` on three seeds, then `artha compare` of the two points. As in Example 1 of §5, the risk fraction hardly binds, so one seed of three differs.
+
+![Animated terminal: artha backtest with --sweep policy.risk_per_trade=0.0025,0.005, then artha compare of the two reports, paired by seed](../assets/flows/walkthrough-sweep.svg#gh-light-mode-only)
+![Animated terminal: artha backtest with --sweep policy.risk_per_trade=0.0025,0.005, then artha compare of the two reports, paired by seed](../assets/flows/walkthrough-sweep.dark.svg#gh-dark-mode-only)
+
 ## 7. Ablation: switching parts off
 
 An ablation runs the same seeds with one part switched off and compares the two runs paired by seed.
@@ -406,6 +416,11 @@ A backtest says *how much*. A case says *why*. When a backtest shows something o
 2. Change the script (a `path` with waypoints, a `halt`, a command at a minute) until the copy shows the fault. Run it by path: `artha case run ./my_case.toml --dump fill`.
 3. Write the expectation that the rule requires, with a `note` naming the section of the specification. That expectation fails while the bug exists.
 4. Attach the file and the `--dump` output to the report. Once the bug is fixed, the file can go into `cases/` as a regression test (`artha case bless <id>`, `make case-docs`).
+
+`artha case run` and `artha case check --group fill`, replayed from real output:
+
+![Animated terminal: artha case run fill.stop_gap with its two expectations and stored hash, then artha case check --group fill with 14 of 14 passing](../assets/flows/walkthrough-cases.svg#gh-light-mode-only)
+![Animated terminal: artha case run fill.stop_gap with its two expectations and stored hash, then artha case check --group fill with 14 of 14 passing](../assets/flows/walkthrough-cases.dark.svg#gh-dark-mode-only)
 
 ## 12. What a backtest on a synthetic market can and cannot tell you
 

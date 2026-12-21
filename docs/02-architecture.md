@@ -5,7 +5,7 @@
 One Rust process and one static web bundle. Inside the process, a deterministic kernel does all deciding; an async shell around it feeds it market events, persists what it emits and serves the console.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph shell[Async shell]
         P[Market provider<br/>mock · replay · live]
         C[Clock<br/>virtual · real]
@@ -32,6 +32,11 @@ flowchart LR
 ```
 
 The paper broker lives inside the kernel because its fills are a pure function of market events. A real broker adapter (Phase 2) lives in the shell and returns fills to the kernel as input events; the kernel does not change.
+
+The same shape as an animated flow: the packets show what travels along each arrow.
+
+![Animated architecture flow: market provider and clock feed the deterministic kernel (features and inference, plans and the risk gate, broker and ledger); the kernel's events go to the SQLite store, the REST and WebSocket API and the console](assets/flows/system-architecture.svg#gh-light-mode-only)
+![Animated architecture flow: market provider and clock feed the deterministic kernel (features and inference, plans and the risk gate, broker and ledger); the kernel's events go to the SQLite store, the REST and WebSocket API and the console](assets/flows/system-architecture.dark.svg#gh-dark-mode-only)
 
 ## 2. Workspace
 
@@ -125,6 +130,11 @@ A minute bar close for the whole universe is delivered as one `InputEvent::Minut
 
 Stage 1 runs before stage 7 so that an order created in this step can fill no earlier than the next bar. That is the look-ahead barrier for execution.
 
+One minute close, stage by stage, as the kernel runs it.
+
+![Animated flow of one minute close inside Kernel::step: broker, ledger, positions, features, screener, inference, strategies, allocation, risk gate (or rejected), orders, then evaluation; new orders can fill no earlier than the next minute close](assets/flows/minute-close.svg#gh-light-mode-only)
+![Animated flow of one minute close inside Kernel::step: broker, ledger, positions, features, screener, inference, strategies, allocation, risk gate (or rejected), orders, then evaluation; new orders can fill no earlier than the next minute close](assets/flows/minute-close.dark.svg#gh-dark-mode-only)
+
 ## 5. Run modes
 
 | Mode | Provider | Clock | Broker | Use |
@@ -136,6 +146,11 @@ Stage 1 runs before stage 7 so that an order created in this step can fill no ea
 | `live` | — | — | — | Refused by the engine in this code base (`Environment::Live` returns an error) |
 
 The driver for `paper` is a task that owns the kernel, pulls the next batch from the provider when the virtual clock allows it, calls `step`, and hands output events to the store writer and the broadcast hub. The driver for `backtest` is a plain loop on a blocking thread.
+
+Both run modes drive the same kernel; only the driver around it differs.
+
+![Animated flow: configuration and seed define a synthetic market; the paper driver and the backtest driver both call the same Kernel::step; paper output goes to the store and console, backtest output to a report](assets/flows/paper-and-backtest.svg#gh-light-mode-only)
+![Animated flow: configuration and seed define a synthetic market; the paper driver and the backtest driver both call the same Kernel::step; paper output goes to the store and console, backtest output to a report](assets/flows/paper-and-backtest.dark.svg#gh-dark-mode-only)
 
 ## 6. Shell concurrency
 

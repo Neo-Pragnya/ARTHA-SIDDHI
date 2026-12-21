@@ -158,6 +158,11 @@ Subjects:
 | A ledger invariant fails | Kill switch engages, run status `Halted` |
 | Console command | Engage or disarm, with a reason, recorded as an input event |
 
+Where sizing and the risk gate sit in a plan's life; a rejected plan leaves on the dashed branch.
+
+![Animated flow of a plan's life: proposal, allocation, risk gate (or rejected), bracket orders, fills, ledger, trade; shadow plans skip sizing; both resolve and feed calibration](assets/flows/plan-life.svg#gh-light-mode-only)
+![Animated flow of a plan's life: proposal, allocation, risk gate (or rejected), bracket orders, fills, ledger, trade; shadow plans skip sizing; both resolve and feed calibration](assets/flows/plan-life.dark.svg#gh-dark-mode-only)
+
 ## 6. Policy (in `artha-core`)
 
 ```rust

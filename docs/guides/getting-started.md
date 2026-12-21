@@ -78,6 +78,11 @@ curl -s -X POST http://127.0.0.1:8787/api/v1/runs/current/clock \
 
 The speeds are 1, 10, 60, 300 and 600; `"speed":0` runs unpaced, as fast as the machine allows. Clock actions are `play`, `pause`, `step` and `stop`.
 
+The walkthrough below replays a real first run on a scratch data folder: `artha serve` on port 8799, the health check, a paper run on seed 2 with five sessions played unpaced, and its evaluation (five trades, as above). The JSON answers are trimmed with `jq`. [Walkthroughs](walkthroughs.md) has all five.
+
+![Animated terminal: artha serve, curl health, POST /runs with seed 2, play the clock at speed 0, read the clock and the evaluation](../assets/flows/walkthrough-first-run.svg#gh-light-mode-only)
+![Animated terminal: artha serve, curl health, POST /runs with seed 2, play the clock at speed 0, read the clock and the evaluation](../assets/flows/walkthrough-first-run.dark.svg#gh-dark-mode-only)
+
 The `POST /runs` answer comes after the run's **burn-in sessions** (20 by default) have been stepped: sessions before the first reported one in which the pipeline runs and calibration learns from shadow plans, but nothing is allocated, gated or filled. Add `"burn_in_sessions": 0` for a cold start, or `"preset": "exercise"` for an exercise run (below). `GET /api/v1/runs/current` shows the burn-in summary in `burn_in` once the first reported step has run.
 
 Only one paper run can be active at a time. A run is deterministic: the same configuration and seed give the same run, whatever speed you play it at and however often you pause.
@@ -122,6 +127,9 @@ cargo run --release -p artha -- backtest --seeds 1..3 --sessions 3 --universe 50
 
 The command prints a short table per seed (trades, net return, expectancy, drawdown; expectancy reads `n<30` below 30 trades) and the spread across seeds, and stores a report you can open in **Lab → Backtests**. A backtest can also be started from the console or with `POST /api/v1/backtests` ([04 §8](../04-api.md#8-evaluation-truth-backtests)).
 
+![Animated terminal: artha backtest over seeds 1 to 3 with the exercise preset, one row per seed, the spread across seeds and the notice](../assets/flows/walkthrough-backtest.svg#gh-light-mode-only)
+![Animated terminal: artha backtest over seeds 1 to 3 with the exercise preset, one row per seed, the spread across seeds and the notice](../assets/flows/walkthrough-backtest.dark.svg#gh-dark-mode-only)
+
 Two rules keep backtests honest ([13 §5](../13-testing-and-gates.md#5-rules-that-prevent-self-deception)):
 
 - Seeds 1–100 are for development. Seeds 1001–1100 are held out and are run only for a report, never while changing parameters.
@@ -162,6 +170,7 @@ To start again from nothing, stop the server and delete `data/`.
 - [Console tour](console-tour.md): one section per screen.
 - [Configuration](configuration.md): the files in `config/` and the settings worth knowing.
 - [Backtesting](backtesting.md): the backtest methods, each with a real command and its output.
+- [Walkthroughs](walkthroughs.md): animated replays of real commands, from the first run to the null-market check.
 - [Worked examples](../examples/README.md): one small scripted run per rule, with its real numbers.
 - [Debugging](debugging.md): following a plan, reproducing a run, logs and timing.
 - [Glossary](glossary.md).

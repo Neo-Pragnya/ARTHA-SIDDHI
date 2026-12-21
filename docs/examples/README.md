@@ -74,6 +74,11 @@ artha case check                        # every case, in parallel; non-zero exit
 make cases                              # the same, plus the catalogue and the stale-page check
 ```
 
+Two of these, replayed from real output (one case with its expectations and stored hash, then the 14 cases of the fill group):
+
+![Animated terminal: artha case run fill.stop_gap with its two expectations and stored hash, then artha case check --group fill with 14 of 14 passing](../assets/flows/walkthrough-cases.svg#gh-light-mode-only)
+![Animated terminal: artha case run fill.stop_gap with its two expectations and stored hash, then artha case check --group fill with 14 of 14 passing](../assets/flows/walkthrough-cases.dark.svg#gh-dark-mode-only)
+
 Through the API, `POST /api/v1/cases/{id}/run` runs a case, stores its runs as paper runs with every event kept, and returns the expectation results. With `{"paused": true}` the main run becomes the active paper run, not yet stepped, so you can step through it in the console ([04 §8a](../04-api.md#8a-backtest-methods-and-the-case-library-wp-46a)). `artha case run <id> --keep` stores the runs from the command line so the console can open them. Lab's Examples tab, which runs and steps cases from the console, is the next part of this package (WP-46c, see [12](../12-frontend.md)).
 
 ## Changing a case to see what the rule does

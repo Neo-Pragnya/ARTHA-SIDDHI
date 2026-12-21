@@ -271,6 +271,11 @@ For a set of resolved cases with stated `p_i` and outcomes `y_i`:
 - Multi-class Brier score `mean Σ_l (p_l − 1[l = truth])²` (uniform over four classes: 0.75), used for the regime beside log loss (WP-47).
 - **Climatology reference (WP-47):** the constant forecast equal to the run's own truth frequencies, scored with the same accuracy, log loss and Brier. It is a reference line only — the model never sees it — because "beats uniform" is a weak bar when one regime holds for almost half the days.
 
+The calibration life cycle as an animated flow.
+
+![Animated flow of calibration: burn-in and resolved cases move a probability from uncalibrated to shrunk to calibrated, with playbook offsets, before P(target) is used for the edge rule and sizing](assets/flows/calibration-life.svg#gh-light-mode-only)
+![Animated flow of calibration: burn-in and resolved cases move a probability from uncalibrated to shrunk to calibrated, with playbook offsets, before P(target) is used for the edge rule and sizing](assets/flows/calibration-life.dark.svg#gh-dark-mode-only)
+
 ## 8. Public surface
 
 ```rust

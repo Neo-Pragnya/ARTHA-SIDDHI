@@ -223,6 +223,11 @@ Walk-forward is inherent: within a run every model and calibration map used on s
 - **`artha compare A B [--unpaired] [--json]`** compares two stored reports. Paired (the default) requires the same seeds, sessions, first day, burn-in and market settings and refuses otherwise; per seed it reports the differences B − A of `net_return`, `expectancy_r`, `max_drawdown` and `trades`, and for each metric the mean difference with a 90 % interval from an iid bootstrap over seeds (`COMPARE_RESAMPLES = 2000`, fixed seed `COMPARE_SEED = 46`). `--unpaired` resamples the two reports independently and states the interval of `mean(B) − mean(A)`. Fewer than two seeds give no interval. `GET /backtests/compare?a=&b=&unpaired=` serves the same.
 - **`artha reproduce <report_id>`** reruns every seed of a stored report from its stored configuration, in memory, and prints per seed whether the config hash and the output hash equal the stored ones; it exits non-zero on any difference.
 
+The backtest driver and the paper driver share one kernel, so a backtest trade and a paper trade are produced by the same code.
+
+![Animated flow: configuration and seed define a synthetic market; the paper driver and the backtest driver both call the same Kernel::step; paper output goes to the store and console, backtest output to a report](assets/flows/paper-and-backtest.svg#gh-light-mode-only)
+![Animated flow: configuration and seed define a synthetic market; the paper driver and the backtest driver both call the same Kernel::step; paper output goes to the store and console, backtest output to a report](assets/flows/paper-and-backtest.dark.svg#gh-dark-mode-only)
+
 ## 9. Tests
 
 - Hand-computed cases for every metric in §3, including the empty set, one trade, all wins, all losses.
