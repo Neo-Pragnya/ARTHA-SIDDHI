@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1108 960" width="1108" height="960" font-family="'Instrument Sans', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" class="archviz-svg" data-uid="system-architecture-light" role="img" aria-labelledby="system-architecture-light-t system-architecture-light-d">
+<title id="system-architecture-light-t">One process: an async shell around a deterministic kernel</title>
+<desc id="system-architecture-light-d">The shell feeds market events in and carries output events out; only the kernel decides. (docs/02 §1) Steps: 1. Each minute close arrives as one batch: bars, quotes, halts and catalysts 2. The virtual clock lets the next batch in only when its time has come 3. Inside one step, features and P(target) pass on to the playbooks and the gate 4. Approved plans become bracket orders for the paper broker 5. Output events go to the single SQLite writer and are never dropped 6. The same events reach the broadcast hub and the console&#x27;s WebSocket 7. The console reads snapshots and sends commands 8. Commands (clock, manual order, kill switch) join the event order at the next step</desc>
+<defs>
+<marker id="system-architecture-light-ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+<marker id="system-architecture-light-mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d4fd6"/></marker>
+<marker id="system-architecture-light-mc0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a5a0f"/></marker>
+<filter id="system-architecture-light-glow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#3d4fd6" flood-opacity=".8"/></filter>
+<filter id="system-architecture-light-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1a1408" flood-opacity=".10"/></filter>
+<pattern id="system-architecture-light-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#ece7dc" stroke-width="1"/></pattern>
+</defs>
+<style>
+.system-architecture-light text{fill:#15191f}
+.system-architecture-light .fl .ln{fill:none;stroke:#6b7280;stroke-width:1.7}
+.system-architecture-light .fl.dsh .ln{stroke-dasharray:6 5}
+.system-architecture-light .fl .ant{fill:none;stroke:#3d4fd6;stroke-width:3;stroke-dasharray:7 11;opacity:0}
+.system-architecture-light .bdg circle{fill:#15191f}
+.system-architecture-light .bdg text{fill:#ffffff;font-weight:700;font-size:12px}
+.system-architecture-light .cap text{fill:#f5f2ea}
+@keyframes system-architecture-light-ants{to{stroke-dashoffset:-36}}
+@media (prefers-reduced-motion:reduce){.system-architecture-light *{animation:none!important}}
+.system-architecture-light .fl.c0 .ln{stroke:#8a5a0f;stroke-width:2.2}.system-architecture-light .fl .ant{animation:system-architecture-light-ants 1.1s linear infinite}</style>
+<g class="system-architecture-light">
+<rect x="0" y="0" width="1108" height="960" rx="14" fill="#fbfaf6"/>
+<rect x="0" y="0" width="1108" height="752" rx="14" fill="url(#system-architecture-light-grid)" opacity=".7"/>
+<text x="36" y="46" font-size="23" font-weight="700">One process: an async shell around a deterministic kernel</text>
+<text x="36" y="70" font-size="13.5" style="fill:#545c68">The shell feeds market events in and carries output events out; only the kernel decides. (docs/02 §1)</text>
+<g class="cap"><rect x="36" y="86" width="1036" height="34" rx="8" fill="#15191f"/>
+<rect x="36" y="116" width="0" height="4" rx="2" fill="#e8b45a"><animate attributeName="width" values="0;1036" dur="20.80s" repeatCount="indefinite"/></rect>
+<text x="50" y="108" font-size="13" font-weight="700" style="fill:#e8b45a">▶ NOW</text>
+<text x="112" y="108" font-size="13.5" opacity="0">1 · Each minute close arrives as one batch: bars, quotes, halts and catalysts<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">2 · The virtual clock lets the next batch in only when its time has come<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">3 · Inside one step, features and P(target) pass on to the playbooks and the gate<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">4 · Approved plans become bracket orders for the paper broker<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">5 · Output events go to the single SQLite writer and are never dropped<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">6 · The same events reach the broadcast hub and the console&#x27;s WebSocket<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">7 · The console reads snapshots and sends commands<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">8 · Commands (clock, manual order, kill switch) join the event order at the next step<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></text>
+</g>
+<g class="gp" data-id="shell">
+<rect x="25.8" y="176.0" width="1016.6" height="429.8" rx="10" fill="none" stroke="#7a6f5c" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="37.8" y="196.0" font-size="12.5" font-weight="700" letter-spacing=".04em" style="fill:#5d5444">ASYNC SHELL · TOKIO, FILES, SOCKETS, WALL CLOCK</text></g>
+<g class="gp" data-id="kernel">
+<rect x="318.2" y="199.0" width="379.8" height="378.6" rx="10" fill="#f0f1fc" stroke="#3d4fd6" stroke-width="1.6" stroke-dasharray=""/>
+<text x="330.2" y="219.0" font-size="12.5" font-weight="700" letter-spacing=".04em" style="fill:#2f3fb8">DETERMINISTIC KERNEL · NO I/O, NO ASYNC</text></g>
+<g class="fl f1 " data-n="1">
+<path class="ln" d="M278.8,293.6 L332.1,293.6 L332.1,287.2 L385.4,287.2" marker-end="url(#system-architecture-light-ma)"/>
+<path class="ant" d="M278.8,293.6 L332.1,293.6 L332.1,287.2 L385.4,287.2" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="303.7" cy="293.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></circle><text x="303.7" y="297.6" text-anchor="middle">1</text></g></g>
+<g class="fl f2 " data-n="2">
+<path class="ln" d="M278.8,485.6 L337.4,485.6 L337.4,305.2 L385.4,305.2" marker-end="url(#system-architecture-light-ma)"/>
+<path class="ant" d="M278.8,485.6 L337.4,485.6 L337.4,305.2 L385.4,305.2" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="337.4" cy="481.1" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></circle><text x="337.4" y="485.1" text-anchor="middle">2</text></g></g>
+<g class="fl f3 " data-n="3">
+<path class="ln" d="M506.4,331.2 L506.4,345.6" marker-end="url(#system-architecture-light-ma)"/>
+<path class="ant" d="M506.4,331.2 L506.4,345.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="506.4" cy="338.4" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></circle><text x="506.4" y="342.4" text-anchor="middle">3</text></g></g>
+<g class="fl f4 " data-n="4">
+<path class="ln" d="M506.4,433.6 L506.4,448.0" marker-end="url(#system-architecture-light-ma)"/>
+<path class="ant" d="M506.4,433.6 L506.4,448.0" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="506.4" cy="440.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></circle><text x="506.4" y="444.8" text-anchor="middle">4</text></g></g>
+<g class="fl f5 " data-n="5">
+<path class="ln" d="M627.4,484.0 L657.6,484.0 L657.6,293.6 L759.2,293.6" marker-end="url(#system-architecture-light-ma)"/>
+<path class="ant" d="M627.4,484.0 L657.6,484.0 L657.6,293.6 L759.2,293.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="662.5" cy="293.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></circle><text x="662.5" y="297.6" text-anchor="middle">5</text></g></g>
+<g class="fl f6 " data-n="6">
+<path class="ln" d="M627.4,500.0 L657.6,500.0 L657.6,485.6 L759.2,485.6" marker-end="url(#system-architecture-light-ma)"/>
+<path class="ant" d="M627.4,500.0 L657.6,500.0 L657.6,485.6 L759.2,485.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="722.7" cy="485.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></circle><text x="722.7" y="489.6" text-anchor="middle">6</text></g></g>
+<g class="fl f7 " data-n="7">
+<path class="ln" d="M876.0,529.6 L876.0,608.0" marker-end="url(#system-architecture-light-ma)" marker-start="url(#system-architecture-light-ma)"/>
+<path class="ant" d="M876.0,529.6 L876.0,608.0" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="876.0" cy="546.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></circle><text x="876.0" y="550.8" text-anchor="middle">7</text></g></g>
+<g class="fl f8 c0 dsh" data-n="8">
+<path class="ln" d="M759.2,467.6 L728.2,467.6 L728.2,389.6 L627.4,389.6" marker-end="url(#system-architecture-light-mc0)"/>
+<path class="ant" d="M759.2,467.6 L728.2,467.6 L728.2,389.6 L627.4,389.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="686.1" cy="389.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></circle><text x="686.1" y="393.6" text-anchor="middle">8</text></g></g>
+<g class="nd" data-id="provider">
+<rect x="49.2" y="253.6" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#2f5fc4" stroke-width="1.5" filter="url(#system-architecture-light-shadow)"/>
+<path d="M49.2,282.6 V262.6 Q49.2,253.6 58.2,253.6 H265.8 Q274.8,253.6 274.8,262.6 V282.6 Z" fill="#2f5fc4"/>
+<text x="60.2" y="273.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Market provider</text>
+<text x="60.2" y="301.6" font-size="12.6">synthetic market from</text>
+<text x="60.2" y="318.6" font-size="12.6">(configuration, seed)</text>
+</g>
+<g class="nd" data-id="clock">
+<rect x="49.2" y="445.6" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#2a3140" stroke-width="1.5" filter="url(#system-architecture-light-shadow)"/>
+<path d="M49.2,474.6 V454.6 Q49.2,445.6 58.2,445.6 H265.8 Q274.8,445.6 274.8,454.6 V474.6 Z" fill="#2a3140"/>
+<text x="60.2" y="465.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Clock</text>
+<text x="60.2" y="493.6" font-size="12.6">virtual: pause, step,</text>
+<text x="60.2" y="510.6" font-size="12.6">1×–600×, max</text>
+</g>
+<g class="nd" data-id="decide">
+<rect x="389.4" y="247.2" width="234.0" height="80.0" rx="9" fill="#ffffff" stroke="#0e6f86" stroke-width="1.5" filter="url(#system-architecture-light-shadow)"/>
+<path d="M389.4,276.2 V256.2 Q389.4,247.2 398.4,247.2 H614.4 Q623.4,247.2 623.4,256.2 V276.2 Z" fill="#0e6f86"/>
+<text x="400.4" y="267.2" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Features → inference</text>
+<text x="400.4" y="295.2" font-size="12.6">features, screener,</text>
+<text x="400.4" y="312.2" font-size="12.6">SIDDHI inference</text>
+</g>
+<g class="nd" data-id="plan">
+<rect x="389.4" y="349.6" width="234.0" height="80.0" rx="9" fill="#ffffff" stroke="#b23a1e" stroke-width="1.5" filter="url(#system-architecture-light-shadow)"/>
+<path d="M389.4,378.6 V358.6 Q389.4,349.6 398.4,349.6 H614.4 Q623.4,349.6 623.4,358.6 V378.6 Z" fill="#b23a1e"/>
+<text x="400.4" y="369.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Plans → risk gate</text>
+<text x="400.4" y="397.6" font-size="12.6">strategies, allocation,</text>
+<text x="400.4" y="414.6" font-size="12.6">27-check risk gate</text>
+</g>
+<g class="nd" data-id="exec">
+<rect x="389.4" y="452.0" width="234.0" height="80.0" rx="9" fill="#ffffff" stroke="#6a45bd" stroke-width="1.5" filter="url(#system-architecture-light-shadow)"/>
+<path d="M389.4,481.0 V461.0 Q389.4,452.0 398.4,452.0 H614.4 Q623.4,452.0 623.4,461.0 V481.0 Z" fill="#6a45bd"/>
+<text x="400.4" y="472.0" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Broker → ledger</text>
+<text x="400.4" y="500.0" font-size="12.6">paper fills, ledger,</text>
+<text x="400.4" y="517.0" font-size="12.6">evaluation</text>
+</g>
+<g class="nd" data-id="store">
+<rect x="763.2" y="253.6" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#8a5a0f" stroke-width="1.5" filter="url(#system-architecture-light-shadow)"/>
+<path d="M763.2,282.6 V262.6 Q763.2,253.6 772.2,253.6 H979.8 Q988.8,253.6 988.8,262.6 V282.6 Z" fill="#8a5a0f"/>
+<text x="774.2" y="273.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">SQLite store</text>
+<text x="774.2" y="301.6" font-size="12.6">one writer, WAL;</text>
+<text x="774.2" y="318.6" font-size="12.6">bars never stored</text>
+</g>
+<g class="nd" data-id="api">
+<rect x="763.2" y="445.6" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#3d4fd6" stroke-width="1.5" filter="url(#system-architecture-light-shadow)"/>
+<path d="M763.2,474.6 V454.6 Q763.2,445.6 772.2,445.6 H979.8 Q988.8,445.6 988.8,454.6 V474.6 Z" fill="#3d4fd6"/>
+<text x="774.2" y="465.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">REST + WebSocket</text>
+<text x="774.2" y="493.6" font-size="12.6">snapshots, broadcast</text>
+<text x="774.2" y="510.6" font-size="12.6">hub, commands</text>
+</g>
+<g class="nd" data-id="console">
+<rect x="763.2" y="612.0" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#b0334d" stroke-width="1.5" filter="url(#system-architecture-light-shadow)"/>
+<path d="M763.2,641.0 V621.0 Q763.2,612.0 772.2,612.0 H979.8 Q988.8,612.0 988.8,621.0 V641.0 Z" fill="#b0334d"/>
+<text x="774.2" y="632.0" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Console</text>
+<text x="774.2" y="660.0" font-size="12.6">eight screens in</text>
+<text x="774.2" y="677.0" font-size="12.6">the browser</text>
+</g>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#system-architecture-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">bars</text><animateMotion path="M278.8,293.6 L332.1,293.6 L332.1,287.2 L385.4,287.2" dur="20.80s" begin="0.00s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></g>
+<circle cx="385.4" cy="287.2" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#system-architecture-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">tick</text><animateMotion path="M278.8,485.6 L337.4,485.6 L337.4,305.2 L385.4,305.2" dur="20.80s" begin="2.60s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></g>
+<circle cx="385.4" cy="305.2" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#system-architecture-light-glow)"/><rect x="-40.4" y="-28" width="80.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">P(target)</text><animateMotion path="M506.4,331.2 L506.4,345.6" dur="20.80s" begin="5.20s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></g>
+<circle cx="506.4" cy="345.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#system-architecture-light-glow)"/><rect x="-29.6" y="-28" width="59.2" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">orders</text><animateMotion path="M506.4,433.6 L506.4,448.0" dur="20.80s" begin="7.80s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></g>
+<circle cx="506.4" cy="448.0" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#system-architecture-light-glow)"/><rect x="-29.6" y="-28" width="59.2" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">events</text><animateMotion path="M627.4,484.0 L657.6,484.0 L657.6,293.6 L759.2,293.6" dur="20.80s" begin="10.40s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></g>
+<circle cx="759.2" cy="293.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#system-architecture-light-glow)"/><rect x="-29.6" y="-28" width="59.2" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">events</text><animateMotion path="M627.4,500.0 L657.6,500.0 L657.6,485.6 L759.2,485.6" dur="20.80s" begin="13.00s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></g>
+<circle cx="759.2" cy="485.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#system-architecture-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">JSON</text><animateMotion path="M876.0,529.6 L876.0,608.0" dur="20.80s" begin="15.60s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></g>
+<circle cx="876.0" cy="608.0" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#8a5a0f" stroke="#ffffff" stroke-width="2.5" filter="url(#system-architecture-light-glow)"/><rect x="-33.2" y="-28" width="66.4" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">command</text><animateMotion path="M759.2,467.6 L728.2,467.6 L728.2,389.6 L627.4,389.6" dur="20.80s" begin="18.20s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></g>
+<circle cx="627.4" cy="389.6" r="10" fill="none" stroke="#8a5a0f" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></circle>
+<path d="M0,746 H1108 V946 Q1108,960 1094,960 H14 Q0,960 0,946 Z" fill="#f1ede3"/>
+<rect x="0" y="746" width="1108" height="1" fill="#ece7dc"/>
+<text x="36" y="774" font-size="14" font-weight="700">How it flows</text>
+<g class="lg l1" data-n="1"><circle cx="47.0" cy="800.0" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></circle><text x="47.0" y="804.0" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">1</text>
+<text x="66.0" y="804.0" font-size="13">Each minute close arrives as one batch: bars, quotes, halts and</text>
+<text x="66.0" y="820.0" font-size="13">catalysts</text>
+</g>
+<g class="lg l2" data-n="2"><circle cx="47.0" cy="842.0" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></circle><text x="47.0" y="846.0" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">2</text>
+<text x="66.0" y="846.0" font-size="13">The virtual clock lets the next batch in only when its time has come</text>
+</g>
+<g class="lg l3" data-n="3"><circle cx="47.0" cy="868.0" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></circle><text x="47.0" y="872.0" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">3</text>
+<text x="66.0" y="872.0" font-size="13">Inside one step, features and P(target) pass on to the playbooks and</text>
+<text x="66.0" y="888.0" font-size="13">the gate</text>
+</g>
+<g class="lg l4" data-n="4"><circle cx="47.0" cy="910.0" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></circle><text x="47.0" y="914.0" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="66.0" y="914.0" font-size="13">Approved plans become bracket orders for the paper broker</text>
+</g>
+<g class="lg l5" data-n="5"><circle cx="579.0" cy="800.0" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></circle><text x="579.0" y="804.0" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="598.0" y="804.0" font-size="13">Output events go to the single SQLite writer and are never dropped</text>
+</g>
+<g class="lg l6" data-n="6"><circle cx="579.0" cy="826.0" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></circle><text x="579.0" y="830.0" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">6</text>
+<text x="598.0" y="830.0" font-size="13">The same events reach the broadcast hub and the console&#x27;s WebSocket</text>
+</g>
+<g class="lg l7" data-n="7"><circle cx="579.0" cy="852.0" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></circle><text x="579.0" y="856.0" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">7</text>
+<text x="598.0" y="856.0" font-size="13">The console reads snapshots and sends commands</text>
+</g>
+<g class="lg l8" data-n="8"><circle cx="579.0" cy="878.0" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></circle><text x="579.0" y="882.0" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">8</text>
+<text x="598.0" y="882.0" font-size="13">Commands (clock, manual order, kill switch) join the event order at</text>
+<text x="598.0" y="898.0" font-size="13">the next step</text>
+</g>
+</g></svg>

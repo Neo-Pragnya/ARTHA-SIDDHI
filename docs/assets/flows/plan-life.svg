@@ -1,0 +1,237 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1096 1064" width="1096" height="1064" font-family="'Instrument Sans', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" class="archviz-svg" data-uid="plan-life-light" role="img" aria-labelledby="plan-life-light-t plan-life-light-d">
+<title id="plan-life-light-t">A plan&#x27;s life, from proposal to calibration</title>
+<desc id="plan-life-light-d">Real plans go through the gate and the broker; shadow plans are only followed. Both outcomes teach calibration. Steps: 1. A playbook proposes a long plan with an entry, a stop and a target 2. Allocation sizes it from the risk per trade and the room left 3. All 27 checks pass: cash is reserved and three orders go out 4. Any failed check rejects it, with the value and limit of every check 5. The entry fills on a later bar; the stop and target then work 6. Buys spend settled cash; sale proceeds settle on the next trading day 7. When the position is flat the trade is scored in R after costs 8. A well-formed setup that fails the edge rule or the cap becomes a shadow plan 9. The shadow tracker follows it with the same fill rules, one share 10. The real plan is resolved too: target, stop, timeout or not entered 11. Every resolved case, real or shadow, enters the calibration set 12. Tomorrow&#x27;s P(target) comes from maps fitted on these cases</desc>
+<defs>
+<marker id="plan-life-light-ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+<marker id="plan-life-light-mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d4fd6"/></marker>
+<marker id="plan-life-light-mc0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1c6e45"/></marker>
+<marker id="plan-life-light-mc1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a5a0f"/></marker>
+<marker id="plan-life-light-mc2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker>
+<filter id="plan-life-light-glow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#3d4fd6" flood-opacity=".8"/></filter>
+<filter id="plan-life-light-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1a1408" flood-opacity=".10"/></filter>
+<pattern id="plan-life-light-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#ece7dc" stroke-width="1"/></pattern>
+</defs>
+<style>
+.plan-life-light text{fill:#15191f}
+.plan-life-light .fl .ln{fill:none;stroke:#6b7280;stroke-width:1.7}
+.plan-life-light .fl.dsh .ln{stroke-dasharray:6 5}
+.plan-life-light .fl .ant{fill:none;stroke:#3d4fd6;stroke-width:3;stroke-dasharray:7 11;opacity:0}
+.plan-life-light .bdg circle{fill:#15191f}
+.plan-life-light .bdg text{fill:#ffffff;font-weight:700;font-size:12px}
+.plan-life-light .cap text{fill:#f5f2ea}
+@keyframes plan-life-light-ants{to{stroke-dashoffset:-36}}
+@media (prefers-reduced-motion:reduce){.plan-life-light *{animation:none!important}}
+.plan-life-light .fl.c0 .ln{stroke:#1c6e45;stroke-width:2.2}.plan-life-light .fl.c1 .ln{stroke:#8a5a0f;stroke-width:2.2}.plan-life-light .fl.c2 .ln{stroke:#c0392b;stroke-width:2.2}.plan-life-light .fl .ant{animation:plan-life-light-ants 1.1s linear infinite}</style>
+<g class="plan-life-light">
+<rect x="0" y="0" width="1096" height="1064" rx="14" fill="#fbfaf6"/>
+<rect x="0" y="0" width="1096" height="805" rx="14" fill="url(#plan-life-light-grid)" opacity=".7"/>
+<text x="36" y="46" font-size="23" font-weight="700">A plan&#x27;s life, from proposal to calibration</text>
+<text x="36" y="70" font-size="13.5" style="fill:#545c68">Real plans go through the gate and the broker; shadow plans are only followed. Both outcomes teach calibration.</text>
+<g class="cap"><rect x="36" y="86" width="1024" height="34" rx="8" fill="#15191f"/>
+<rect x="36" y="116" width="0" height="4" rx="2" fill="#e8b45a"><animate attributeName="width" values="0;1024" dur="31.20s" repeatCount="indefinite"/></rect>
+<text x="50" y="108" font-size="13" font-weight="700" style="fill:#e8b45a">▶ NOW</text>
+<text x="112" y="108" font-size="13.5" opacity="0">1 · A playbook proposes a long plan with an entry, a stop and a target<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="0.00s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">2 · Allocation sizes it from the risk per trade and the room left<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="2.60s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">3 · All 27 checks pass: cash is reserved and three orders go out<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="5.20s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">4 · Any failed check rejects it, with the value and limit of every check<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="7.80s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">5 · The entry fills on a later bar; the stop and target then work<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="10.40s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">6 · Buys spend settled cash; sale proceeds settle on the next trading day<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="13.00s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">7 · When the position is flat the trade is scored in R after costs<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="15.60s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">8 · A well-formed setup that fails the edge rule or the cap becomes a shadow plan<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="18.20s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">9 · The shadow tracker follows it with the same fill rules, one share<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="20.80s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">10 · The real plan is resolved too: target, stop, timeout or not entered<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="23.40s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">11 · Every resolved case, real or shadow, enters the calibration set<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="26.00s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">12 · Tomorrow&#x27;s P(target) comes from maps fitted on these cases<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0033;0.0800;0.0833;1" dur="31.20s" begin="28.60s" repeatCount="indefinite"/></text>
+</g>
+<g class="fl f1 " data-n="1">
+<path class="ln" d="M316.6,384.8 L351.8,384.8" marker-end="url(#plan-life-light-ma)"/>
+<path class="ant" d="M316.6,384.8 L351.8,384.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="0.00s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="324.3" cy="384.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="0.00s" repeatCount="indefinite"/></circle><text x="324.3" y="388.8" text-anchor="middle">1</text></g></g>
+<g class="fl f2 " data-n="2">
+<path class="ln" d="M560.2,384.8 L595.4,384.8" marker-end="url(#plan-life-light-ma)"/>
+<path class="ant" d="M560.2,384.8 L595.4,384.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="2.60s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="567.9" cy="384.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="2.60s" repeatCount="indefinite"/></circle><text x="567.9" y="388.8" text-anchor="middle">2</text></g></g>
+<g class="fl f3 c0" data-n="3">
+<path class="ln" d="M803.8,384.8 L839.0,384.8" marker-end="url(#plan-life-light-mc0)"/>
+<path class="ant" d="M803.8,384.8 L839.0,384.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="5.20s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="811.5" cy="384.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="5.20s" repeatCount="indefinite"/></circle><text x="811.5" y="388.8" text-anchor="middle">3</text></g></g>
+<g class="fl f4 c2 dsh" data-n="4">
+<path class="ln" d="M699.6,340.8 L699.6,281.6" marker-end="url(#plan-life-light-mc2)"/>
+<path class="ant" d="M699.6,340.8 L699.6,281.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="7.80s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="699.6" cy="327.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="7.80s" repeatCount="indefinite"/></circle><text x="699.6" y="331.8" text-anchor="middle">4</text></g></g>
+<g class="fl f5 " data-n="5">
+<path class="ln" d="M943.2,428.8 L943.2,500.8" marker-end="url(#plan-life-light-ma)"/>
+<path class="ant" d="M943.2,428.8 L943.2,500.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="10.40s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="943.2" cy="444.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="10.40s" repeatCount="indefinite"/></circle><text x="943.2" y="448.6" text-anchor="middle">5</text></g></g>
+<g class="fl f6 " data-n="6">
+<path class="ln" d="M839.0,544.8 L803.8,544.8" marker-end="url(#plan-life-light-ma)"/>
+<path class="ant" d="M839.0,544.8 L803.8,544.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="13.00s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="831.3" cy="544.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="13.00s" repeatCount="indefinite"/></circle><text x="831.3" y="548.8" text-anchor="middle">6</text></g></g>
+<g class="fl f7 " data-n="7">
+<path class="ln" d="M595.4,544.8 L560.2,544.8" marker-end="url(#plan-life-light-ma)"/>
+<path class="ant" d="M595.4,544.8 L560.2,544.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="15.60s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="587.7" cy="544.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="15.60s" repeatCount="indefinite"/></circle><text x="587.7" y="548.8" text-anchor="middle">7</text></g></g>
+<g class="fl f8 c1 dsh" data-n="8">
+<path class="ln" d="M212.4,428.8 L212.4,500.8" marker-end="url(#plan-life-light-mc1)"/>
+<path class="ant" d="M212.4,428.8 L212.4,500.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="18.20s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="212.4" cy="444.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="18.20s" repeatCount="indefinite"/></circle><text x="212.4" y="448.6" text-anchor="middle">8</text></g></g>
+<g class="fl f9 c1 dsh" data-n="9">
+<path class="ln" d="M212.4,588.8 L212.4,704.8 L351.8,704.8" marker-end="url(#plan-life-light-mc1)"/>
+<path class="ant" d="M212.4,588.8 L212.4,704.8 L351.8,704.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="20.80s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="212.4" cy="645.0" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="20.80s" repeatCount="indefinite"/></circle><text x="212.4" y="649.0" text-anchor="middle">9</text></g></g>
+<g class="fl f10 " data-n="10">
+<path class="ln" d="M456.0,588.8 L456.0,660.8" marker-end="url(#plan-life-light-ma)"/>
+<path class="ant" d="M456.0,588.8 L456.0,660.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="23.40s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="456.0" cy="604.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="23.40s" repeatCount="indefinite"/></circle><text x="456.0" y="608.6" text-anchor="middle">10</text></g></g>
+<g class="fl f11 c0" data-n="11">
+<path class="ln" d="M560.2,704.8 L595.4,704.8" marker-end="url(#plan-life-light-mc0)"/>
+<path class="ant" d="M560.2,704.8 L595.4,704.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="26.00s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="567.9" cy="704.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="26.00s" repeatCount="indefinite"/></circle><text x="567.9" y="708.8" text-anchor="middle">11</text></g></g>
+<g class="fl f12  dsh" data-n="12">
+<path class="ln" d="M699.6,748.8 L699.6,779.0 L86.4,779.0 L86.4,779.0 L86.4,384.8 L108.2,384.8" marker-end="url(#plan-life-light-ma)"/>
+<path class="ant" d="M699.6,748.8 L699.6,779.0 L86.4,779.0 L86.4,779.0 L86.4,384.8 L108.2,384.8" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="28.60s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="359.0" cy="779.0" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="28.60s" repeatCount="indefinite"/></circle><text x="359.0" y="783.0" text-anchor="middle">12</text></g></g>
+<g class="nd" data-id="proposal">
+<rect x="112.2" y="344.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#8a5a0f" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M112.2,373.8 V353.8 Q112.2,344.8 121.2,344.8 H303.6 Q312.6,344.8 312.6,353.8 V373.8 Z" fill="#8a5a0f"/>
+<text x="123.2" y="364.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Proposal</text>
+<text x="123.2" y="392.8" font-size="12.6">entry, stop, target,</text>
+<text x="123.2" y="409.8" font-size="12.6">P(target), exp R</text>
+</g>
+<g class="nd" data-id="alloc">
+<rect x="355.8" y="344.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#4a7419" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M355.8,373.8 V353.8 Q355.8,344.8 364.8,344.8 H547.2 Q556.2,344.8 556.2,353.8 V373.8 Z" fill="#4a7419"/>
+<text x="366.8" y="364.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Allocation</text>
+<text x="366.8" y="392.8" font-size="12.6">sized by risk; cash,</text>
+<text x="366.8" y="409.8" font-size="12.6">caps, bucket room</text>
+</g>
+<g class="nd" data-id="gate">
+<rect x="599.4" y="344.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#b23a1e" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M599.4,373.8 V353.8 Q599.4,344.8 608.4,344.8 H790.8 Q799.8,344.8 799.8,353.8 V373.8 Z" fill="#b23a1e"/>
+<text x="610.4" y="364.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Risk gate</text>
+<text x="610.4" y="392.8" font-size="12.6">27 checks, no short</text>
+<text x="610.4" y="409.8" font-size="12.6">circuit</text>
+</g>
+<g class="nd" data-id="orders">
+<rect x="843.0" y="344.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#3d4fd6" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M843.0,373.8 V353.8 Q843.0,344.8 852.0,344.8 H1034.4 Q1043.4,344.8 1043.4,353.8 V373.8 Z" fill="#3d4fd6"/>
+<text x="854.0" y="364.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Bracket orders</text>
+<text x="854.0" y="392.8" font-size="12.6">entry; stop and target</text>
+<text x="854.0" y="409.8" font-size="12.6">held, one OCO group</text>
+</g>
+<g class="nd" data-id="reject">
+<rect x="599.4" y="197.6" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#c0392b" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M599.4,226.6 V206.6 Q599.4,197.6 608.4,197.6 H790.8 Q799.8,197.6 799.8,206.6 V226.6 Z" fill="#c0392b"/>
+<text x="610.4" y="217.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Rejected</text>
+<text x="610.4" y="245.6" font-size="12.6">reason recorded;</text>
+<text x="610.4" y="262.6" font-size="12.6">nothing reserved</text>
+</g>
+<g class="nd" data-id="fills">
+<rect x="843.0" y="504.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#2f5fc4" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M843.0,533.8 V513.8 Q843.0,504.8 852.0,504.8 H1034.4 Q1043.4,504.8 1043.4,513.8 V533.8 Z" fill="#2f5fc4"/>
+<text x="854.0" y="524.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Fills</text>
+<text x="854.0" y="552.8" font-size="12.6">conservative fill</text>
+<text x="854.0" y="569.8" font-size="12.6">rules, costs</text>
+</g>
+<g class="nd" data-id="ledger">
+<rect x="599.4" y="504.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#6a45bd" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M599.4,533.8 V513.8 Q599.4,504.8 608.4,504.8 H790.8 Q799.8,504.8 799.8,513.8 V533.8 Z" fill="#6a45bd"/>
+<text x="610.4" y="524.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Ledger</text>
+<text x="610.4" y="552.8" font-size="12.6">reserve, buy; a sale is</text>
+<text x="610.4" y="569.8" font-size="12.6">unsettled until T+1</text>
+</g>
+<g class="nd" data-id="trade">
+<rect x="355.8" y="504.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#b0334d" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M355.8,533.8 V513.8 Q355.8,504.8 364.8,504.8 H547.2 Q556.2,504.8 556.2,513.8 V533.8 Z" fill="#b0334d"/>
+<text x="366.8" y="524.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Trade</text>
+<text x="366.8" y="552.8" font-size="12.6">net P&amp;L over planned</text>
+<text x="366.8" y="569.8" font-size="12.6">risk = R</text>
+</g>
+<g class="nd" data-id="shadow">
+<rect x="112.2" y="504.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#8a5a0f" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M112.2,533.8 V513.8 Q112.2,504.8 121.2,504.8 H303.6 Q312.6,504.8 312.6,513.8 V533.8 Z" fill="#8a5a0f"/>
+<text x="123.2" y="524.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Shadow plan</text>
+<text x="123.2" y="552.8" font-size="12.6">failed edge or cap;</text>
+<text x="123.2" y="569.8" font-size="12.6">never sized or sent</text>
+</g>
+<g class="nd" data-id="resolve">
+<rect x="355.8" y="664.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#2a3140" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M355.8,693.8 V673.8 Q355.8,664.8 364.8,664.8 H547.2 Q556.2,664.8 556.2,673.8 V693.8 Z" fill="#2a3140"/>
+<text x="366.8" y="684.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Resolution</text>
+<text x="366.8" y="712.8" font-size="12.6">Target, Stop, Timeout</text>
+<text x="366.8" y="729.8" font-size="12.6">or NotEntered</text>
+</g>
+<g class="nd" data-id="calib">
+<rect x="599.4" y="664.8" width="200.4" height="80.0" rx="9" fill="#ffffff" stroke="#0e6f86" stroke-width="1.5" filter="url(#plan-life-light-shadow)"/>
+<path d="M599.4,693.8 V673.8 Q599.4,664.8 608.4,664.8 H790.8 Q799.8,664.8 799.8,673.8 V693.8 Z" fill="#0e6f86"/>
+<text x="610.4" y="684.8" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Calibration</text>
+<text x="610.4" y="712.8" font-size="12.6">maps refit at the</text>
+<text x="610.4" y="729.8" font-size="12.6">next session open</text>
+</g>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">plan</text><animateMotion path="M316.6,384.8 L351.8,384.8" dur="31.20s" begin="0.00s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="0.00s" repeatCount="indefinite"/></g>
+<circle cx="351.8" cy="384.8" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="0.00s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="0.00s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-18.8" y="-28" width="37.6" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">qty</text><animateMotion path="M560.2,384.8 L595.4,384.8" dur="31.20s" begin="2.60s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="2.60s" repeatCount="indefinite"/></g>
+<circle cx="595.4" cy="384.8" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="2.60s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="2.60s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#1c6e45" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-36.8" y="-28" width="73.6" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">approved</text><animateMotion path="M803.8,384.8 L839.0,384.8" dur="31.20s" begin="5.20s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="5.20s" repeatCount="indefinite"/></g>
+<circle cx="839.0" cy="384.8" r="10" fill="none" stroke="#1c6e45" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="5.20s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="5.20s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#c0392b" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-36.8" y="-28" width="73.6" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">rejected</text><animateMotion path="M699.6,340.8 L699.6,281.6" dur="31.20s" begin="7.80s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="7.80s" repeatCount="indefinite"/></g>
+<circle cx="699.6" cy="281.6" r="10" fill="none" stroke="#c0392b" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="7.80s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="7.80s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">fill</text><animateMotion path="M943.2,428.8 L943.2,500.8" dur="31.20s" begin="10.40s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="10.40s" repeatCount="indefinite"/></g>
+<circle cx="943.2" cy="500.8" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="10.40s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="10.40s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-18.8" y="-28" width="37.6" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">T+1</text><animateMotion path="M839.0,544.8 L803.8,544.8" dur="31.20s" begin="13.00s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="13.00s" repeatCount="indefinite"/></g>
+<circle cx="803.8" cy="544.8" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="13.00s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="13.00s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-11.6" y="-28" width="23.2" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">R</text><animateMotion path="M595.4,544.8 L560.2,544.8" dur="31.20s" begin="15.60s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="15.60s" repeatCount="indefinite"/></g>
+<circle cx="560.2" cy="544.8" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="15.60s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="15.60s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#8a5a0f" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-29.6" y="-28" width="59.2" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">shadow</text><animateMotion path="M212.4,428.8 L212.4,500.8" dur="31.20s" begin="18.20s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="18.20s" repeatCount="indefinite"/></g>
+<circle cx="212.4" cy="500.8" r="10" fill="none" stroke="#8a5a0f" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="18.20s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="18.20s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#8a5a0f" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-33.2" y="-28" width="66.4" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">1 share</text><animateMotion path="M212.4,588.8 L212.4,704.8 L351.8,704.8" dur="31.20s" begin="20.80s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="20.80s" repeatCount="indefinite"/></g>
+<circle cx="351.8" cy="704.8" r="10" fill="none" stroke="#8a5a0f" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="20.80s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="20.80s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-33.2" y="-28" width="66.4" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">outcome</text><animateMotion path="M456.0,588.8 L456.0,660.8" dur="31.20s" begin="23.40s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="23.40s" repeatCount="indefinite"/></g>
+<circle cx="456.0" cy="660.8" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="23.40s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="23.40s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#1c6e45" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">case</text><animateMotion path="M560.2,704.8 L595.4,704.8" dur="31.20s" begin="26.00s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="26.00s" repeatCount="indefinite"/></g>
+<circle cx="595.4" cy="704.8" r="10" fill="none" stroke="#1c6e45" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="26.00s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="26.00s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#plan-life-light-glow)"/><rect x="-40.4" y="-28" width="80.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">P(target)</text><animateMotion path="M699.6,748.8 L699.6,779.0 L86.4,779.0 L86.4,779.0 L86.4,384.8 L108.2,384.8" dur="31.20s" begin="28.60s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.0683;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.0683;0.0685;1" dur="31.20s" begin="28.60s" repeatCount="indefinite"/></g>
+<circle cx="108.2" cy="384.8" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0663;0.0991;1" dur="31.20s" begin="28.60s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0662;0.0663;0.0991;1" dur="31.20s" begin="28.60s" repeatCount="indefinite"/></circle>
+<path d="M0,799 H1096 V1050 Q1096,1064 1082,1064 H14 Q0,1064 0,1050 Z" fill="#f1ede3"/>
+<rect x="0" y="799" width="1096" height="1" fill="#ece7dc"/>
+<text x="36" y="827" font-size="14" font-weight="700">How it flows</text>
+<g class="lg l1" data-n="1"><circle cx="47.0" cy="852.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="0.00s" repeatCount="indefinite"/></circle><text x="47.0" y="856.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">1</text>
+<text x="66.0" y="856.8" font-size="13">A playbook proposes a long plan with an entry, a stop and a target</text>
+</g>
+<g class="lg l2" data-n="2"><circle cx="47.0" cy="878.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="2.60s" repeatCount="indefinite"/></circle><text x="47.0" y="882.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">2</text>
+<text x="66.0" y="882.8" font-size="13">Allocation sizes it from the risk per trade and the room left</text>
+</g>
+<g class="lg l3" data-n="3"><circle cx="47.0" cy="904.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="5.20s" repeatCount="indefinite"/></circle><text x="47.0" y="908.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">3</text>
+<text x="66.0" y="908.8" font-size="13">All 27 checks pass: cash is reserved and three orders go out</text>
+</g>
+<g class="lg l4" data-n="4"><circle cx="47.0" cy="930.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="7.80s" repeatCount="indefinite"/></circle><text x="47.0" y="934.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="66.0" y="934.8" font-size="13">Any failed check rejects it, with the value and limit of every</text>
+<text x="66.0" y="950.8" font-size="13">check</text>
+</g>
+<g class="lg l5" data-n="5"><circle cx="47.0" cy="972.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="10.40s" repeatCount="indefinite"/></circle><text x="47.0" y="976.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="66.0" y="976.8" font-size="13">The entry fills on a later bar; the stop and target then work</text>
+</g>
+<g class="lg l6" data-n="6"><circle cx="47.0" cy="998.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="13.00s" repeatCount="indefinite"/></circle><text x="47.0" y="1002.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">6</text>
+<text x="66.0" y="1002.8" font-size="13">Buys spend settled cash; sale proceeds settle on the next trading</text>
+<text x="66.0" y="1018.8" font-size="13">day</text>
+</g>
+<g class="lg l7" data-n="7"><circle cx="573.0" cy="852.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="15.60s" repeatCount="indefinite"/></circle><text x="573.0" y="856.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">7</text>
+<text x="592.0" y="856.8" font-size="13">When the position is flat the trade is scored in R after costs</text>
+</g>
+<g class="lg l8" data-n="8"><circle cx="573.0" cy="878.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="18.20s" repeatCount="indefinite"/></circle><text x="573.0" y="882.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">8</text>
+<text x="592.0" y="882.8" font-size="13">A well-formed setup that fails the edge rule or the cap becomes a</text>
+<text x="592.0" y="898.8" font-size="13">shadow plan</text>
+</g>
+<g class="lg l9" data-n="9"><circle cx="573.0" cy="920.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="20.80s" repeatCount="indefinite"/></circle><text x="573.0" y="924.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">9</text>
+<text x="592.0" y="924.8" font-size="13">The shadow tracker follows it with the same fill rules, one share</text>
+</g>
+<g class="lg l10" data-n="10"><circle cx="573.0" cy="946.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="23.40s" repeatCount="indefinite"/></circle><text x="573.0" y="950.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">10</text>
+<text x="592.0" y="950.8" font-size="13">The real plan is resolved too: target, stop, timeout or not entered</text>
+</g>
+<g class="lg l11" data-n="11"><circle cx="573.0" cy="972.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="26.00s" repeatCount="indefinite"/></circle><text x="573.0" y="976.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">11</text>
+<text x="592.0" y="976.8" font-size="13">Every resolved case, real or shadow, enters the calibration set</text>
+</g>
+<g class="lg l12" data-n="12"><circle cx="573.0" cy="998.8" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.0808;0.0833;1" dur="31.20s" begin="28.60s" repeatCount="indefinite"/></circle><text x="573.0" y="1002.8" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">12</text>
+<text x="592.0" y="1002.8" font-size="13">Tomorrow&#x27;s P(target) comes from maps fitted on these cases</text>
+</g>
+</g></svg>

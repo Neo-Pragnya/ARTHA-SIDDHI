@@ -6,7 +6,7 @@ SHELL := /bin/bash
 ENV := export PATH="$$HOME/.cargo/bin:$$PATH"; unset CONDA_PREFIX;
 PYTHON ?= python3
 
-.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market cases case-docs case-docs-check
+.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market cases case-docs case-docs-check flows flows-check
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -53,8 +53,14 @@ e2e: ## Build the console, start the binary at a fixed seed, run Playwright (WP-
 	for i in $$(seq 1 50); do curl -sf http://127.0.0.1:$(E2E_PORT)/api/v1/health >/dev/null && break; sleep 0.1; done; \
 	cd web && ARTHA_BASE_URL=http://127.0.0.1:$(E2E_PORT) ARTHA_E2E_SEED=$(E2E_SEED) npx playwright test
 
-docs-site: ## Build website/ (astro check + build) and check its links and anchors (WP-41)
-	@cd website && { [ -d node_modules ] || npm ci; } && SITE_BASE=$(DOCS_BASE) npm run build && $(PYTHON) scripts/check_site.py dist --base $(DOCS_BASE)
+docs-site: ## Check the flow SVGs are fresh, build website/ (astro check + build) and check its links and anchors (WP-41, WP-48)
+	@$(PYTHON) tools/flows/build.py --check && cd website && { [ -d node_modules ] || npm ci; } && SITE_BASE=$(DOCS_BASE) npm run build && $(PYTHON) scripts/check_site.py dist --base $(DOCS_BASE)
+
+flows: ## Regenerate the animated SVG flows and terminal walkthroughs in docs/assets/flows/ from their sources (WP-48)
+	@$(PYTHON) tools/flows/build.py
+
+flows-check: ## Fail if a committed flow or walkthrough SVG differs from its source (WP-48)
+	@$(PYTHON) tools/flows/build.py --check
 
 market-stats: ## Statistical targets of docs/05 §11 over seeds 1–10, and the null market's (release build, WP-11, WP-44)
 	@$(ENV) cargo test --release -p artha-market --test stats -- --ignored --nocapture

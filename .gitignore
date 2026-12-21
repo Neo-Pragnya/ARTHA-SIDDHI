@@ -11,3 +11,7 @@ dist/
 .env.*
 /web/playwright-report/
 /web/test-results/
+
+# Python bytecode (tools/flows, docs/assets/flows/src)
+__pycache__/
+*.pyc

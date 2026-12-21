@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1121 811" width="1121" height="811" font-family="'Instrument Sans', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" class="archviz-svg" data-uid="paper-and-backtest-light" role="img" aria-labelledby="paper-and-backtest-light-t paper-and-backtest-light-d">
+<title id="paper-and-backtest-light-t">Same kernel, two drivers</title>
+<desc id="paper-and-backtest-light-d">Paper runs pace the virtual clock for the console; backtests run it flat out. Same configuration and seed, same output. Steps: 1. The resolved configuration and the seed define the market 2. In a paper run, batches enter when the paced virtual clock allows 3. In a backtest, batches enter as fast as the kernel takes them 4. The paper driver calls step and publishes a snapshot after each 5. The backtest driver calls the same step 6. In a paper run the output goes to the store and the console 7. In a backtest it becomes per-seed results and the report 8. Rerun from the stored configuration (artha reproduce): the output hash must match</desc>
+<defs>
+<marker id="paper-and-backtest-light-ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+<marker id="paper-and-backtest-light-mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d4fd6"/></marker>
+<marker id="paper-and-backtest-light-mc0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1c6e45"/></marker>
+<filter id="paper-and-backtest-light-glow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#3d4fd6" flood-opacity=".8"/></filter>
+<filter id="paper-and-backtest-light-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1a1408" flood-opacity=".10"/></filter>
+<pattern id="paper-and-backtest-light-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#ece7dc" stroke-width="1"/></pattern>
+</defs>
+<style>
+.paper-and-backtest-light text{fill:#15191f}
+.paper-and-backtest-light .fl .ln{fill:none;stroke:#6b7280;stroke-width:1.7}
+.paper-and-backtest-light .fl.dsh .ln{stroke-dasharray:6 5}
+.paper-and-backtest-light .fl .ant{fill:none;stroke:#3d4fd6;stroke-width:3;stroke-dasharray:7 11;opacity:0}
+.paper-and-backtest-light .bdg circle{fill:#15191f}
+.paper-and-backtest-light .bdg text{fill:#ffffff;font-weight:700;font-size:12px}
+.paper-and-backtest-light .cap text{fill:#f5f2ea}
+@keyframes paper-and-backtest-light-ants{to{stroke-dashoffset:-36}}
+@media (prefers-reduced-motion:reduce){.paper-and-backtest-light *{animation:none!important}}
+.paper-and-backtest-light .fl.c0 .ln{stroke:#1c6e45;stroke-width:2.2}.paper-and-backtest-light .fl .ant{animation:paper-and-backtest-light-ants 1.1s linear infinite}</style>
+<g class="paper-and-backtest-light">
+<rect x="0" y="0" width="1121" height="811" rx="14" fill="#fbfaf6"/>
+<rect x="0" y="0" width="1121" height="619" rx="14" fill="url(#paper-and-backtest-light-grid)" opacity=".7"/>
+<text x="36" y="46" font-size="23" font-weight="700">Same kernel, two drivers</text>
+<text x="36" y="70" font-size="13.5" style="fill:#545c68">Paper runs pace the virtual clock for the console; backtests run it flat out. Same configuration and seed, same output.</text>
+<g class="cap"><rect x="36" y="86" width="1049" height="34" rx="8" fill="#15191f"/>
+<rect x="36" y="116" width="0" height="4" rx="2" fill="#e8b45a"><animate attributeName="width" values="0;1049" dur="20.80s" repeatCount="indefinite"/></rect>
+<text x="50" y="108" font-size="13" font-weight="700" style="fill:#e8b45a">▶ NOW</text>
+<text x="112" y="108" font-size="13.5" opacity="0">1 · The resolved configuration and the seed define the market<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">2 · In a paper run, batches enter when the paced virtual clock allows<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">3 · In a backtest, batches enter as fast as the kernel takes them<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">4 · The paper driver calls step and publishes a snapshot after each<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">5 · The backtest driver calls the same step<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">6 · In a paper run the output goes to the store and the console<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">7 · In a backtest it becomes per-seed results and the report<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></text>
+<text x="112" y="108" font-size="13.5" opacity="0">8 · Rerun from the stored configuration (artha reproduce): the output hash must match<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0050;0.1200;0.1250;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></text>
+</g>
+<g class="fl f1 " data-n="1">
+<path class="ln" d="M278.8,365.6 L318.2,365.6" marker-end="url(#paper-and-backtest-light-ma)"/>
+<path class="ant" d="M278.8,365.6 L318.2,365.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="287.5" cy="365.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></circle><text x="287.5" y="369.6" text-anchor="middle">1</text></g></g>
+<g class="fl f2 " data-n="2">
+<path class="ln" d="M430.8,321.6 L430.8,237.6 L574.4,237.6" marker-end="url(#paper-and-backtest-light-ma)"/>
+<path class="ant" d="M430.8,321.6 L430.8,237.6 L574.4,237.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="430.8" cy="271.5" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></circle><text x="430.8" y="275.5" text-anchor="middle">2</text></g></g>
+<g class="fl f3 " data-n="3">
+<path class="ln" d="M430.8,409.6 L430.8,493.6 L574.4,493.6" marker-end="url(#paper-and-backtest-light-ma)"/>
+<path class="ant" d="M430.8,409.6 L430.8,493.6 L574.4,493.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="430.8" cy="459.7" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></circle><text x="430.8" y="463.7" text-anchor="middle">3</text></g></g>
+<g class="fl f4 " data-n="4">
+<path class="ln" d="M661.2,281.6 L661.2,321.6" marker-end="url(#paper-and-backtest-light-ma)"/>
+<path class="ant" d="M661.2,281.6 L661.2,321.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="661.2" cy="290.4" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></circle><text x="661.2" y="294.4" text-anchor="middle">4</text></g></g>
+<g class="fl f5 " data-n="5">
+<path class="ln" d="M721.2,449.6 L721.2,409.6" marker-end="url(#paper-and-backtest-light-ma)"/>
+<path class="ant" d="M721.2,449.6 L721.2,409.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="721.2" cy="440.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></circle><text x="721.2" y="444.8" text-anchor="middle">5</text></g></g>
+<g class="fl f6 " data-n="6">
+<path class="ln" d="M808.0,353.6 L960.0,353.6 L960.0,281.6" marker-end="url(#paper-and-backtest-light-ma)"/>
+<path class="ant" d="M808.0,353.6 L960.0,353.6 L960.0,281.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="857.3" cy="353.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></circle><text x="857.3" y="357.6" text-anchor="middle">6</text></g></g>
+<g class="fl f7 " data-n="7">
+<path class="ln" d="M808.0,377.6 L960.0,377.6 L960.0,449.6" marker-end="url(#paper-and-backtest-light-ma)"/>
+<path class="ant" d="M808.0,377.6 L960.0,377.6 L960.0,449.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="857.3" cy="377.6" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></circle><text x="857.3" y="381.6" text-anchor="middle">7</text></g></g>
+<g class="fl f8 c0 dsh" data-n="8">
+<path class="ln" d="M960.0,537.6 L960.0,585.8 L162.0,585.8 L162.0,409.6" marker-end="url(#paper-and-backtest-light-mc0)"/>
+<path class="ant" d="M960.0,537.6 L960.0,585.8 L162.0,585.8 L162.0,409.6" opacity="0"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></path>
+<g class="bdg"><circle cx="497.0" cy="585.8" r="11.5" stroke="#fbfaf6" stroke-width="2"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></circle><text x="497.0" y="589.8" text-anchor="middle">8</text></g></g>
+<g class="nd" data-id="config">
+<rect x="49.2" y="325.6" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#2a3140" stroke-width="1.5" filter="url(#paper-and-backtest-light-shadow)"/>
+<path d="M49.2,354.6 V334.6 Q49.2,325.6 58.2,325.6 H265.8 Q274.8,325.6 274.8,334.6 V354.6 Z" fill="#2a3140"/>
+<text x="60.2" y="345.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Configuration + seed</text>
+<text x="60.2" y="373.6" font-size="12.6">resolved TOML, hashed</text>
+<text x="60.2" y="390.6" font-size="12.6">into config_hash</text>
+</g>
+<g class="nd" data-id="market">
+<rect x="322.2" y="325.6" width="217.2" height="80.0" rx="9" fill="#ffffff" stroke="#2f5fc4" stroke-width="1.5" filter="url(#paper-and-backtest-light-shadow)"/>
+<path d="M322.2,354.6 V334.6 Q322.2,325.6 331.2,325.6 H530.4 Q539.4,325.6 539.4,334.6 V354.6 Z" fill="#2f5fc4"/>
+<text x="333.2" y="345.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Synthetic market</text>
+<text x="333.2" y="373.6" font-size="12.6">a pure function of</text>
+<text x="333.2" y="390.6" font-size="12.6">(market config, seed)</text>
+</g>
+<g class="nd" data-id="paper">
+<rect x="578.4" y="197.6" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#3d4fd6" stroke-width="1.5" filter="url(#paper-and-backtest-light-shadow)"/>
+<path d="M578.4,226.6 V206.6 Q578.4,197.6 587.4,197.6 H795.0 Q804.0,197.6 804.0,206.6 V226.6 Z" fill="#3d4fd6"/>
+<text x="589.4" y="217.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Paper driver</text>
+<text x="589.4" y="245.6" font-size="12.6">a task; paced clock;</text>
+<text x="589.4" y="262.6" font-size="12.6">commands between steps</text>
+</g>
+<g class="nd" data-id="kernel">
+<rect x="578.4" y="325.6" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#0e6f86" stroke-width="1.5" filter="url(#paper-and-backtest-light-shadow)"/>
+<path d="M578.4,354.6 V334.6 Q578.4,325.6 587.4,325.6 H795.0 Q804.0,325.6 804.0,334.6 V354.6 Z" fill="#0e6f86"/>
+<text x="589.4" y="345.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Kernel::step</text>
+<text x="589.4" y="373.6" font-size="12.6">the same deterministic</text>
+<text x="589.4" y="390.6" font-size="12.6">kernel in both</text>
+</g>
+<g class="nd" data-id="backtest">
+<rect x="578.4" y="453.6" width="225.6" height="80.0" rx="9" fill="#ffffff" stroke="#8a5a0f" stroke-width="1.5" filter="url(#paper-and-backtest-light-shadow)"/>
+<path d="M578.4,482.6 V462.6 Q578.4,453.6 587.4,453.6 H795.0 Q804.0,453.6 804.0,462.6 V482.6 Z" fill="#8a5a0f"/>
+<text x="589.4" y="473.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Backtest driver</text>
+<text x="589.4" y="501.6" font-size="12.6">a blocking loop per</text>
+<text x="589.4" y="518.6" font-size="12.6">seed on a worker pool</text>
+</g>
+<g class="nd" data-id="console">
+<rect x="851.4" y="197.6" width="217.2" height="80.0" rx="9" fill="#ffffff" stroke="#b0334d" stroke-width="1.5" filter="url(#paper-and-backtest-light-shadow)"/>
+<path d="M851.4,226.6 V206.6 Q851.4,197.6 860.4,197.6 H1059.6 Q1068.6,197.6 1068.6,206.6 V226.6 Z" fill="#b0334d"/>
+<text x="862.4" y="217.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Store + console</text>
+<text x="862.4" y="245.6" font-size="12.6">events stored; frames</text>
+<text x="862.4" y="262.6" font-size="12.6">to the browser</text>
+</g>
+<g class="nd" data-id="report">
+<rect x="851.4" y="453.6" width="217.2" height="80.0" rx="9" fill="#ffffff" stroke="#4a7419" stroke-width="1.5" filter="url(#paper-and-backtest-light-shadow)"/>
+<path d="M851.4,482.6 V462.6 Q851.4,453.6 860.4,453.6 H1059.6 Q1068.6,453.6 1068.6,462.6 V482.6 Z" fill="#4a7419"/>
+<text x="862.4" y="473.6" font-size="13.5" font-weight="700" style="fill:#FFFFFF">Backtest report</text>
+<text x="862.4" y="501.6" font-size="12.6">per seed: trades, R,</text>
+<text x="862.4" y="518.6" font-size="12.6">output hash; trials</text>
+</g>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#paper-and-backtest-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">seed</text><animateMotion path="M278.8,365.6 L318.2,365.6" dur="20.80s" begin="0.00s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></g>
+<circle cx="318.2" cy="365.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#paper-and-backtest-light-glow)"/><rect x="-26.0" y="-28" width="52.0" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">batch</text><animateMotion path="M430.8,321.6 L430.8,237.6 L574.4,237.6" dur="20.80s" begin="2.60s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></g>
+<circle cx="574.4" cy="237.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#paper-and-backtest-light-glow)"/><rect x="-26.0" y="-28" width="52.0" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">batch</text><animateMotion path="M430.8,409.6 L430.8,493.6 L574.4,493.6" dur="20.80s" begin="5.20s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></g>
+<circle cx="574.4" cy="493.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#paper-and-backtest-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">step</text><animateMotion path="M661.2,281.6 L661.2,321.6" dur="20.80s" begin="7.80s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></g>
+<circle cx="661.2" cy="321.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#paper-and-backtest-light-glow)"/><rect x="-22.4" y="-28" width="44.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">step</text><animateMotion path="M721.2,449.6 L721.2,409.6" dur="20.80s" begin="10.40s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></g>
+<circle cx="721.2" cy="409.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#paper-and-backtest-light-glow)"/><rect x="-29.6" y="-28" width="59.2" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">events</text><animateMotion path="M808.0,353.6 L960.0,353.6 L960.0,281.6" dur="20.80s" begin="13.00s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></g>
+<circle cx="960.0" cy="281.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#3d4fd6" stroke="#ffffff" stroke-width="2.5" filter="url(#paper-and-backtest-light-glow)"/><rect x="-33.2" y="-28" width="66.4" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">results</text><animateMotion path="M808.0,377.6 L960.0,377.6 L960.0,449.6" dur="20.80s" begin="15.60s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></g>
+<circle cx="960.0" cy="449.6" r="10" fill="none" stroke="#3d4fd6" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></circle>
+<g opacity="0"><circle r="7.5" fill="#1c6e45" stroke="#ffffff" stroke-width="2.5" filter="url(#paper-and-backtest-light-glow)"/><rect x="-40.4" y="-28" width="80.8" height="18" rx="9" fill="#15191f"/><text x="0" y="-15" font-size="11" font-weight="700" text-anchor="middle" style="fill:#ffffff">same hash</text><animateMotion path="M960.0,537.6 L960.0,585.8 L162.0,585.8 L162.0,409.6" dur="20.80s" begin="18.20s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;0.1025;1"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.0001;0.1025;0.1027;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></g>
+<circle cx="162.0" cy="409.6" r="10" fill="none" stroke="#1c6e45" stroke-width="3" opacity="0"><animate attributeName="r" values="10;10;34;34" keyTimes="0;0.0994;0.1486;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.9;0;0" keyTimes="0;0.0993;0.0994;0.1486;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></circle>
+<path d="M0,613 H1121 V797 Q1121,811 1107,811 H14 Q0,811 0,797 Z" fill="#f1ede3"/>
+<rect x="0" y="613" width="1121" height="1" fill="#ece7dc"/>
+<text x="36" y="641" font-size="14" font-weight="700">How it flows</text>
+<g class="lg l1" data-n="1"><circle cx="47.0" cy="667.2" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="0.00s" repeatCount="indefinite"/></circle><text x="47.0" y="671.2" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">1</text>
+<text x="66.0" y="671.2" font-size="13">The resolved configuration and the seed define the market</text>
+</g>
+<g class="lg l2" data-n="2"><circle cx="47.0" cy="693.2" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="2.60s" repeatCount="indefinite"/></circle><text x="47.0" y="697.2" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">2</text>
+<text x="66.0" y="697.2" font-size="13">In a paper run, batches enter when the paced virtual clock allows</text>
+</g>
+<g class="lg l3" data-n="3"><circle cx="47.0" cy="719.2" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="5.20s" repeatCount="indefinite"/></circle><text x="47.0" y="723.2" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">3</text>
+<text x="66.0" y="723.2" font-size="13">In a backtest, batches enter as fast as the kernel takes them</text>
+</g>
+<g class="lg l4" data-n="4"><circle cx="47.0" cy="745.2" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="7.80s" repeatCount="indefinite"/></circle><text x="47.0" y="749.2" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="66.0" y="749.2" font-size="13">The paper driver calls step and publishes a snapshot after each</text>
+</g>
+<g class="lg l5" data-n="5"><circle cx="585.5" cy="667.2" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="10.40s" repeatCount="indefinite"/></circle><text x="585.5" y="671.2" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">5</text>
+<text x="604.5" y="671.2" font-size="13">The backtest driver calls the same step</text>
+</g>
+<g class="lg l6" data-n="6"><circle cx="585.5" cy="693.2" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="13.00s" repeatCount="indefinite"/></circle><text x="585.5" y="697.2" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">6</text>
+<text x="604.5" y="697.2" font-size="13">In a paper run the output goes to the store and the console</text>
+</g>
+<g class="lg l7" data-n="7"><circle cx="585.5" cy="719.2" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="15.60s" repeatCount="indefinite"/></circle><text x="585.5" y="723.2" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">7</text>
+<text x="604.5" y="723.2" font-size="13">In a backtest it becomes per-seed results and the report</text>
+</g>
+<g class="lg l8" data-n="8"><circle cx="585.5" cy="745.2" r="11" fill="#15191f"><animate attributeName="fill" values="#3d4fd6;#3d4fd6;#15191f;#15191f" keyTimes="0;0.1212;0.1250;1" dur="20.80s" begin="18.20s" repeatCount="indefinite"/></circle><text x="585.5" y="749.2" font-size="12" font-weight="700" text-anchor="middle" style="fill:#ffffff">8</text>
+<text x="604.5" y="749.2" font-size="13">Rerun from the stored configuration (artha reproduce): the output</text>
+<text x="604.5" y="765.2" font-size="13">hash must match</text>
+</g>
+</g></svg>
