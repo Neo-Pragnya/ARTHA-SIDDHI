@@ -6,7 +6,7 @@ SHELL := /bin/bash
 ENV := export PATH="$$HOME/.cargo/bin:$$PATH"; unset CONDA_PREFIX;
 PYTHON ?= python3
 
-.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market cases case-docs case-docs-check flows flows-check
+.PHONY: help check fmt web-check contracts determinism bench e2e docs-site gate codemap run market-stats null-market cases case-docs case-docs-check flows flows-check publish
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -102,5 +102,12 @@ gate: ## Every check that exists today (all of the above except bench); unavaila
 # Documentation site (WP-41). docs-site is defined above, next to the other checks.
 DOCS_BASE ?= /ARTHA-SIDDHI/
 .PHONY: docs-serve
+publish: ## Push phase-1 and main to GitHub, then start the docs-site deployment by hand (push events do not start it here)
+	@test -z "$$(git status --porcelain)" || { echo "publish: commit your changes first"; exit 2; }
+	git branch -f main phase-1 2>/dev/null || true
+	git push origin phase-1 main
+	gh workflow run docs-site.yml --ref main
+	@echo "publish: deployment started; follow it with: gh run watch \$$(gh run list -w docs-site -L 1 --json databaseId -q '.[0].databaseId')"
+
 docs-serve: ## Serve the documentation site with live reload on http://127.0.0.1:4321/ (WP-41)
 	@cd website && { [ -d node_modules ] || npm ci; } && npx astro dev --host 127.0.0.1 --port 4321

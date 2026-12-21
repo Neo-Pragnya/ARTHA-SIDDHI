@@ -1,6 +1,6 @@
 # website — the documentation site
 
-An Astro site that reads `../docs` directly through a content collection, so the Markdown in `docs/` stays the single source. It is published to GitHub Pages by `.github/workflows/docs-site.yml` on every push to `main`.
+An Astro site that reads `../docs` directly through a content collection, so the Markdown in `docs/` stays the single source. It is published to GitHub Pages by `.github/workflows/docs-site.yml`. Push events have not been starting runs in this repository, so publish with `make publish` (pushes `phase-1` and `main`, then starts the workflow by hand); a schedule every three hours also deploys `main` whenever the live site is behind it.
 
 ## Commands
 

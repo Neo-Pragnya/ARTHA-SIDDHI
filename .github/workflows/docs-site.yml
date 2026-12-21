@@ -1,11 +1,15 @@
 name: docs-site
 
 # Builds the Astro site in website/ (it reads docs/ directly), checks its links and deploys it to GitHub Pages.
-# Deploys on push to main; run it by hand from the Actions tab with workflow_dispatch.
+# Deploys on push to main. Push events have not been starting runs in this repository (seen 2026-12-21), so two
+# fallbacks exist: `make publish` pushes and then starts this workflow by hand, and a schedule every three hours
+# deploys main when the live site is behind it (the "fresh" job skips the build when it is already current).
 on:
   push:
     branches: ["main"]
   workflow_dispatch:
+  schedule:
+    - cron: "23 */3 * * *"
 
 permissions:
   contents: read
@@ -15,7 +19,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  fresh:
+    # On the schedule, build only if main is not already what github-pages last deployed.
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: read
+    outputs:
+      stale: ${{ steps.cmp.outputs.stale }}
+    steps:
+      - id: cmp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          live=$(gh api "repos/${{ github.repository }}/deployments?environment=github-pages&per_page=1" --jq '.[0].sha // ""')
+          echo "deployed=${live:-none} main=${GITHUB_SHA}"
+          if [ "$live" = "$GITHUB_SHA" ]; then echo "stale=false" >> "$GITHUB_OUTPUT"; else echo "stale=true" >> "$GITHUB_OUTPUT"; fi
+
   build:
+    needs: fresh
+    if: needs.fresh.outputs.stale == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
