@@ -102,6 +102,21 @@ if (flowImgs.length) {
   }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
 }
 
+// --- console screenshots (home page) -----------------------------------------------------------------------------
+// Each <img data-shot-dark data-shot-light> holds both twins (same size, so swapping does not move the page); show the
+// one that matches the site theme, now and on every theme change, as the flow images do.
+const shotImgs = Array.from(document.querySelectorAll<HTMLImageElement>("img[data-shot-dark][data-shot-light]"));
+const syncShots = () => {
+  for (const img of shotImgs) {
+    const want = (dark() ? img.dataset.shotDark : img.dataset.shotLight) ?? img.src;
+    if (img.getAttribute("src") !== want) img.src = want;
+  }
+};
+if (shotImgs.length) {
+  syncShots();
+  new MutationObserver(syncShots).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+}
+
 // --- staggered entrances ----------------------------------------------------------------------------------------
 const staggers = document.querySelectorAll<HTMLElement>("[data-stagger]");
 if (still || !("IntersectionObserver" in window)) staggers.forEach((s) => s.classList.add("is-in"));

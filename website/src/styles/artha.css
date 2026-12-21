@@ -1122,6 +1122,23 @@ a.card:focus-visible {
   color: #8592a3;
 }
 
+:root[data-theme="light"] .screen-frame {
+  background: #f4f2ec;
+}
+
+:root[data-theme="light"] .screen-chrome {
+  background: #e9e5dc;
+  border-bottom-color: #d8d2c6;
+}
+
+:root[data-theme="light"] .screen-chrome i {
+  background: #c5bdae;
+}
+
+:root[data-theme="light"] .screen-chrome span {
+  color: #6b6558;
+}
+
 .screen-panel img {
   display: block;
   width: 100%;

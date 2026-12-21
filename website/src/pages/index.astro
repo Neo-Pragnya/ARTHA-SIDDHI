@@ -1,5 +1,5 @@
 ---
-import { Image } from "astro:assets";
+import { getImage } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import { getCollection } from "astro:content";
 import HeroCone from "../components/HeroCone.astro";
@@ -18,9 +18,17 @@ const href = (h: string) => (/^https?:/.test(h) ? h : `${base}${h.replace(/^\//,
 const pages = (items: string[]) => items.filter((id) => byId.has(id)).length;
 const STATS = stats({ crates, riskChecks, playbooks, docs: docs.length, cases });
 
-// Console screenshots (docs/assets/console, the console's dark theme), alt text as in the console tour.
-const shots = import.meta.glob<{ default: ImageMetadata }>("../../../docs/assets/console/*.png", { eager: true });
-const shot = (name: string) => shots[`../../../docs/assets/console/${name}-dark-1440.png`]?.default;
+// Console screenshots (docs/assets/console), alt text as in the console tour. Each screen has a dark and a light
+// twin from the same run (<id>-dark-1440.png, <id>-light-1440.png); both go through Astro's image pipeline, the page
+// renders the dark one and the site script swaps in the twin that matches the site theme, as for the flow images.
+// Only the screens shown here are imported, so the other screenshots are not copied into the build.
+const shots = import.meta.glob<{ default: ImageMetadata }>(
+  "../../../docs/assets/console/{desk,plans,portfolio,lab,lab-examples}-{dark,light}-1440.png",
+  { eager: true },
+);
+const shot = (name: string, theme: "dark" | "light" = "dark") =>
+  shots[`../../../docs/assets/console/${name}-${theme}-1440.png`]?.default;
+const webp = (src: ImageMetadata) => getImage({ src, width: 1280, quality: 78, format: "webp" });
 const SCREENS = [
   { id: "desk", label: "Desk", alt: "Desk screen: screener table on the left, a one-minute chart in the centre, the inspector with regime, patterns, volatility and plans on the right", href: "docs/guides/console-tour/" },
   { id: "plans", label: "Plans", alt: "Plans screen: a table of every plan of the day with status filters, and the selected plan's trail from plan to trade in the inspector", href: "docs/guides/console-tour/" },
@@ -28,6 +36,16 @@ const SCREENS = [
   { id: "lab", label: "Lab", alt: "Lab screen: an exercise backtest report with the synthetic and exercise notice, the across-seed spread, results per seed and the start of the equity band across seeds", href: "docs/guides/console-tour/" },
   { id: "lab-examples", label: "Examples", alt: "Lab Examples tab: cases grouped by group with a search field; the selected case's setup, the script in words and the decisive moment, then the result of a run with each expectation met", href: "docs/guides/console-tour/" },
 ].filter((s) => shot(s.id));
+const SHOTS = new Map(
+  await Promise.all(
+    SCREENS.map(async (s) => {
+      const dark = await webp(shot(s.id)!);
+      const lightSrc = shot(s.id, "light");
+      const light = lightSrc ? await webp(lightSrc) : dark;
+      return [s.id, { dark, light }] as const;
+    }),
+  ),
+);
 
 // The worked-example groups that open the case library teaser, with their real case counts.
 const GROUPS: { id: string; sigil: "risk" | "broker" | "evaluation" | "strategies" | "allocation" | "screener"; text: string }[] = [
@@ -126,7 +144,7 @@ const GROUPS: { id: string; sigil: "risk" | "broker" | "evaluation" | "strategie
 
   <h2 class="home-h2" data-reveal><span class="h2-num">04</span> See it work</h2>
   <p class="muted section-lede" data-reveal>
-    The console, on synthetic runs, in its dark theme. Below it, the first run in a terminal: real output from the
+    The console, on synthetic runs, in the theme you are reading in. Below it, the first run in a terminal: real output from the
     binary at commit 4f5796d, replayed.
   </p>
   <section class="screens" data-screens aria-label="Console screenshots">
@@ -145,7 +163,16 @@ const GROUPS: { id: string; sigil: "risk" | "broker" | "evaluation" | "strategie
       {
         SCREENS.map((s, i) => (
           <div class="screen-panel" role="tabpanel" id={`panel-${s.id}`} aria-labelledby={`tab-${s.id}`} hidden={i !== 0}>
-            <Image src={shot(s.id)!} alt={s.alt} width={1280} quality={78} format="webp" loading="lazy" />
+            <img
+              src={SHOTS.get(s.id)!.dark.src}
+              data-shot-dark={SHOTS.get(s.id)!.dark.src}
+              data-shot-light={SHOTS.get(s.id)!.light.src}
+              alt={s.alt}
+              width={SHOTS.get(s.id)!.dark.attributes.width}
+              height={SHOTS.get(s.id)!.dark.attributes.height}
+              loading="lazy"
+              decoding="async"
+            />
           </div>
         ))
       }
