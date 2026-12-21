@@ -2,6 +2,7 @@
 import { getCollection, render } from "astro:content";
 import Layout from "../../components/Layout.astro";
 import Mermaid from "../../components/Mermaid.astro";
+import Sigil from "../../components/Sigil.astro";
 import { hasMermaid } from "../../lib/remark-mermaid";
 import { DOC_NAV, DOC_TITLES, docHref, docRouteOf, site } from "../../lib/site";
 
@@ -26,7 +27,7 @@ const h1 = headings.find((h) => h.depth === 1)?.text;
 const title = entry.data.title ?? DOC_TITLES[entry.id] ?? h1 ?? titleOf(entry.id);
 const listed = new Set(DOC_NAV.flatMap((s) => s.items));
 const extra = all.map((d) => d.id).filter((id) => !listed.has(id)).sort();
-const nav = extra.length ? [...DOC_NAV, { section: "More", items: extra, shapes: "", tint: "sky" }] : DOC_NAV;
+const nav: typeof DOC_NAV = extra.length ? [...DOC_NAV, { section: "More", items: extra, sigil: "more", tint: "sky" }] : DOC_NAV;
 const flat = nav.flatMap((s) => s.items).filter((id) => byId.has(id));
 const index = flat.indexOf(entry.id);
 const prev = index > 0 ? flat[index - 1] : undefined;
@@ -43,8 +44,11 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
         <summary>Documentation</summary>
         {
           nav.map((s) => (
-            <div class={`nav-group t-${s.tint}`}>
-              <p class="sidebar-heading">{s.section}</p>
+            <div class={`nav-group t-${s.tint}`} data-sigil-wake>
+              <p class="sidebar-heading">
+                <Sigil kind={s.sigil} class="nav-sigil" />
+                {s.section}
+              </p>
               {s.items
                 .filter((id) => byId.has(id))
                 .map((id) => (
@@ -68,7 +72,10 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
     </script>
 
     <article class={`prose doc-article t-${section?.tint ?? "coral"}`}>
-      <p class="eyebrow">{section?.section ?? "Docs"}</p>
+      <p class="eyebrow doc-eyebrow">
+        {section && <Sigil kind={section.sigil} class="eyebrow-sigil" />}
+        {section?.section ?? "Docs"}
+      </p>
       {!h1 && <h1>{title}</h1>}
       {
         research && (

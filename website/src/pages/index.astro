@@ -1,7 +1,13 @@
 ---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
 import { getCollection } from "astro:content";
+import HeroCone from "../components/HeroCone.astro";
 import Layout from "../components/Layout.astro";
-import { DOC_NAV, DOC_TITLES, FEATURES, PIPELINE, STATS, STATS_NOTE, docHref, site } from "../lib/site";
+import PipelineFlow from "../components/PipelineFlow.astro";
+import Sigil from "../components/Sigil.astro";
+import { casesByGroup, cases, crates, playbooks, riskChecks } from "../lib/counts";
+import { DOC_NAV, DOC_TITLES, FEATURES, PIPELINE, STATS_NOTE, docHref, site, stats } from "../lib/site";
 
 const base = import.meta.env.BASE_URL;
 const docs = await getCollection("docs");
@@ -10,10 +16,33 @@ const titleOf = (id: string) =>
   byId.get(id)?.data.title ?? DOC_TITLES[id] ?? (id.split("/").at(-1) ?? id).replace(/[-_]/g, " ");
 const href = (h: string) => (/^https?:/.test(h) ? h : `${base}${h.replace(/^\//, "")}`);
 const pages = (items: string[]) => items.filter((id) => byId.has(id)).length;
+const STATS = stats({ crates, riskChecks, playbooks, docs: docs.length, cases });
+
+// Console screenshots (docs/assets/console, the console's dark theme), alt text as in the console tour.
+const shots = import.meta.glob<{ default: ImageMetadata }>("../../../docs/assets/console/*.png", { eager: true });
+const shot = (name: string) => shots[`../../../docs/assets/console/${name}-dark-1440.png`]?.default;
+const SCREENS = [
+  { id: "desk", label: "Desk", alt: "Desk screen: screener table on the left, a one-minute chart in the centre, the inspector with regime, patterns, volatility and plans on the right", href: "docs/guides/console-tour/" },
+  { id: "plans", label: "Plans", alt: "Plans screen: a table of every plan of the day with status filters, and the selected plan's trail from plan to trade in the inspector", href: "docs/guides/console-tour/" },
+  { id: "portfolio", label: "Portfolio", alt: "Portfolio screen: cash split into settled, unsettled, reserved and available; exposure against limits; and the bucket table with envelopes and usage", href: "docs/guides/console-tour/" },
+  { id: "lab", label: "Lab", alt: "Lab screen: an exercise backtest report with the synthetic and exercise notice, the across-seed spread, results per seed and the start of the equity band across seeds", href: "docs/guides/console-tour/" },
+  { id: "lab-examples", label: "Examples", alt: "Lab Examples tab: cases grouped by group with a search field; the selected case's setup, the script in words and the decisive moment, then the result of a run with each expectation met", href: "docs/guides/console-tour/" },
+].filter((s) => shot(s.id));
+
+// The worked-example groups that open the case library teaser, with their real case counts.
+const GROUPS: { id: string; sigil: "risk" | "broker" | "evaluation" | "strategies" | "allocation" | "screener"; text: string }[] = [
+  { id: "risk", sigil: "risk", text: "one case per gate check" },
+  { id: "fill", sigil: "broker", text: "every fill rule on a scripted path" },
+  { id: "playbook", sigil: "strategies", text: "each playbook's setup, target, stop and exits" },
+  { id: "abstain", sigil: "screener", text: "every abstention code with its evidence" },
+  { id: "ledger", sigil: "allocation", text: "reservations, T+1 settlement, reconciliation" },
+  { id: "calibration", sigil: "evaluation", text: "maps, intervals and playbook offsets" },
+];
 ---
 
 <Layout title={site.name}>
   <section class="hero as-hero">
+    <HeroCone />
     <div class="hero-content">
       <p class="eyebrow" data-reveal>{site.eyebrow}</p>
       <h1 data-reveal style="--d: .05s">
@@ -22,46 +51,16 @@ const pages = (items: string[]) => items.filter((id) => byId.has(id)).length;
       </h1>
       <p class="lede" data-reveal style="--d: .1s">{site.lede}</p>
       <div class="hero-actions" data-reveal style="--d: .15s">
-        {site.ctas.map((c, i) => <a class:list={["btn", { ghost: i > 0 }]} href={href(c.href)}>{c.label}</a>)}
+        {
+          site.ctas.map((c, i) => (
+            <a class:list={["btn", "ants", { ghost: i > 0 }]} data-magnetic href={href(c.href)}>
+              {c.label}
+            </a>
+          ))
+        }
       </div>
       {site.install && <div class="install-line" data-reveal style="--d: .2s"><span>$ {site.install}</span></div>}
     </div>
-
-    <figure class="instrument">
-      <svg viewBox="0 0 420 280" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="band" x1="0" x2="1">
-            <stop offset="0" stop-color="var(--accent)" stop-opacity=".34" />
-            <stop offset="1" stop-color="var(--accent)" stop-opacity=".05" />
-          </linearGradient>
-        </defs>
-        <g class="grid">
-          {[40, 80, 120, 160, 200, 240].map((y) => <line x1="16" x2="404" y1={y} y2={y} />)}
-          {[70, 130, 190, 250, 310, 370].map((x) => <line y1="20" y2="256" x1={x} x2={x} />)}
-        </g>
-        <line class="now" x1="232" x2="232" y1="20" y2="256" />
-        <path class="band" d="M232 150 L404 66 L404 236 Z" fill="url(#band)" />
-        <path class="band-q" d="M232 150 L404 104 M232 150 L404 198" />
-        <line class="target" x1="232" x2="404" y1="96" y2="96" />
-        <line class="stop" x1="232" x2="404" y1="184" y2="184" />
-        <path
-          class="price"
-          d="M16 214 L34 206 L52 211 L70 196 L88 200 L106 184 L124 190 L142 176 L160 181 L178 166 L196 170 L214 158 L232 150"
-        />
-        <circle class="entry" cx="232" cy="150" r="4.5" />
-        <g class="labels">
-          <text x="398" y="88" text-anchor="end">target +2R</text>
-          <text x="398" y="202" text-anchor="end">stop −1R</text>
-          <text x="238" y="34">now</text>
-          <text x="22" y="34">completed bars only</text>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="chip">P(target) 0.42 ±0.07 · shrunk n=64</span>
-        <span class="chip">gate 27 / 27 checks</span>
-        <small>An illustration of how a plan is shown, not a result.</small>
-      </figcaption>
-    </figure>
   </section>
 
   <section class="notice" data-reveal aria-label="What this project is">
@@ -75,46 +74,49 @@ const pages = (items: string[]) => items.filter((id) => byId.has(id)).length;
     </p>
   </section>
 
-  {
-    STATS.length > 0 && (
-      <>
-        <div class="stats">
-          {STATS.map((s, i) => (
-            <div class={`card stat t-${s.tint}`} data-reveal style={`--d:${i * 0.04}s`}>
-              <strong data-countup>{s.value}</strong>
-              <span>{s.label}</span>
-            </div>
-          ))}
-        </div>
-        <p class="hint stats-note">{STATS_NOTE}</p>
-      </>
-    )
-  }
-
-  <h2 data-reveal>The pipeline</h2>
-  <p class="muted section-lede">
-    Every minute close runs these stages in the same order, inside one deterministic kernel. Each links to its
-    specification page.
-  </p>
-  <ol class="pipeline">
+  <div class="stats" data-stagger>
     {
-      PIPELINE.map((p, i) => (
-        <li data-reveal style={`--d:${Math.min(i * 0.03, 0.24)}s`}>
-          <a href={href(p.href)}>
-            <span class="step">{String(i + 1).padStart(2, "0")}</span>
-            <strong>{p.stage}</strong>
-            <small>{p.text}</small>
-          </a>
-        </li>
+      STATS.map((s) => (
+        <div class={`card stat t-${s.tint}`}>
+          <strong data-countup>{s.value}</strong>
+          <span>{s.label}</span>
+        </div>
       ))
     }
-  </ol>
+  </div>
+  <p class="hint stats-note">{STATS_NOTE}</p>
 
-  <h2 data-reveal>Principles</h2>
-  <div class="grid-cards">
+  <h2 class="home-h2" data-reveal><span class="h2-num">01</span> The pipeline, minute by minute</h2>
+  <p class="muted section-lede" data-reveal>
+    Every minute close runs these stages in order inside one deterministic kernel. Follow the packet: it carries what
+    each stage hands to the next. Every third pass the risk gate says no. Hover a stage to stop on it; each opens its
+    specification page.
+  </p>
+  <PipelineFlow stages={PIPELINE} />
+
+  <h2 class="home-h2" data-reveal><span class="h2-num">02</span> The system at a glance</h2>
+  <p class="muted section-lede" data-reveal>
+    One Rust process: an async shell feeds market events to the kernel and carries its output to the store and the
+    console. The numbered packets play the flow in order.{" "}
+    <a href={href("docs/02-architecture/")}>Architecture</a> has the rest, and{" "}
+    <a href={href("docs/guides/walkthroughs/#architecture-flows")}>every flow</a> is collected in the walkthroughs.
+  </p>
+  <div class="glance" data-reveal>
+    <img
+      src={`${base}docs/assets/flows/system-architecture.svg`}
+      alt="Animated architecture: the market provider and clock feed the deterministic kernel (features to inference, plans to risk gate, broker to ledger); output events go to the SQLite store and the REST and WebSocket server; the console sends commands back"
+      width="1108"
+      height="960"
+      loading="lazy"
+    />
+  </div>
+
+  <h2 class="home-h2" data-reveal><span class="h2-num">03</span> Principles</h2>
+  <div class="grid-cards principles" data-stagger>
     {
-      FEATURES.map((f, i) => (
-        <a class={`card feature t-${f.tint}`} href={href(f.href)} data-reveal style={`--d:${Math.min(i * 0.04, 0.24)}s`}>
+      FEATURES.map((f) => (
+        <a class={`card feature t-${f.tint}`} href={href(f.href)} data-tilt>
+          <Sigil kind={f.sigil} class="feature-sigil" />
           <strong>{f.title}</strong>
           <p>{f.text}</p>
         </a>
@@ -122,12 +124,76 @@ const pages = (items: string[]) => items.filter((id) => byId.has(id)).length;
     }
   </div>
 
-  <h2 data-reveal>Browse the documentation</h2>
-  <div class="grid-cards">
+  <h2 class="home-h2" data-reveal><span class="h2-num">04</span> See it work</h2>
+  <p class="muted section-lede" data-reveal>
+    The console, on synthetic runs, in its dark theme. Below it, the first run in a terminal: real output from the
+    binary at commit 4f5796d, replayed.
+  </p>
+  <section class="screens" data-screens aria-label="Console screenshots">
+    <div class="screen-tabs" role="tablist" aria-label="Console screens">
+      {
+        SCREENS.map((s, i) => (
+          <button type="button" role="tab" id={`tab-${s.id}`} aria-controls={`panel-${s.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>
+            {s.label}
+          </button>
+        ))
+      }
+      <a class="screen-more" href={href("docs/guides/console-tour/")}>Console tour →</a>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-chrome" aria-hidden="true"><i></i><i></i><i></i><span>127.0.0.1:8787</span></div>
+      {
+        SCREENS.map((s, i) => (
+          <div class="screen-panel" role="tabpanel" id={`panel-${s.id}`} aria-labelledby={`tab-${s.id}`} hidden={i !== 0}>
+            <Image src={shot(s.id)!} alt={s.alt} width={1280} quality={78} format="webp" loading="lazy" />
+          </div>
+        ))
+      }
+    </div>
+  </section>
+  <div class="glance walk" data-reveal>
+    <img
+      src={`${base}docs/assets/flows/walkthrough-first-run.svg`}
+      alt="Terminal walkthrough: artha serve, the health check, a paper run with seed 2 and its evaluation"
+      loading="lazy"
+    />
+  </div>
+  <p class="see-more" data-reveal>
+    <a href={href("docs/guides/walkthroughs/")}>All five walkthroughs: backtest, cases, sweep and compare, null market →</a>
+  </p>
+
+  <h2 class="home-h2" data-reveal><span class="h2-num">05</span> Worked examples</h2>
+  <p class="muted section-lede" data-reveal>
+    Every rule of the specification has a worked example: a small scripted run of the real engine, the numbers it
+    produced and the rule that makes them so. Each is also a test, so the page cannot drift from the code.
+    <strong>{cases} cases</strong> in {Object.keys(casesByGroup).length} groups.
+  </p>
+  <div class="cases" data-stagger>
+    {
+      GROUPS.filter((g) => byId.has(`examples/${g.id}`)).map((g) => (
+        <a class="card case-card" href={docHref(base, `examples/${g.id}`)}>
+          <Sigil kind={g.sigil} class="case-sigil" />
+          <span class="case-count">{casesByGroup[g.id] ?? 0}</span>
+          <strong>{titleOf(`examples/${g.id}`)}</strong>
+          <small>{g.text}</small>
+        </a>
+      ))
+    }
+    <a class="card case-card case-all" href={docHref(base, "examples/catalogue")}>
+      <Sigil kind="examples" class="case-sigil" />
+      <span class="case-count">{cases}</span>
+      <strong>The catalogue</strong>
+      <small>every case by group, with its rule and state</small>
+    </a>
+  </div>
+
+  <h2 class="home-h2" data-reveal><span class="h2-num">06</span> Browse the documentation</h2>
+  <div class="grid-cards doc-grid" data-stagger>
     {
       DOC_NAV.filter((s) => pages(s.items) > 0).map((section) => (
-        <section class={`card doc-card t-${section.tint}`} data-reveal>
+        <section class={`card doc-card t-${section.tint}`} data-sigil-wake>
           <p class="sidebar-heading">
+            <Sigil kind={section.sigil} class="nav-sigil" />
             {section.section}
             <span class="count">{pages(section.items)}</span>
           </p>
@@ -151,3 +217,28 @@ const pages = (items: string[]) => items.filter((id) => byId.has(id)).length;
     }
   </div>
 </Layout>
+
+<script>
+  // Console screenshot tabs: arrow keys move between tabs, as the WAI-ARIA tabs pattern asks.
+  const box = document.querySelector<HTMLElement>("[data-screens]");
+  if (box) {
+    const tabs = Array.from(box.querySelectorAll<HTMLButtonElement>("[role=tab]"));
+    const show = (i: number, focus = false) => {
+      tabs.forEach((t, k) => {
+        const on = k === i;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute("aria-controls") ?? "");
+        if (panel) panel.hidden = !on;
+      });
+      if (focus) tabs[i]?.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => show(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") show((i + 1) % tabs.length, true);
+        if (e.key === "ArrowLeft") show((i - 1 + tabs.length) % tabs.length, true);
+      });
+    });
+  }
+</script>

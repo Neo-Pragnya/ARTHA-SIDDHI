@@ -5,6 +5,8 @@ import process from "node:process";
 import { remarkDocLinks } from "./src/lib/remark-doc-links";
 import { remarkCallouts } from "./src/lib/remark-callouts";
 import { remarkMermaid } from "./src/lib/remark-mermaid";
+import { remarkFlowImages } from "./src/lib/remark-flow-images";
+import { docAssets } from "./src/lib/doc-assets";
 import { rehypeClassNames } from "./src/lib/rehype-class-names";
 
 const site = "https://neo-pragnya.github.io";
@@ -25,6 +27,7 @@ const sanitizeSchema = {
   attributes: {
     ...defaultSchema.attributes,
     blockquote: [...(defaultSchema.attributes?.blockquote ?? []), ["className", /^callout(-[a-z]+)?$/]],
+    img: [...(defaultSchema.attributes?.img ?? []), ["loading", "lazy"], ["decoding", "async"]],
     pre: [
       ...(defaultSchema.attributes?.pre ?? []),
       ["className", /^(astro-code|astro-code-themes|mermaid-src|github-(light|dark)|has-diff)$/],
@@ -41,11 +44,12 @@ export default defineConfig({
   site,
   base,
   trailingSlash: "always",
+  integrations: [docAssets()],
   markdown: {
     // Light and dark code themes; global.css switches between them with the site theme.
     shikiConfig: { themes: { light: "github-light", dark: "github-dark" }, defaultColor: false },
     processor: unified({
-      remarkPlugins: [remarkDocLinks, remarkCallouts, remarkMermaid],
+      remarkPlugins: [remarkFlowImages, remarkDocLinks, remarkCallouts, remarkMermaid],
       rehypePlugins: [rehypeClassNames, [rehypeSanitize, sanitizeSchema]],
     }),
   },

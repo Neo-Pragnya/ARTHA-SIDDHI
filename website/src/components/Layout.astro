@@ -1,7 +1,12 @@
 ---
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
+import "@fontsource-variable/instrument-sans/wght.css";
+import "@fontsource-variable/jetbrains-mono/wght.css";
 import "../styles/global.css";
 import "../styles/artha.css";
-import Mark from "./Mark.astro";
+import AmbientTape from "./AmbientTape.astro";
+import Sigil from "./Sigil.astro";
 import { NAV, site } from "../lib/site";
 
 interface Props {
@@ -25,6 +30,7 @@ const current = NAV.filter((n) => n.match && path.startsWith(href(n.match)))
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <title>{title === site.name ? `${site.name} — ${site.tagline}` : `${title} · ${site.name}`}</title>
@@ -32,23 +38,29 @@ const current = NAV.filter((n) => n.match && path.startsWith(href(n.match)))
     <link rel="stylesheet" href={`${base}motion-kit/motion-kit.css`} />
     <link rel="stylesheet" href={`${base}diagram-fx/diagram-fx.css`} />
     <script is:inline>
-      // Dark by default, like the console; the toggle stores "light" or "dark".
+      // Theme: the visitor's stored choice, else the system preference, else dark (the console's default).
+      // The toggle stores "light" or "dark". ?theme= forces one for screenshots; ?motion=static freezes motion.
       (() => {
         let theme = "dark";
+        const q = new URLSearchParams(location.search);
         try {
-          if (localStorage.getItem("site-theme") === "light") theme = "light";
+          const stored = localStorage.getItem("site-theme");
+          if (stored === "light" || stored === "dark") theme = stored;
+          else if (matchMedia("(prefers-color-scheme: light)").matches) theme = "light";
         } catch {}
+        const forced = q.get("theme");
+        if (forced === "light" || forced === "dark") theme = forced;
         document.documentElement.dataset.theme = theme;
-        if (new URLSearchParams(location.search).get("motion") === "static")
-          document.documentElement.classList.add("motion-static");
+        if (q.get("motion") === "static") document.documentElement.classList.add("motion-static");
       })();
     </script>
   </head>
   <body>
+    <AmbientTape />
     <a class="skip" href="#main">Skip to content</a>
     <header class="site-header">
       <a class="brand" href={base} aria-label={`${site.name} home`}>
-        <Mark class="brand-mark" />
+        <Sigil kind="mark" live class="brand-mark" />
         <span class="brand-text">{site.name}<small>{site.tagline}</small></span>
       </a>
       <nav class="top-nav" aria-label="Main">
@@ -59,7 +71,12 @@ const current = NAV.filter((n) => n.match && path.startsWith(href(n.match)))
             </a>
           ))
         }
-        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between dark and light theme">◐</button>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between dark and light theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <g class="tt-sun"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></g>
+            <path class="tt-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path>
+          </svg>
+        </button>
       </nav>
     </header>
     <div class="synthetic-strip" role="note">
@@ -70,7 +87,7 @@ const current = NAV.filter((n) => n.match && path.startsWith(href(n.match)))
       <slot />
     </main>
     <footer class="site-footer">
-      <span>{site.footer}</span>
+      <span class="footer-brand"><Sigil kind="mark" class="footer-mark" />{site.footer}</span>
       <span class="footer-links">
         {site.footerLinks.map((l) => <a href={href(l.href)}>{l.label}</a>)}
       </span>
@@ -78,32 +95,7 @@ const current = NAV.filter((n) => n.match && path.startsWith(href(n.match)))
     <script is:inline src={`${base}motion-kit/motion-kit.js`} defer></script>
     <script is:inline src={`${base}diagram-fx/diagram-fx.js`} defer></script>
     <script>
-      document.getElementById("theme-toggle")?.addEventListener("click", () => {
-        const root = document.documentElement;
-        const next = root.dataset.theme === "light" ? "dark" : "light";
-        root.dataset.theme = next;
-        try {
-          localStorage.setItem("site-theme", next);
-        } catch {}
-      });
-      for (const pre of document.querySelectorAll<HTMLPreElement>("pre")) {
-        if (pre.matches(".mermaid-src") || pre.closest(".mermaid-diagram")) continue;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "copy";
-        btn.textContent = "Copy";
-        btn.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(pre.innerText.replace(/\n?Cop(y|ied)$/, ""));
-            btn.textContent = "Copied";
-          } catch {
-            btn.textContent = "Select & copy";
-          }
-          setTimeout(() => (btn.textContent = "Copy"), 1500);
-        });
-        pre.classList.add("has-copy");
-        pre.append(btn);
-      }
+      import "../scripts/site";
     </script>
   </body>
 </html>

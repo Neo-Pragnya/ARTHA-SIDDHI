@@ -1,0 +1,213 @@
+---
+// The pipeline as a living flow. A packet travels the stages in the order the kernel runs them, labelled with what
+// each stage passes on (bars → features → candidates → P(target) → plan → sized plan → approved → fills → R); the
+// stage it has reached lights up and its sigil moves. Every third cycle the risk gate rejects the plan: the packet
+// takes the dashed red branch instead, because a gate that never says no is not a gate.
+// Hover or focus a stage to stop the loop on it; leave to resume. Reduced motion / ?motion=static: a still track.
+import Sigil, { type SigilKind } from "./Sigil.astro";
+import type { Tint } from "../lib/site";
+
+interface Stage {
+  stage: string;
+  text: string;
+  href: string;
+  sigil: SigilKind;
+  tint: Tint;
+  passes: string;
+}
+interface Props {
+  stages: Stage[];
+}
+const { stages } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const href = (h: string) => (/^https?:/.test(h) ? h : `${base}${h.replace(/^\//, "")}`);
+const gate = stages.findIndex((s) => s.sigil === "risk");
+---
+
+<section class="pflow" data-pflow aria-label="The pipeline, stage by stage">
+  <svg class="pflow-track" aria-hidden="true" focusable="false"></svg>
+  <ol class="pflow-stages">
+    {
+      stages.map((s, i) => (
+        <li class={`pflow-stage t-${s.tint}`} data-i={i} data-passes={s.passes} style={`--i:${i}`}>
+          <a href={href(s.href)} class="pflow-card">
+            <Sigil kind={s.sigil} class="pflow-sigil" />
+            <span class="pflow-num">{String(i + 1).padStart(2, "0")}</span>
+            <strong>{s.stage}</strong>
+            <small>{s.text}</small>
+          </a>
+        </li>
+      ))
+    }
+    <li class="pflow-reject" data-gate={gate} aria-label="Rejected plans">
+      <span class="pflow-x" aria-hidden="true">✕</span>
+      <span><strong>Rejected</strong><small>every failed check recorded; nothing reserved</small></span>
+    </li>
+  </ol>
+  <div class="pflow-packet" aria-hidden="true"><i></i><span></span></div>
+  <p class="pflow-caption" aria-hidden="true"><b>▶</b> <span></span></p>
+</section>
+
+<script>
+  const sec = document.querySelector<HTMLElement>("[data-pflow]");
+  if (sec) {
+    const root = document.documentElement;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches || root.classList.contains("motion-static");
+    const svg = sec.querySelector<SVGSVGElement>(".pflow-track")!;
+    const items = Array.from(sec.querySelectorAll<HTMLElement>(".pflow-stage"));
+    const reject = sec.querySelector<HTMLElement>(".pflow-reject")!;
+    const gate = Number(reject.dataset.gate);
+    const packet = sec.querySelector<HTMLElement>(".pflow-packet")!;
+    const plabel = packet.querySelector("span")!;
+    const caption = sec.querySelector<HTMLElement>(".pflow-caption span")!;
+    const NS = "http://www.w3.org/2000/svg";
+    let segs: SVGPathElement[] = [];
+    let rejSeg: SVGPathElement | null = null;
+
+    // A segment joins the facing edges of two cards: side by side in a row, or bottom-to-top across rows.
+    function edgePath(a: DOMRect, b: DOMRect, o: DOMRect) {
+      const ax = a.left - o.left, ay = a.top - o.top, bx = b.left - o.left, by = b.top - o.top;
+      const sameRow = Math.abs(ay - by) < a.height * 0.5;
+      if (sameRow) {
+        const y = ay + a.height / 2;
+        const ltr = bx > ax;
+        const x1 = ltr ? ax + a.width : ax;
+        const x2 = ltr ? bx : bx + b.width;
+        return `M${x1},${y} L${x2},${by + b.height / 2}`;
+      }
+      const x1 = ax + a.width / 2, y1 = ay + a.height, x2 = bx + b.width / 2, y2 = by;
+      const ym = (y1 + y2) / 2;
+      return `M${x1},${y1} L${x1},${ym} L${x2},${ym} L${x2},${y2}`;
+    }
+
+    function layout() {
+      const o = sec!.getBoundingClientRect();
+      svg.setAttribute("viewBox", `0 0 ${o.width} ${o.height}`);
+      svg.setAttribute("width", String(o.width));
+      svg.setAttribute("height", String(o.height));
+      svg.replaceChildren();
+      segs = [];
+      const rects = items.map((el) => el.getBoundingClientRect());
+      for (let i = 0; i < items.length - 1; i++) {
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", edgePath(rects[i]!, rects[i + 1]!, o));
+        p.setAttribute("class", "pflow-seg");
+        svg.append(p);
+        segs.push(p);
+      }
+      const g = rects[gate]!, r = reject.getBoundingClientRect();
+      rejSeg = document.createElementNS(NS, "path");
+      rejSeg.setAttribute("d", edgePath(g, r, o));
+      rejSeg.setAttribute("class", "pflow-seg pflow-seg-reject");
+      svg.append(rejSeg);
+    }
+
+    const light = (i: number | null, rejected = false) => {
+      items.forEach((el, k) => el.classList.toggle("is-on", k === i));
+      reject.classList.toggle("is-on", rejected);
+      if (i !== null) {
+        const el = items[i]!;
+        caption.textContent = `${el.querySelector("strong")?.textContent}: ${el.querySelector("small")?.textContent}`;
+      } else if (rejected) caption.textContent = "Rejected by the risk gate: the decision lists all 27 checks with their values and limits.";
+    };
+
+    layout();
+    new ResizeObserver(() => layout()).observe(sec);
+    if (still) {
+      sec.classList.add("is-still");
+    } else {
+      let cycle = 0;
+      let stage = 0;
+      let mode: "dwell" | "move" = "dwell";
+      let t0 = performance.now();
+      let held: number | null = null;
+      let visible = true;
+      let running = false;
+      let onReject = false;
+      const DWELL = 1100, MOVE = 650;
+
+      const place = (path: SVGPathElement, k: number) => {
+        const len = path.getTotalLength();
+        const pt = path.getPointAtLength(len * k);
+        packet.style.transform = `translate(${pt.x}px, ${pt.y}px)`;
+      };
+
+      const frame = (t: number) => {
+        if (!visible || held !== null) {
+          running = false;
+          return;
+        }
+        const dt = t - t0;
+        if (mode === "dwell") {
+          packet.classList.remove("is-moving");
+          if (onReject) light(null, true);
+          else light(stage);
+          if (dt > DWELL) {
+            if (onReject || stage === items.length - 1) {
+              onReject = false;
+              stage = 0;
+              cycle++;
+              t0 = t;
+            } else {
+              mode = "move";
+              t0 = t;
+              const rejectNow = stage === gate && cycle % 3 === 2;
+              plabel.textContent = rejectNow ? "rejected" : items[stage]!.dataset.passes ?? "";
+              packet.classList.toggle("is-reject", rejectNow);
+              (rejectNow ? rejSeg! : segs[stage]!).classList.add("is-hot");
+            }
+          }
+        } else {
+          const rejectNow = packet.classList.contains("is-reject");
+          const path = rejectNow ? rejSeg! : segs[stage]!;
+          packet.classList.add("is-moving");
+          const k = Math.min(1, dt / MOVE);
+          place(path, 1 - Math.pow(1 - k, 2));
+          if (k >= 1) {
+            path.classList.remove("is-hot");
+            mode = "dwell";
+            t0 = t;
+            if (rejectNow) onReject = true;
+            else stage++;
+          }
+        }
+        requestAnimationFrame(frame);
+      };
+      const start = () => {
+        if (running) return;
+        running = true;
+        requestAnimationFrame(frame);
+      };
+
+      items.forEach((el, k) => {
+        const hold = () => {
+          held = k;
+          packet.classList.remove("is-moving");
+          segs.forEach((s) => s.classList.remove("is-hot"));
+          light(k);
+        };
+        const release = () => {
+          if (held !== k) return;
+          held = null;
+          stage = k;
+          mode = "dwell";
+          onReject = false;
+          t0 = performance.now();
+          start();
+        };
+        el.addEventListener("pointerenter", hold);
+        el.addEventListener("pointerleave", release);
+        el.addEventListener("focusin", hold);
+        el.addEventListener("focusout", release);
+      });
+      new IntersectionObserver((entries) => {
+        visible = entries.some((e) => e.isIntersecting);
+        if (visible) {
+          t0 = performance.now();
+          start();
+        }
+      }).observe(sec);
+      start();
+    }
+  }
+</script>

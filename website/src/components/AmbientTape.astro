@@ -1,0 +1,122 @@
+---
+// The ambient background of every page: a quiet "tape". A faint price trace scrolls slowly along the bottom edge and
+// prints appear and fade at the margins, the way trades print on a tape. It stays at the edges (the centre column,
+// where text sits, is left empty), runs at a low frame rate, pauses when the tab is hidden, and draws one still
+// frame under prefers-reduced-motion or ?motion=static. Decorative only.
+---
+
+<canvas class="ambient-tape" aria-hidden="true"></canvas>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>("canvas.ambient-tape");
+  const ctx = canvas?.getContext("2d");
+  if (canvas && ctx) {
+    const root = document.documentElement;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches || root.classList.contains("motion-static");
+    let w = 0;
+    let h = 0;
+    let ink = "#8c9bff";
+    let up = "#4cc38a";
+    let down = "#ff7b72";
+    let s = 7;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const trace: number[] = [];
+    let level = 0;
+    type Print = { x: number; y: number; hgt: number; up: boolean; born: number };
+    const prints: Print[] = [];
+
+    const colors = () => {
+      const cs = getComputedStyle(root);
+      ink = cs.getPropertyValue("--accent").trim() || ink;
+      up = cs.getPropertyValue("--ok").trim() || up;
+      down = cs.getPropertyValue("--deny").trim() || down;
+    };
+    const resize = () => {
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      w = innerWidth;
+      h = innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      while (trace.length < Math.ceil(w / 6) + 2) {
+        level += (rnd() - 0.5) * 6 - level * 0.02;
+        trace.push(level);
+      }
+      draw(performance.now());
+    };
+    // Margins only: 0 in the content column, rising towards the edges.
+    const edge = (x: number) => {
+      const m = Math.min(x, w - x) / w;
+      return m < 0.1 ? 1 : m < 0.2 ? 1 - (m - 0.1) / 0.1 : 0;
+    };
+    const spawn = (t: number) => {
+      const left = rnd() < 0.5;
+      const x = left ? rnd() * w * 0.12 : w - rnd() * w * 0.12;
+      prints.push({ x, y: h * (0.2 + rnd() * 0.65), hgt: 6 + rnd() * 22, up: rnd() < 0.5, born: t });
+      if (prints.length > 26) prints.shift();
+    };
+    function draw(t: number) {
+      ctx!.clearRect(0, 0, w, h);
+      // the trace along the bottom
+      const base = h - 46;
+      ctx!.lineWidth = 1.2;
+      ctx!.strokeStyle = ink;
+      ctx!.globalAlpha = 0.16;
+      ctx!.beginPath();
+      trace.forEach((v, i) => ctx!.lineTo(i * 6, base + v));
+      ctx!.stroke();
+      // prints in the margins
+      for (const p of prints) {
+        const age = (t - p.born) / 4200;
+        if (age > 1) continue;
+        const a = Math.sin(Math.PI * age) * 0.28 * edge(p.x);
+        if (a <= 0.005) continue;
+        ctx!.globalAlpha = a;
+        ctx!.strokeStyle = p.up ? up : down;
+        ctx!.lineWidth = 2;
+        ctx!.beginPath();
+        ctx!.moveTo(p.x, p.y);
+        ctx!.lineTo(p.x, p.y - p.hgt);
+        ctx!.stroke();
+      }
+      ctx!.globalAlpha = 1;
+    }
+    colors();
+    resize();
+    addEventListener("resize", resize);
+    new MutationObserver(() => {
+      colors();
+      draw(performance.now());
+    }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    if (still) {
+      const t = performance.now();
+      for (let i = 0; i < 14; i++) {
+        spawn(t - i * 250);
+      }
+      draw(t);
+    } else {
+      let last = 0;
+      let lastSpawn = 0;
+      const loop = (t: number) => {
+        if (document.hidden) return;
+        if (t - last > 66) {
+          last = t;
+          if (t - lastSpawn > 520) {
+            lastSpawn = t;
+            spawn(t);
+          }
+          // the tape moves one step every few frames
+          if (Math.floor(t / 260) !== Math.floor((t - 66) / 260)) {
+            trace.shift();
+            level += (rnd() - 0.5) * 6 - level * 0.02;
+            trace.push(level);
+          }
+          draw(t);
+        }
+        requestAnimationFrame(loop);
+      };
+      document.addEventListener("visibilitychange", () => !document.hidden && requestAnimationFrame(loop));
+      requestAnimationFrame(loop);
+    }
+  }
+</script>

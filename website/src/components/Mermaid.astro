@@ -3,6 +3,8 @@
 // - Lazy: Mermaid (a large chunk) loads only when the first diagram nears the viewport.
 // - Themed from CSS tokens (--mmd-*, falling back to the site palette), and re-rendered when the theme toggles.
 // - Click "Expand" for a full-screen view. If a diagram fails, its source is shown with a note.
+// - Legible at any page width (WP-48): diagrams render at their natural size with 15 px text and are never shrunk
+//   below 80 % of it; a wider one scrolls sideways inside its frame (with a hint) instead of turning into a thumbnail.
 // - Until it renders, the block shows a shimmering placeholder instead of raw source. Without JS, the source shows.
 ---
 
@@ -27,8 +29,12 @@
       theme: "base",
       darkMode: dark(),
       fontFamily: token("--font", "Inter, ui-sans-serif, system-ui, sans-serif"),
+      flowchart: { useMaxWidth: false, nodeSpacing: 34, rankSpacing: 44, padding: 10, wrappingWidth: 190, curve: "basis" },
+      state: { useMaxWidth: false },
+      sequence: { useMaxWidth: false },
       themeVariables: {
         fontFamily: token("--font", "Inter, ui-sans-serif, system-ui, sans-serif"),
+        fontSize: "15px",
         background: token("--surface", "#ffffff"),
         primaryColor: token("--mmd-node", "#fff6c7"),
         primaryBorderColor: token("--mmd-border", "#ffd84d"),
@@ -68,6 +74,24 @@
   // Mermaid's render() isn't safe to run concurrently: chain every render.
   const enqueue = (job: () => Promise<unknown>) => (queue = queue.then(job, job));
 
+  // Fit: natural size when it fits; otherwise shrink to the frame down to MIN_SCALE, then scroll sideways.
+  const MIN_SCALE = 0.8;
+  function fit(figure: HTMLElement) {
+    const svg = figure.querySelector<SVGSVGElement>("svg");
+    if (!svg) return;
+    const vb = svg.viewBox.baseVal;
+    const natural = vb && vb.width ? vb.width : svg.getBoundingClientRect().width;
+    const ratio = vb && vb.width ? vb.height / vb.width : 0;
+    const avail = figure.clientWidth - 28;
+    const width = natural <= avail ? natural : Math.max(avail, natural * MIN_SCALE);
+    svg.style.width = `${Math.round(width)}px`;
+    svg.style.maxWidth = "none";
+    if (ratio) svg.style.height = `${Math.round(width * ratio)}px`;
+    figure.classList.toggle("is-wide", width > avail + 1);
+  }
+  const fitAll = () => document.querySelectorAll<HTMLElement>("figure.mermaid-diagram").forEach(fit);
+  addEventListener("resize", () => requestAnimationFrame(fitAll));
+
   // Lets enhancers (e.g. living-diagrams' diagram-fx.js) wire up hover effects once a diagram exists.
   const announce = (figure: HTMLElement) =>
     figure.dispatchEvent(new CustomEvent("diagram:rendered", { bubbles: true, detail: { svg: figure.querySelector("svg") } }));
@@ -83,8 +107,12 @@
     expand.textContent = "Expand";
     expand.setAttribute("aria-label", "Expand diagram");
     expand.addEventListener("click", () => openDialog(figure));
-    figure.append(expand);
+    const hint = document.createElement("span");
+    hint.className = "mermaid-hint";
+    hint.textContent = "Scroll sideways, or Expand";
+    figure.append(expand, hint);
     pre.replaceWith(figure);
+    fit(figure);
     announce(figure);
     return figure;
   }
@@ -105,6 +133,7 @@
       else {
         target.querySelector("svg")?.remove();
         target.insertAdjacentHTML("afterbegin", svg);
+        fit(target);
         announce(target);
       }
     } catch (error) {

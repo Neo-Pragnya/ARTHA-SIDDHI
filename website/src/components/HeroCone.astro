@@ -1,0 +1,392 @@
+---
+// The landing hero's instrument: an ILLUSTRATION, not market data and not a result.
+// A seeded random walk is drawn minute by minute up to "now"; the probability cone opens there (50 % and 90 % bands
+// from the walk's own trailing volatility) with a target at +2R and a stop at −1R; the walk then runs on until it
+// reaches the target, the stop or the time limit, says which, and starts again from a new seed.
+// Hover (or touch) the chart to move "now": the walk is cut there and the cone re-forms from what came before.
+// Keyboard: focus the figure and use ← → to move "now", Escape to resume.
+// Under prefers-reduced-motion or ?motion=static it draws one still frame (walk, cone, levels) and never loops.
+---
+
+<figure class="hero-cone" aria-labelledby="hero-cone-cap">
+  <canvas class="hero-cone-canvas" aria-hidden="true"></canvas>
+  <figcaption id="hero-cone-cap" class="hero-cone-cap">
+    <span class="badge">ILLUSTRATION</span>
+    <span>A seeded random walk, not market data and not a result. Move the pointer over it to move “now”.</span>
+  </figcaption>
+</figure>
+
+<script>
+  const fig = document.querySelector<HTMLElement>(".hero-cone");
+  const canvas = fig?.querySelector<HTMLCanvasElement>("canvas");
+  const ctx = canvas?.getContext("2d");
+  if (fig && canvas && ctx) {
+    const root = document.documentElement;
+    const still =
+      matchMedia("(prefers-reduced-motion: reduce)").matches || root.classList.contains("motion-static");
+    const N = 260; // minutes on the axis
+    const NOW = 168; // default "now"
+    const MIN_NOW = 70;
+    const MAX_NOW = N - 36;
+    let seed = still ? 2026 : 1000 + Math.floor(Math.random() * 9000);
+    let path: number[] = [];
+    let w = 0;
+    let h = 0;
+    let colors: Record<string, string> = {};
+    let phase: "draw" | "open" | "run" | "hold" = "draw";
+    let t0 = 0;
+    let shown = 0; // points revealed
+    let now = NOW;
+    let manual = false;
+    let outcome: { kind: "target" | "stop" | "timeout"; at: number } | null = null;
+    let visible = true;
+    let running = false;
+    const start = () => {
+      if (running || still) return;
+      running = true;
+      requestAnimationFrame(frame);
+    };
+
+    const rng = (s: number) => () => {
+      s |= 0;
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const gauss = (r: () => number) => {
+      const u = Math.max(1e-9, r());
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r());
+    };
+
+    function makePath() {
+      const r = rng(seed);
+      const sigma = 0.0011 + r() * 0.0009;
+      const drift = (r() - 0.5) * 0.00012;
+      let lp = Math.log(100);
+      let vol = sigma;
+      path = [100];
+      for (let i = 1; i < N; i++) {
+        vol = 0.94 * vol + 0.06 * sigma * (0.6 + r() * 0.9); // a little volatility clustering
+        lp += drift + vol * gauss(r);
+        path.push(Math.exp(lp));
+      }
+    }
+
+    function readColors() {
+      const cs = getComputedStyle(root);
+      const v = (n: string, f: string) => cs.getPropertyValue(n).trim() || f;
+      colors = {
+        ink: v("--ink", "#e5e9f0"),
+        muted: v("--muted", "#a1abb9"),
+        faint: v("--faint", "#8592a3"),
+        line: v("--line", "#232c3a"),
+        accent: v("--accent", "#8c9bff"),
+        ok: v("--ok", "#4cc38a"),
+        deny: v("--deny", "#ff7b72"),
+        now: v("--amber", "#e8b45a"),
+        mono: v("--mono", "monospace"),
+      };
+    }
+
+    // The chart lives on the right on wide screens and along the bottom on narrow ones, away from the text.
+    const rect = () => {
+      const wide = w >= 900;
+      return wide
+        ? { x: Math.max(w * 0.56, 650), y: h * 0.14, w: w - Math.max(w * 0.56, 650) - w * 0.035, h: h * 0.68 }
+        : { x: w * 0.05, y: h - Math.min(250, h * 0.4), w: w * 0.9, h: Math.min(210, h * 0.33) };
+    };
+
+    function trailingSigma(at: number) {
+      const n = Math.min(60, at - 1);
+      let s = 0;
+      for (let i = at - n + 1; i <= at; i++) {
+        const r = Math.log(path[i]! / path[i - 1]!);
+        s += r * r;
+      }
+      return Math.sqrt(s / Math.max(1, n));
+    }
+
+    function levels(at: number) {
+      const p0 = path[at]!;
+      const sig = trailingSigma(at);
+      const H = N - 1 - at;
+      const R = p0 * sig * Math.sqrt(H / 4);
+      return { p0, sig, H, R, target: p0 + 2 * R, stop: p0 - R };
+    }
+
+    function resize() {
+      const b = fig!.getBoundingClientRect();
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      w = b.width;
+      h = b.height;
+      canvas!.width = Math.max(1, Math.round(w * dpr));
+      canvas!.height = Math.max(1, Math.round(h * dpr));
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function draw(openK = 1) {
+      ctx!.clearRect(0, 0, w, h);
+      if (!path.length) return;
+      const r = rect();
+      const L = levels(now);
+      // y scale covers the visible walk and the cone
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 0; i < N; i++) {
+        lo = Math.min(lo, path[i]!);
+        hi = Math.max(hi, path[i]!);
+      }
+      lo = Math.min(lo, L.stop - L.R * 0.6, L.p0 * Math.exp(-1.645 * L.sig * Math.sqrt(L.H)));
+      hi = Math.max(hi, L.target + L.R * 0.6, L.p0 * Math.exp(1.645 * L.sig * Math.sqrt(L.H)));
+      const X = (i: number) => r.x + (i / (N - 1)) * r.w;
+      const Y = (p: number) => r.y + r.h - ((p - lo) / (hi - lo)) * r.h;
+
+      // quiet grid: minute ticks every 30, five price lines
+      ctx!.lineWidth = 1;
+      ctx!.strokeStyle = colors.line!;
+      ctx!.globalAlpha = 0.9;
+      for (let k = 0; k <= 4; k++) {
+        const y = r.y + (k / 4) * r.h;
+        ctx!.beginPath();
+        ctx!.moveTo(r.x, y);
+        ctx!.lineTo(r.x + r.w, y);
+        ctx!.stroke();
+      }
+      for (let i = 0; i < N; i += 30) {
+        ctx!.beginPath();
+        ctx!.moveTo(X(i), r.y + r.h);
+        ctx!.lineTo(X(i), r.y + r.h + 5);
+        ctx!.stroke();
+      }
+      ctx!.globalAlpha = 1;
+
+      const nowX = X(now);
+      const nowY = Y(L.p0);
+      const past = Math.min(shown, now);
+
+      // the cone (90 % and 50 %) opens from now
+      if (shown >= now && openK > 0) {
+        const band = (z: number, alpha: number) => {
+          ctx!.beginPath();
+          for (let k = 0; k <= L.H; k++) ctx!.lineTo(X(now + k * openK), Y(L.p0 * Math.exp(z * L.sig * Math.sqrt(k))));
+          for (let k = L.H; k >= 0; k--) ctx!.lineTo(X(now + k * openK), Y(L.p0 * Math.exp(-z * L.sig * Math.sqrt(k))));
+          ctx!.closePath();
+          ctx!.fillStyle = colors.accent!;
+          ctx!.globalAlpha = alpha;
+          ctx!.fill();
+          ctx!.globalAlpha = 1;
+        };
+        band(1.645, 0.12);
+        band(0.674, 0.16);
+        // target and stop
+        const lvl = (p: number, c: string, label: string) => {
+          ctx!.setLineDash([6, 5]);
+          ctx!.strokeStyle = c;
+          ctx!.lineWidth = 1.4;
+          ctx!.beginPath();
+          ctx!.moveTo(nowX, Y(p));
+          ctx!.lineTo(nowX + (r.x + r.w - nowX) * openK, Y(p));
+          ctx!.stroke();
+          ctx!.setLineDash([]);
+          ctx!.fillStyle = c;
+          ctx!.font = `600 11px ${colors.mono}`;
+          ctx!.textAlign = "right";
+          ctx!.globalAlpha = openK;
+          ctx!.fillText(label, r.x + r.w, Y(p) - 6);
+          ctx!.globalAlpha = 1;
+        };
+        lvl(L.target, colors.ok!, "target +2R");
+        lvl(L.stop, colors.deny!, "stop −1R");
+      }
+
+      // the walk up to now, fading in from the left edge
+      const grad = ctx!.createLinearGradient(r.x, 0, r.x + r.w * 0.25, 0);
+      grad.addColorStop(0, "transparent");
+      grad.addColorStop(1, colors.ink!);
+      ctx!.strokeStyle = grad;
+      ctx!.lineWidth = 1.8;
+      ctx!.lineJoin = "round";
+      ctx!.beginPath();
+      for (let i = 0; i <= past; i++) ctx!.lineTo(X(i), Y(path[i]!));
+      ctx!.stroke();
+
+      // after now: the walk runs into the cone
+      if (shown > now) {
+        const c = outcome?.kind === "target" ? colors.ok : outcome?.kind === "stop" ? colors.deny : colors.ink;
+        ctx!.strokeStyle = c!;
+        ctx!.lineWidth = 2;
+        ctx!.beginPath();
+        for (let i = now; i <= shown; i++) ctx!.lineTo(X(i), Y(path[i]!));
+        ctx!.stroke();
+        const tip = Math.min(shown, N - 1);
+        ctx!.fillStyle = c!;
+        ctx!.beginPath();
+        ctx!.arc(X(tip), Y(path[tip]!), 3, 0, Math.PI * 2);
+        ctx!.fill();
+      }
+
+      // now
+      if (shown >= now || manual) {
+        ctx!.strokeStyle = colors.now!;
+        ctx!.setLineDash([2, 4]);
+        ctx!.lineWidth = 1.2;
+        ctx!.beginPath();
+        ctx!.moveTo(nowX, r.y - 8);
+        ctx!.lineTo(nowX, r.y + r.h);
+        ctx!.stroke();
+        ctx!.setLineDash([]);
+        ctx!.fillStyle = colors.now!;
+        ctx!.font = `600 11px ${colors.mono}`;
+        ctx!.textAlign = "center";
+        ctx!.fillText(manual ? "now (you)" : "now", nowX, r.y - 12);
+        ctx!.beginPath();
+        ctx!.arc(nowX, nowY, 4.2, 0, Math.PI * 2);
+        ctx!.fill();
+      } else {
+        const tip = past;
+        ctx!.fillStyle = colors.ink!;
+        ctx!.beginPath();
+        ctx!.arc(X(tip), Y(path[tip]!), 2.6, 0, Math.PI * 2);
+        ctx!.fill();
+      }
+
+      // footer: what this is, and the outcome of this illustration
+      ctx!.font = `500 10.5px ${colors.mono}`;
+      ctx!.fillStyle = colors.faint!;
+      ctx!.textAlign = "left";
+      ctx!.fillText(`illustration · random walk · seed ${seed}`, r.x, r.y + r.h + 20);
+      if (outcome) {
+        const label =
+          outcome.kind === "target" ? "target hit · +2R" : outcome.kind === "stop" ? "stop hit · −1R" : "time limit · last price";
+        ctx!.textAlign = "right";
+        ctx!.fillStyle = outcome.kind === "target" ? colors.ok! : outcome.kind === "stop" ? colors.deny! : colors.muted!;
+        ctx!.font = `600 11px ${colors.mono}`;
+        ctx!.fillText(`${label} · ${outcome.at} min`, r.x + r.w, r.y + r.h + 20);
+      }
+    }
+
+    function restart(newSeed: boolean) {
+      if (newSeed) seed = 1000 + ((seed * 48271) % 9000);
+      makePath();
+      now = NOW;
+      shown = 0;
+      outcome = null;
+      phase = "draw";
+      t0 = performance.now();
+    }
+
+    function frame(t: number) {
+      if (!visible || manual) {
+        running = false;
+        return;
+      }
+      const dt = t - t0;
+      if (phase === "draw") {
+        shown = Math.min(now, Math.floor(dt / 16));
+        draw(0);
+        if (shown >= now) {
+          phase = "open";
+          t0 = t;
+        }
+      } else if (phase === "open") {
+        const k = Math.min(1, dt / 700);
+        draw(1 - Math.pow(1 - k, 3));
+        if (k >= 1) {
+          phase = "run";
+          t0 = t;
+        }
+      } else if (phase === "run") {
+        const L = levels(now);
+        const next = Math.min(N - 1, now + Math.floor(dt / 45));
+        for (let i = Math.max(shown, now) + 1; i <= next && !outcome; i++) {
+          shown = i;
+          if (path[i]! >= L.target) outcome = { kind: "target", at: i - now };
+          else if (path[i]! <= L.stop) outcome = { kind: "stop", at: i - now };
+          else if (i === N - 1) outcome = { kind: "timeout", at: i - now };
+        }
+        draw();
+        if (outcome) {
+          phase = "hold";
+          t0 = t;
+        }
+      } else if (phase === "hold") {
+        draw();
+        if (dt > 2600) restart(true);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function setNowFromX(clientX: number) {
+      const b = canvas!.getBoundingClientRect();
+      const r = rect();
+      const i = Math.round(((clientX - b.left - r.x) / r.w) * (N - 1));
+      now = Math.max(MIN_NOW, Math.min(MAX_NOW, i));
+      shown = now;
+      outcome = null;
+      draw();
+    }
+
+    function enterManual() {
+      if (still) return;
+      manual = true;
+    }
+    function leaveManual() {
+      if (!manual) return;
+      manual = false;
+      restart(false);
+      start();
+    }
+
+    readColors();
+    makePath();
+    new ResizeObserver(resize).observe(fig);
+    new MutationObserver(() => {
+      readColors();
+      draw();
+    }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+
+    if (still) {
+      shown = now;
+      draw();
+    } else {
+      fig.addEventListener("pointermove", (e) => {
+        const b = canvas.getBoundingClientRect();
+        const r = rect();
+        const inside = e.clientX - b.left >= r.x - 10 && e.clientY - b.top >= r.y - 30 && e.clientY - b.top <= r.y + r.h + 30;
+        if (inside) {
+          enterManual();
+          setNowFromX(e.clientX);
+        } else leaveManual();
+      });
+      fig.addEventListener("pointerleave", leaveManual);
+      fig.tabIndex = 0;
+      fig.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          manual = true;
+          now = Math.max(MIN_NOW, Math.min(MAX_NOW, now + (e.key === "ArrowLeft" ? -5 : 5)));
+          shown = now;
+          outcome = null;
+          draw();
+        } else if (e.key === "Escape") leaveManual();
+      });
+      fig.addEventListener("blur", leaveManual);
+      new IntersectionObserver((entries) => {
+        const was = visible;
+        visible = entries.some((en) => en.isIntersecting);
+        if (visible && !was && !manual) {
+          t0 = performance.now() - (phase === "draw" ? shown * 16 : 0);
+          start();
+        }
+      }).observe(fig);
+      document.addEventListener("visibilitychange", () => {
+        visible = !document.hidden;
+        if (visible && !manual) start();
+      });
+      restart(false);
+      start();
+    }
+  }
+</script>

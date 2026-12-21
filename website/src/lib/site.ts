@@ -34,6 +34,8 @@ export const NAV: { label: string; href: string; match?: string }[] = [
   { label: "GitHub ↗", href: "https://github.com/Neo-Pragnya/ARTHA-SIDDHI" },
 ];
 
+import type { SigilKind } from "../components/Sigil.astro";
+
 /** Tints map to the console's bucket colours in artha.css. */
 export type Tint = "coral" | "lemon" | "lime" | "teal" | "lilac" | "sky" | "pink";
 
@@ -41,20 +43,21 @@ export type Tint = "coral" | "lemon" | "lime" | "teal" | "lilac" | "sky" | "pink
  * Documentation sidebar: section → doc ids (paths under docs/ without .md). Docs not listed appear under "More".
  * A listed id whose file does not exist is skipped.
  */
-export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: Tint }[] = [
-  { section: "Overview", items: ["README"], shapes: "", tint: "sky" },
+export const DOC_NAV: { section: string; items: string[]; sigil: SigilKind; tint: Tint }[] = [
+  { section: "Overview", items: ["README"], sigil: "overview", tint: "sky" },
   {
     section: "Guides",
     items: [
       "guides/getting-started",
       "guides/concepts",
+      "guides/walkthroughs",
       "guides/console-tour",
       "guides/configuration",
       "guides/backtesting",
       "guides/debugging",
       "guides/glossary",
     ],
-    shapes: "",
+    sigil: "guides",
     tint: "lime",
   },
   {
@@ -78,7 +81,7 @@ export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: 
       "examples/evaluation",
       "examples/time",
     ],
-    shapes: "",
+    sigil: "examples",
     tint: "pink",
   },
   {
@@ -99,10 +102,10 @@ export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: 
       "13-testing-and-gates",
       "14-roadmap",
     ],
-    shapes: "",
+    sigil: "spec",
     tint: "lilac",
   },
-  { section: "Decisions", items: ["adr/README"], shapes: "", tint: "teal" },
+  { section: "Decisions", items: ["adr/README"], sigil: "decisions", tint: "teal" },
   {
     section: "Plan",
     items: [
@@ -115,7 +118,7 @@ export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: 
       "plan/wp-47-honest-probabilities",
       "plan/wp-46-case-library",
     ],
-    shapes: "",
+    sigil: "plan",
     tint: "lemon",
   },
   {
@@ -153,8 +156,9 @@ export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: 
       "plan/reports/wp-46b",
       "plan/reports/wp-46c",
       "plan/reports/wp-45",
+      "plan/reports/wp-48",
     ],
-    shapes: "",
+    sigil: "records",
     tint: "sky",
   },
   {
@@ -175,7 +179,7 @@ export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: 
       "research/11-api-spec",
       "research/12-roadmap-and-testing",
     ],
-    shapes: "",
+    sigil: "research",
     tint: "coral",
   },
 ];
@@ -187,6 +191,7 @@ export const DOC_TITLES: Record<string, string> = {
   "research/README": "About the research notes",
   "guides/getting-started": "Getting started",
   "guides/concepts": "Concepts",
+  "guides/walkthroughs": "Walkthroughs",
   "guides/console-tour": "Console tour",
   "guides/configuration": "Configuration",
   "guides/backtesting": "Backtesting",
@@ -247,80 +252,79 @@ export const DOC_TITLES: Record<string, string> = {
   "research/12-roadmap-and-testing": "12 · Roadmap and testing",
 };
 
-/** The pipeline strip on the landing page: one stage per specification page. */
-export const PIPELINE: { stage: string; text: string; href: string }[] = [
-  { stage: "Market", text: "Seeded synthetic bars, quotes, halts, catalysts", href: "docs/05-mock-market/" },
-  { stage: "Features", text: "Streaming indicators on completed bars", href: "docs/06-features-and-screener/" },
-  { stage: "Screener", text: "Eligibility, ranking, rejection reasons", href: "docs/06-features-and-screener/#6-screener" },
-  { stage: "Inference", text: "Volatility, regime, day type, P(target)", href: "docs/07-siddhi-inference/" },
-  { stage: "Strategies", text: "Plans or recorded abstentions", href: "docs/08-strategies-and-plans/" },
-  { stage: "Allocation", text: "Sizing against cash, caps and buckets", href: "docs/09-portfolio-and-risk/#4-sizing-and-allocation" },
-  { stage: "Risk gate", text: "27 deterministic checks, every time", href: "docs/09-portfolio-and-risk/#5-risk-gate" },
-  { stage: "Paper broker", text: "Conservative fills, costs, T+1 cash", href: "docs/10-paper-execution/" },
-  { stage: "Evaluation", text: "R, calibration, deflated Sharpe", href: "docs/11-evaluation-and-backtest/" },
+/** The living pipeline on the landing page: one stage per specification page, with what it passes on. */
+export const PIPELINE: { stage: string; text: string; href: string; sigil: SigilKind; tint: Tint; passes: string }[] = [
+  { stage: "Market", text: "Seeded synthetic bars, quotes, halts, catalysts", href: "docs/05-mock-market/", sigil: "market", tint: "sky", passes: "bars" },
+  { stage: "Features", text: "Streaming indicators on completed bars", href: "docs/06-features-and-screener/", sigil: "features", tint: "teal", passes: "features" },
+  { stage: "Screener", text: "Eligibility, ranking, rejection reasons", href: "docs/06-features-and-screener/#6-screener", sigil: "screener", tint: "teal", passes: "candidates" },
+  { stage: "Inference", text: "Volatility, regime, day type, P(target)", href: "docs/07-siddhi-inference/", sigil: "inference", tint: "lilac", passes: "P(target)" },
+  { stage: "Strategies", text: "Plans or recorded abstentions", href: "docs/08-strategies-and-plans/", sigil: "strategies", tint: "lemon", passes: "plan" },
+  { stage: "Allocation", text: "Sizing against cash, caps and buckets", href: "docs/09-portfolio-and-risk/#4-sizing-and-allocation", sigil: "allocation", tint: "lime", passes: "sized plan" },
+  { stage: "Risk gate", text: "27 deterministic checks, every time", href: "docs/09-portfolio-and-risk/#5-risk-gate", sigil: "risk", tint: "coral", passes: "approved" },
+  { stage: "Paper broker", text: "Conservative fills, costs, T+1 cash", href: "docs/10-paper-execution/", sigil: "broker", tint: "sky", passes: "fills" },
+  { stage: "Evaluation", text: "R, calibration, deflated Sharpe", href: "docs/11-evaluation-and-backtest/", sigil: "evaluation", tint: "pink", passes: "R" },
 ];
 
-export const FEATURES: { title: string; text: string; href: string; tint: Tint }[] = [
+export const FEATURES: { title: string; text: string; href: string; tint: Tint; sigil: SigilKind }[] = [
   {
     title: "Deterministic kernel",
     text: "One synchronous core makes every decision. Same configuration and seed, same run, at any speed.",
     href: "docs/02-architecture/#3-the-kernel",
-    tint: "sky",
+    tint: "sky", sigil: "overview",
   },
   {
     title: "Uncertainty is an output",
     text: "Probabilities carry an interval and a calibration status. Abstaining is a recorded, valid result.",
     href: "docs/07-siddhi-inference/#7-calibration",
-    tint: "lilac",
+    tint: "lilac", sigil: "inference",
   },
   {
     title: "Hidden truth, scored later",
     text: "The synthetic market writes out its hidden regimes and day types; inference never sees them, evaluation scores against them.",
     href: "docs/guides/concepts/#what-synthetic-means",
-    tint: "teal",
+    tint: "teal", sigil: "research",
   },
   {
     title: "A gate no model can skip",
     text: "No model output places an order. Every plan is sized, then checked against limits, data age, halts and caps.",
     href: "docs/09-portfolio-and-risk/#5-risk-gate",
-    tint: "coral",
+    tint: "coral", sigil: "risk",
   },
   {
     title: "Honest evaluation",
     text: "Ratios need 30 trades, intervals come from a session bootstrap, and the deflated Sharpe counts every configuration tried.",
     href: "docs/11-evaluation-and-backtest/#4-how-far-to-trust-it",
-    tint: "lemon",
+    tint: "lemon", sigil: "evaluation",
   },
   {
     title: "A console that shows its work",
     text: "Eight keyboard-first screens: every plan's trail from proposal to fill, and why nothing was proposed.",
     href: "docs/guides/console-tour/",
-    tint: "lime",
+    tint: "lime", sigil: "plan",
   },
 ];
 
 /**
- * Landing-page figures. Each is counted from the repository; re-counted by WP-45 on the final tree.
- * - Rust crates: folders in crates/ (the `artha` binary in bins/ is extra).
- * - Risk-gate checks: variants of RiskCode in crates/artha-core/src/risk.rs (docs/09 §5).
- * - Playbooks: [[strategies]] entries in config/strategies.toml (one is disabled by default).
+ * Landing-page figures. Counted from the repository when the site is built (src/lib/counts.ts), except two that
+ * cannot be read from files:
  * - Console screens: docs/12 §6.1–6.8.
- * - Documentation pages: Markdown files under docs/.
- * - Rust tests: "test result" lines summed in the `make check` log of the final gate from a clean clone (WP-45).
- * - Worked examples: case files under cases/ (docs/11 §10), each a test and a block on an example page.
+ * - Rust tests passing: "test result" lines summed in the `make check` log of the final gate from a clean clone (WP-45).
  */
-export const STATS: { label: string; value: string; tint: Tint }[] = [
-  { label: "Rust crates", value: "14", tint: "sky" },
-  { label: "Risk-gate checks", value: "27", tint: "coral" },
-  { label: "Playbooks", value: "6", tint: "lemon" },
-  { label: "Console screens", value: "8", tint: "lime" },
-  { label: "Documentation pages", value: "94", tint: "lilac" },
-  { label: "Rust tests passing", value: "548", tint: "teal" },
-  { label: "Worked examples", value: "160", tint: "pink" },
-];
+export function stats(c: { crates: number; riskChecks: number; playbooks: number; docs: number; cases: number }) {
+  const out: { label: string; value: string; tint: Tint }[] = [
+    { label: "Rust crates", value: String(c.crates), tint: "sky" },
+    { label: "Risk-gate checks", value: String(c.riskChecks), tint: "coral" },
+    { label: "Playbooks", value: String(c.playbooks), tint: "lemon" },
+    { label: "Console screens", value: "8", tint: "lime" },
+    { label: "Documentation pages", value: String(c.docs), tint: "lilac" },
+    { label: "Rust tests passing", value: "548", tint: "teal" },
+    { label: "Worked examples", value: String(c.cases), tint: "pink" },
+  ];
+  return out;
+}
 
 export const STATS_NOTE =
-  "Counted from the repository: crates in crates/, RiskCode variants in artha-core, playbooks in config/strategies.toml, screens in the console specification, Markdown pages in docs/, Rust tests passed in the final gate from a clean clone, and the cases of the case library.";
+  "Counted from the repository when this site was built: crates in crates/, RiskCode variants in artha-core, playbooks in config/strategies.toml, Markdown pages in docs/ and the cases of the case library; the console's screens from its specification, and Rust tests passed in the final gate from a clean clone (WP-45).";
 
 /** Route of a doc id: README files map to their folder, so docs/README.md is /docs/ and docs/adr/README.md is /docs/adr/. */
 export function docRouteOf(id: string): string {
